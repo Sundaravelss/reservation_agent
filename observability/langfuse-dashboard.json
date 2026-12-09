@@ -1,0 +1,715 @@
+{
+  "$langfuseDashboard": true,
+  "version": 1,
+  "name": "Réunions et événements · Performance et qualité",
+  "description": "Mesures des requêtes, de Bedrock, de l’inventaire et des décisions commerciales. Comparer les périodes au sein du même environnement Langfuse.",
+  "filters": [],
+  "widgets": [
+    {
+      "type": "widget",
+      "x": 0,
+      "y": 0,
+      "x_size": 3,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Requêtes agent",
+        "description": "Nombre d’observations agent.request sur la période sélectionnée.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "count",
+            "agg": "count"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "agent.request"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 3,
+      "y": 0,
+      "x_size": 3,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Latence P50 des requêtes",
+        "description": "Durée de bout en bout de l’observation agent.request, du début à la fin du tour. Les cohortes réduites rendent les percentiles extrêmes sensibles.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "latency",
+            "agg": "p50"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "agent.request"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 6,
+      "y": 0,
+      "x_size": 3,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Latence P95 des requêtes",
+        "description": "Durée de bout en bout de l’observation agent.request, du début à la fin du tour. Les cohortes réduites rendent les percentiles extrêmes sensibles.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "latency",
+            "agg": "p95"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "agent.request"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 9,
+      "y": 0,
+      "x_size": 3,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Latence P99 des requêtes",
+        "description": "Durée de bout en bout de l’observation agent.request, du début à la fin du tour. Les cohortes réduites rendent les percentiles extrêmes sensibles.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "latency",
+            "agg": "p99"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "agent.request"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 0,
+      "y": 4,
+      "x_size": 6,
+      "y_size": 6,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Volume de requêtes dans le temps",
+        "description": "Requêtes agent.request par intervalle de temps du graphique.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "count",
+            "agg": "count"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "agent.request"
+          }
+        ],
+        "chartType": "BAR_TIME_SERIES",
+        "chartConfig": {
+          "type": "BAR_TIME_SERIES"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 6,
+      "y": 4,
+      "x_size": 6,
+      "y_size": 6,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Inventaire · latence P95",
+        "description": "Durée des consultations inventory.search par intervalle.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "latency",
+            "agg": "p95"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "inventory.search"
+          }
+        ],
+        "chartType": "LINE_TIME_SERIES",
+        "chartConfig": {
+          "type": "LINE_TIME_SERIES"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 0,
+      "y": 10,
+      "x_size": 3,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Erreurs de requête",
+        "description": "Requêtes avec une observation agent.request de niveau ERROR.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "count",
+            "agg": "count"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "agent.request"
+          },
+          {
+            "column": "level",
+            "type": "string",
+            "operator": "=",
+            "value": "ERROR"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 3,
+      "y": 10,
+      "x_size": 3,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Appels Bedrock",
+        "description": "Nombre d’observations bedrock.converse reçues.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "count",
+            "agg": "count"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "bedrock.converse"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 6,
+      "y": 10,
+      "x_size": 3,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Bedrock · latence P95",
+        "description": "Temps entre le début et la fin d’un appel bedrock.converse instrumenté.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "latency",
+            "agg": "p95"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "bedrock.converse"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 9,
+      "y": 10,
+      "x_size": 3,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Bedrock · coût modèle (USD)",
+        "description": "Total pour les générations bedrock.converse dont le coût est ingéré ou calculé par Langfuse. Vérifier la tarification du modèle et la présence de coûts sur les générations avant d’interpréter un zéro.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "totalCost",
+            "agg": "sum"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "bedrock.converse"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 0,
+      "y": 14,
+      "x_size": 6,
+      "y_size": 6,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Jetons d’entrée Bedrock",
+        "description": "Somme des jetons déclarés par les observations bedrock.converse pendant la période.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "inputTokens",
+            "agg": "sum"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "bedrock.converse"
+          }
+        ],
+        "chartType": "BAR_TIME_SERIES",
+        "chartConfig": {
+          "type": "BAR_TIME_SERIES"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 6,
+      "y": 14,
+      "x_size": 6,
+      "y_size": 6,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Jetons de sortie Bedrock",
+        "description": "Somme des jetons déclarés par les observations bedrock.converse pendant la période.",
+        "view": "observations",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "outputTokens",
+            "agg": "sum"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "bedrock.converse"
+          }
+        ],
+        "chartType": "BAR_TIME_SERIES",
+        "chartConfig": {
+          "type": "BAR_TIME_SERIES"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 0,
+      "y": 20,
+      "x_size": 4,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Conformité de l’inventaire · 0–1",
+        "description": "Fraction des scénarios d’inventaire ayant satisfait leurs assertions. Moyenne des scores disponibles sur une échelle de 0 à 1.",
+        "view": "scores-numeric",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "value",
+            "agg": "avg"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "inventory_pass"
+          },
+          {
+            "column": "dataType",
+            "type": "string",
+            "operator": "=",
+            "value": "NUMERIC"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 4,
+      "y": 20,
+      "x_size": 4,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Routage correct · 0–1",
+        "description": "Fraction des décisions évaluées conformes à l’orientation attendue. Moyenne des scores disponibles sur une échelle de 0 à 1.",
+        "view": "scores-numeric",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "value",
+            "agg": "avg"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "routing_correct"
+          },
+          {
+            "column": "dataType",
+            "type": "string",
+            "operator": "=",
+            "value": "NUMERIC"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 8,
+      "y": 20,
+      "x_size": 4,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Recours au commercial · 0–1",
+        "description": "Fraction des décisions d’autonomie annotées orientées vers le commercial. Moyenne des scores disponibles sur une échelle de 0 à 1.",
+        "view": "scores-numeric",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "value",
+            "agg": "avg"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "commercial_handoff"
+          },
+          {
+            "column": "dataType",
+            "type": "string",
+            "operator": "=",
+            "value": "NUMERIC"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 0,
+      "y": 24,
+      "x_size": 4,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Trajectoires conformes · 0–1",
+        "description": "Fraction des trajectoires évaluées respectant les prérequis opérationnels. Moyenne des scores disponibles sur une échelle de 0 à 1.",
+        "view": "scores-numeric",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "value",
+            "agg": "avg"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "trajectory_ok"
+          },
+          {
+            "column": "dataType",
+            "type": "string",
+            "operator": "=",
+            "value": "NUMERIC"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 4,
+      "y": 24,
+      "x_size": 4,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Violations de politique · 0–1",
+        "description": "Fraction des trajectoires évaluées présentant une violation. Une valeur élevée indique davantage de violations. Moyenne des scores disponibles sur une échelle de 0 à 1.",
+        "view": "scores-numeric",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "value",
+            "agg": "avg"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "policy_violation"
+          },
+          {
+            "column": "dataType",
+            "type": "string",
+            "operator": "=",
+            "value": "NUMERIC"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 8,
+      "y": 24,
+      "x_size": 4,
+      "y_size": 4,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Exactitude des lectures mémoire · 0–1",
+        "description": "Moyenne des ratios de lectures mémoire correctes par tour évalué contenant une lecture. Chaque score contribue avec le même poids. Moyenne des scores disponibles sur une échelle de 0 à 1.",
+        "view": "scores-numeric",
+        "dimensions": [],
+        "metrics": [
+          {
+            "measure": "value",
+            "agg": "avg"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "string",
+            "operator": "=",
+            "value": "memory_accuracy"
+          },
+          {
+            "column": "dataType",
+            "type": "string",
+            "operator": "=",
+            "value": "NUMERIC"
+          }
+        ],
+        "chartType": "NUMBER",
+        "chartConfig": {
+          "type": "NUMBER"
+        },
+        "minVersion": 2
+      }
+    },
+    {
+      "type": "widget",
+      "x": 0,
+      "y": 28,
+      "x_size": 12,
+      "y_size": 6,
+      "widget": {
+        "$langfuseWidget": true,
+        "version": 1,
+        "name": "Nombre de scores par critère",
+        "description": "Ce dénominateur compte les scores de chaque critère dans la période et le périmètre choisis.",
+        "view": "scores-numeric",
+        "dimensions": [
+          {
+            "field": "name"
+          }
+        ],
+        "metrics": [
+          {
+            "measure": "count",
+            "agg": "count"
+          }
+        ],
+        "filters": [
+          {
+            "column": "name",
+            "type": "stringOptions",
+            "operator": "any of",
+            "value": [
+              "inventory_pass",
+              "routing_correct",
+              "commercial_handoff",
+              "trajectory_ok",
+              "policy_violation",
+              "memory_accuracy"
+            ]
+          },
+          {
+            "column": "dataType",
+            "type": "string",
+            "operator": "=",
+            "value": "NUMERIC"
+          }
+        ],
+        "chartType": "HORIZONTAL_BAR",
+        "chartConfig": {
+          "type": "HORIZONTAL_BAR",
+          "row_limit": 10
+        },
+        "minVersion": 2
+      }
+    }
+  ]
+}

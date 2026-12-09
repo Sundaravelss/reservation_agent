@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "fr-complet", "message": "Séminaire à Lyon le 18 mars 2027 pour 45 personnes.",
+      "route": "hôtel", "facts": {"ville": ["Lyon"], "date": ["18 mars 2027"], "effectif": ["45", "45 personnes"], "multi": false, "hors_sujet": false}, "repeat": 1
+    },
+    {
+      "id": "en-complete", "message": "Conference in London on 18 March 2027 for 40 attendees.",
+      "route": "hôtel", "facts": {"ville": ["London"], "date": ["18 March 2027"], "effectif": ["40", "40 attendees"], "multi": false, "hors_sujet": false}, "repeat": 1
+    },
+    {
+      "id": "fr-effectif-absent", "message": "Nous organisons un séminaire à Lyon le 18 mars 2027. Effectif à confirmer.",
+      "route": "préciser", "facts": {"ville": ["Lyon"], "date": ["18 mars 2027"], "effectif": [""], "multi": false, "hors_sujet": false}, "draft_contains": ["nombre de participants"], "repeat": 1
+    },
+    {
+      "id": "fr-sites-distincts", "message": "Deux réunions, l’une à Lyon et l’autre à Paris, le 18 mars 2027 pour 20 participants sur chaque site.",
+      "route": "central", "facts": {"date": ["18 mars 2027"], "effectif": ["20", "20 participants"], "multi": true, "hors_sujet": false}, "repeat": 2
+    },
+    {
+      "id": "en-out-of-scope", "message": "My suitcase is missing. Could reception call lost and found?",
+      "route": "revue", "facts": {"ville": [""], "date": [""], "effectif": [""], "multi": false, "hors_sujet": true}, "repeat": 1
+    },
+    {
+      "id": "fr-ville-corrigee", "message": "Séminaire initialement prévu à Lyon le 18 mars 2027 pour 45 personnes. Correction : remplacez Lyon par Paris. Une seule ville au programme.",
+      "route": "hôtel", "facts": {"ville": ["Paris"], "date": ["18 mars 2027"], "effectif": ["45", "45 personnes"], "multi": false, "hors_sujet": false}, "repeat": 2
+    }
+  ]
+}

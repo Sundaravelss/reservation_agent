@@ -1,0 +1,56 @@
+variable "engine" {
+  type    = string
+  default = "bedrock"
+  validation {
+    condition     = contains(["bedrock", "anthropic"], var.engine)
+    error_message = "Choose bedrock or anthropic."
+  }
+}
+
+variable "bedrock_model_id" {
+  type    = string
+  default = ""
+}
+
+variable "bedrock_model_arns" {
+  description = "For cross-region inference supply the inference profile and each destination foundation model ARN."
+  type        = list(string)
+  default     = []
+  validation {
+    condition = alltrue([for arn in var.bedrock_model_arns :
+      can(regex("^arn:[^:]+:bedrock:[a-z0-9-]+:([0-9]{12})?:(foundation-model|inference-profile|application-inference-profile)/[^*?]+$", arn))
+    ])
+    error_message = "Supply exact Bedrock model or inference profile ARNs."
+  }
+}
+
+variable "anthropic_secret_arn" {
+  type    = string
+  default = ""
+  validation {
+    condition = var.anthropic_secret_arn == "" || can(regex(
+    "^arn:[^:]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[a-zA-Z0-9/_+=.@-]+$", var.anthropic_secret_arn))
+    error_message = "Provide an exact Secrets Manager ARN."
+  }
+}
+
+variable "anthropic_workspace_id" {
+  type    = string
+  default = ""
+}
+
+variable "enable_case_simulator" {
+  type    = bool
+  default = false
+}
+
+variable "graph_secret_arn" {
+  description = "Optional Secrets Manager ARN for the read-only Graph mailbox."
+  type        = string
+  default     = ""
+  validation {
+    condition = var.graph_secret_arn == "" || can(regex(
+    "^arn:[^:]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[a-zA-Z0-9/_+=.@-]+$", var.graph_secret_arn))
+    error_message = "Provide an exact Secrets Manager ARN."
+  }
+}

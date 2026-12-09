@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+uv sync --locked --extra ci --python 3.12
+mkdir -p reports
+.venv/bin/python -m pytest -q tests/unit tests/contract tests/regression --junitxml=reports/offline.xml
+.venv/bin/python scripts/check_report.py reports/offline.xml

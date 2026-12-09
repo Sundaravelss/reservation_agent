@@ -1,0 +1,45 @@
+"""Read-only meeting-room search against the synthetic, complete calendar fixture."""
+import json
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+
+FIXTURE = Path(__file__).parent / "data" / "inventaire.json"
+
+
+def search_rooms(query, *, allowed_hotels, now):
+    """allowed_hotels and now come from the trusted caller. Slots use venue local time."""
+    catalog = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    observed = datetime.fromisoformat(catalog["observe_a"])
+    if now.utcoffset() is None:
+        raise ValueError("Utiliser une horloge avec fuseau.")
+    result = {"source": catalog["source"], "observed_at": observed.isoformat(),
+              "zone": catalog["fuseau"], "status": "inconnu", "rooms": []}
+    start, end = (time.fromisoformat(query[k]) for k in ("debut", "fin"))
+    day = date.fromisoformat(query["date"]).isoformat()
+    size = query["effectif"]
+    if (type(size) is not int or size < 1 or start >= end or start.tzinfo or end.tzinfo
+            or query["disposition"] not in {"theatre", "classe", "u"}):
+        raise ValueError("Vérifier horaires locaux, effectif et disposition.")
+    if not timedelta(0) <= now - observed <= timedelta(minutes=5):
+        return {**result, "reason": "source_perimee"}
+    opening, closing = map(time.fromisoformat, catalog["ouverture"])
+    if day not in catalog["couverture"] or not opening <= start < end <= closing:
+        return {**result, "reason": "hors_couverture"}
+    hotels = {h["id"]: h for h in catalog["hotels"]
+              if h["id"] in allowed_hotels and h["ville"].casefold() == query["ville"].casefold()}
+    if not hotels:
+        return {**result, "reason": "hors_perimetre"}
+    equipment = query.get("equipements", [])
+    if not isinstance(equipment, list) or not all(isinstance(item, str) for item in equipment):
+        raise ValueError("Liste d’équipements attendue.")
+    busy = {b["salle"] for b in catalog["indisponibilites"]
+            if b["date"] == day and start < time.fromisoformat(b["fin"])
+            and time.fromisoformat(b["debut"]) < end}
+    for room in catalog["salles"]:
+        if (room["hotel"] in hotels and room["id"] not in busy
+                and room["capacite"][query["disposition"]] >= size
+                and set(equipment).issubset(room["equipements"])):
+            result["rooms"].append({"id": room["id"], "name": room["nom"],
+                                    "hotel": hotels[room["hotel"]]["nom"]})
+    result["status"] = "disponible" if result["rooms"] else "aucune_salle_compatible"
+    return result

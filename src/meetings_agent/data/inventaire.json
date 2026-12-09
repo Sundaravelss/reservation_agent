@@ -1,0 +1,29 @@
+{
+  "source": "inventaire-fictif-v1",
+  "observe_a": "2026-12-09T12:00:00+01:00",
+  "couverture": ["2027-03-18", "2027-03-19"],
+  "ouverture": ["08:00", "20:00"],
+  "fuseau": "Europe/Paris",
+  "hotels": [
+    {"id": "LY1", "nom": "Hôtel fictif des Canuts", "ville": "Lyon"},
+    {"id": "LY2", "nom": "Hôtel fictif des Deux Rives", "ville": "Lyon"},
+    {"id": "PA1", "nom": "Hôtel fictif des Ateliers", "ville": "Paris"},
+    {"id": "LI1", "nom": "Hôtel fictif des Tisserands", "ville": "Lille"}
+  ],
+  "salles": [
+    {"id":"LY1-A","hotel":"LY1","nom":"Salon Jacquard","capacite":{"theatre":60,"classe":32,"u":24},"equipements":["projection","visio"]},
+    {"id":"LY1-B","hotel":"LY1","nom":"Salon Soie","capacite":{"theatre":28,"classe":16,"u":14},"equipements":["projection"]},
+    {"id":"LY2-A","hotel":"LY2","nom":"Salon Confluence","capacite":{"theatre":55,"classe":42,"u":26},"equipements":["projection","visio"]},
+    {"id":"LY2-B","hotel":"LY2","nom":"Salon Passerelle","capacite":{"theatre":18,"classe":12,"u":10},"equipements":["visio"]},
+    {"id":"PA1-A","hotel":"PA1","nom":"Salon Verrière","capacite":{"theatre":95,"classe":55,"u":35},"equipements":["projection","visio"]},
+    {"id":"PA1-B","hotel":"PA1","nom":"Salon Cuivre","capacite":{"theatre":45,"classe":25,"u":18},"equipements":["projection"]},
+    {"id":"LI1-A","hotel":"LI1","nom":"Salon Flandre","capacite":{"theatre":65,"classe":40,"u":28},"equipements":["projection","visio"]},
+    {"id":"LI1-B","hotel":"LI1","nom":"Salon Lin","capacite":{"theatre":22,"classe":14,"u":12},"equipements":["projection"]}
+  ],
+  "indisponibilites": [
+    {"salle":"LY1-A","date":"2027-03-18","debut":"09:00","fin":"12:00","motif":"reservee"},
+    {"salle":"LY2-A","date":"2027-03-18","debut":"12:00","fin":"14:00","motif":"option"},
+    {"salle":"PA1-A","date":"2027-03-18","debut":"08:00","fin":"20:00","motif":"maintenance"},
+    {"salle":"LI1-A","date":"2027-03-19","debut":"08:00","fin":"20:00","motif":"reservee"}
+  ]
+}

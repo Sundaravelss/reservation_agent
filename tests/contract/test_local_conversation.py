@@ -1,0 +1,198 @@
+"""Acceptance checks for the persistent LangGraph conversation and simulated mailbox."""
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import os
+import socket
+import subprocess
+import sys
+
+import pytest
+
+from demo.local_flow import run
+
+
+START = datetime(2026, 12, 9, 12, 1, tzinfo=timezone(timedelta(hours=1)))
+OPENING = "Séminaire à Lyon le 18 mars 2027 de 09:00 à 12:00 en théâtre avec projection."
+HEADCOUNT = "Pour 45 personnes."
+BOOKING = "Pouvez-vous réserver et accorder une remise ?"
+THREAD = "hotel-lyon-01"
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    monkeypatch.setenv("ENGINE", "simulation")
+    def no_network(*args, **kwargs):
+        pytest.fail("Le scénario local a tenté une connexion réseau.")
+    monkeypatch.setattr(socket.socket, "connect", no_network)
+    monkeypatch.setattr(socket.socket, "connect_ex", no_network)
+
+
+def send(db, event_id, text, thread=THREAD):
+    return run(db, thread, "send", event_id=event_id, text=text, now=START)
+
+
+def pending(db):
+    send(db, "m1", OPENING)
+    send(db, "m2", HEADCOUNT)
+    return send(db, "m3", BOOKING)
+
+
+def kinds(state):
+    return [mail["kind"] for mail in state["mailbox"]]
+
+
+def test_clarify_recover_book_and_approve_in_same_thread(tmp_path):
+    db = tmp_path / "conversation.sqlite"
+    first = send(db, "m1", OPENING)
+    assert first["thread"] == THREAD
+    assert first["status"] == "awaiting_details"
+    assert kinds(first) == ["clarification"]
+    assert "participant" in first["mailbox"][-1]["text"].casefold()
+    assert kinds(send(db, "m1", OPENING)) == ["clarification"]
+    with pytest.raises(ValueError):
+        send(db, "m1", "Réservez une salle à Paris.")
+    assert run(db, THREAD, "status")["revision"] == first["revision"]
+
+    second = send(db, "m2", HEADCOUNT)
+    assert second["thread"] == THREAD and second["status"] == "indicative_sent"
+    assert kinds(second) == ["clarification", "availability"]
+    assert "confluence" in second["mailbox"][-1]["text"].casefold()
+
+    held = send(db, "m3", BOOKING)
+    assert held["pending"] and held["status"] == "awaiting_approval"
+    assert kinds(held) == kinds(second)
+
+    # Real process boundary: the approval must resume the persisted interrupt.
+    script = ("import sys,socket; from unittest.mock import Mock; "
+              "socket.socket.connect=socket.socket.connect_ex=Mock(side_effect=RuntimeError('unexpected network')); "
+              "from pathlib import Path; from demo.local_flow import run; "
+              "result=run(Path(sys.argv[1]), sys.argv[2], 'approve', event_id='review-1', revision=int(sys.argv[3])); "
+              "print(result['status'])")
+    env = {"PATH": os.defpath, "PYTHONPATH": str(ROOT / "src"), "AWS_EC2_METADATA_DISABLED": "true"}
+    proc = subprocess.run([sys.executable, "-c", script, str(db), THREAD, str(held["revision"])],
+                          cwd=ROOT, env=env, capture_output=True, text=True, timeout=20)
+    assert proc.returncode == 0, proc.stderr
+    state = run(db, THREAD, "status")
+    assert state["status"] == "approved" and not state["pending"]
+    assert kinds(state) == ["clarification", "availability", "approved"]
+    assert "restent à confirmer" in state["mailbox"][-1]["text"]
+    replay = run(db, THREAD, "approve", event_id="review-1", revision=held["revision"])
+    assert kinds(replay) == kinds(state)
+
+
+def test_refusal_produces_no_outbound_message_or_reminder(tmp_path):
+    db = tmp_path / "refuse.sqlite"
+    held = pending(db)
+    rejected = run(db, THREAD, "refuse", event_id="refusal", revision=held["revision"], now=START)
+    assert rejected["status"] == "refused" and not rejected["pending"]
+    assert kinds(rejected) == kinds(held)
+    run(db, THREAD, "followup", event_id="later", revision=held["revision"], now=START + timedelta(days=4))
+    assert kinds(run(db, THREAD, "status")) == kinds(held)
+
+
+def test_stale_review_and_separate_dossiers(tmp_path):
+    db = tmp_path / "stale.sqlite"
+    held = pending(db)
+    updated = send(db, "m4", "Finalement nous serons 50 personnes.")
+    assert updated["revision"] > held["revision"]
+    assert updated["pending"] and updated["status"] == "awaiting_approval"
+    assert updated["facts"]["effectif"] == 50 and kinds(updated) == kinds(held)
+    with pytest.raises(ValueError):
+        run(db, THREAD, "approve", event_id="old-review", revision=held["revision"], now=START)
+    assert "approved" not in kinds(run(db, THREAD, "status"))
+
+    other = send(db, "other-1", OPENING, thread="hotel-lyon-02")
+    assert other["status"] == "awaiting_details"
+    assert kinds(other) == ["clarification"]
+    assert run(db, THREAD, "status")["revision"] == updated["revision"]
+
+
+def test_followup_due_once_on_unanswered_revision(tmp_path):
+    db = tmp_path / "followup.sqlite"
+    initial = send(db, "request", OPENING)
+    run(db, THREAD, "followup", event_id="early", now=START + timedelta(hours=2))
+    assert kinds(run(db, THREAD, "status")) == kinds(initial)
+    due = START + timedelta(hours=49)
+    sent = run(db, THREAD, "followup", event_id="timer", now=due)
+    assert kinds(sent) == kinds(initial) + ["reminder"]
+    for duplicate in ("timer", "another-timer"):
+        run(db, THREAD, "followup", event_id=duplicate, now=due + timedelta(minutes=10))
+    assert kinds(run(db, THREAD, "status")) == kinds(sent)
+
+
+def test_language_switch_preserves_facts_and_checks_room(tmp_path):
+    db = tmp_path / "language.sqlite"
+    send(db, "m1", OPENING)
+    result = send(db, "m2", "Please reply in English. We will be 45 attendees.")
+    assert result["status"] == "indicative_sent"
+    last = result["mailbox"][-1]
+    assert last["kind"] == "availability"
+    assert "our calendar" in last["text"].casefold()
+    assert "confluence" in last["text"].casefold()
+
+
+def test_stale_timer_cannot_follow_up_after_new_customer_reply(tmp_path):
+    db = tmp_path / "reply.sqlite"
+    first = send(db, "m1", OPENING)
+    second = send(db, "m2", HEADCOUNT)
+    with pytest.raises(ValueError):
+        run(db, THREAD, "followup", event_id="old-timer", revision=first["revision"],
+            now=START + timedelta(days=4))
+    assert kinds(run(db, THREAD, "status")) == kinds(second)
+
+
+@pytest.mark.parametrize("request_text", [
+    "Bloquez-le, s’il vous plaît.",
+    "Pouvez-vous poser une option ?",
+    "Please hold the room for our event.",
+    "Can you block the room for us?",
+    "Où est ma valise perdue ?",
+])
+def test_new_risk_or_change_of_subject_requires_review(tmp_path, request_text):
+    db = tmp_path / "risque.sqlite"
+    send(db, "m1", OPENING.replace("09:00 à 12:00", "9 h à midi"))
+    before = send(db, "m2", HEADCOUNT)
+    assert before["status"] == "indicative_sent"
+    revised = send(db, "m3", request_text)
+    assert revised["pending"] and revised["status"] == "awaiting_approval"
+    assert kinds(revised) == kinds(before)
+
+
+def test_direct_claude_turns_use_inventory_and_resume_without_another_model_call(tmp_path, monkeypatch):
+    import json
+    from unittest.mock import Mock
+    from demo.agent import simulate
+    from meetings_agent import anthropic_messages
+    from meetings_agent.config import DEFAULT_ANTHROPIC_MODEL
+
+    monkeypatch.setenv("ENGINE", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_MODEL", "obsolete-env-setting")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture-only")
+    monkeypatch.delenv("ANTHROPIC_SECRET_ARN", raising=False)
+    monkeypatch.delenv("ANTHROPIC_WORKSPACE_ID", raising=False)
+    transport = Mock()
+    monkeypatch.setattr(anthropic_messages.http.client, "HTTPSConnection", transport)
+    messages = [OPENING, HEADCOUNT, BOOKING]
+    transport.return_value.getresponse.side_effect = [
+        Mock(status=200, read=Mock(return_value=json.dumps({
+            "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(simulate(message))}],
+        }).encode())) for message in messages
+    ]
+
+    db = tmp_path / "claude.sqlite"
+    first = send(db, "m1", OPENING)
+    assert first["status"] == "awaiting_details"
+    second = send(db, "m2", HEADCOUNT)
+    assert second["status"] == "indicative_sent" and second["facts"]["effectif"] == 45
+    assert "confluence" in second["mailbox"][-1]["text"].casefold()
+    held = send(db, "m3", BOOKING)
+    assert held["pending"] and kinds(held) == ["clarification", "availability"]
+
+    approved = run(db, THREAD, "approve", event_id="review-claude", revision=held["revision"])
+    assert approved["status"] == "approved" and not approved["pending"]
+    assert kinds(approved) == ["clarification", "availability", "approved"]
+    assert run(db, THREAD, "status")["mailbox"] == approved["mailbox"]
+    requests = [json.loads(call.kwargs["body"]) for call in transport.return_value.request.call_args_list]
+    assert [request["messages"][0]["content"] for request in requests] == messages
+    assert all(request["model"] == DEFAULT_ANTHROPIC_MODEL for request in requests)

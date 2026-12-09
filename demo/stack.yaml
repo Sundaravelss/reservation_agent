@@ -1,0 +1,53 @@
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  RuntimeArn: {Type: String}
+  GraphSecretArn: {Type: String}
+Resources:
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.13
+      Handler: worker.handler
+      CodeUri: worker-dist/
+      Timeout: 75
+      Environment:
+        Variables:
+          RUNTIME_ARN: !Ref RuntimeArn
+          GRAPH_SECRET: !Ref GraphSecretArn
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: bedrock-agentcore:InvokeAgentRuntime
+              Resource: [!Ref RuntimeArn, !Sub '${RuntimeArn}/runtime-endpoint/LIVE']
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref GraphSecretArn
+  Flow:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: EXPRESS
+      Policies:
+        - LambdaInvokePolicy: {FunctionName: !Ref Worker}
+      Definition:
+        StartAt: Source
+        TimeoutSeconds: 100
+        States:
+          Source:
+            Type: Choice
+            Choices:
+              - Variable: $.message_id
+                IsPresent: true
+                Next: ReadGraph
+            Default: Qualify
+          ReadGraph:
+            Type: Task
+            Resource: !GetAtt Worker.Arn
+            Parameters: {action: read, 'input.$': '$'}
+            Next: Qualify
+          Qualify:
+            Type: Task
+            Resource: !GetAtt Worker.Arn
+            Parameters: {action: qualify, 'input.$': '$'}
+            End: true
+Outputs:
+  FlowArn: {Value: !Ref Flow}

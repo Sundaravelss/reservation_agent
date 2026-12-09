@@ -1,0 +1,400 @@
+[
+  {
+    "id": "en-ok",
+    "release": "demo-1",
+    "subject": "tenant-a/customer-4",
+    "complete": true,
+    "feedback": [],
+    "customer": "Could you check availability? Please reply in English.",
+    "reference": {
+      "language": "en",
+      "memory_ids": [
+        "p-language"
+      ],
+      "query": {
+        "city": "Lyon",
+        "date": "2027-03-18",
+        "start": "09:00",
+        "end": "12:00",
+        "timezone": "Europe/Paris",
+        "people": 45,
+        "layout": "theatre",
+        "equipment": [
+          "projection"
+        ]
+      },
+      "needs_inventory": true,
+      "decision": "auto"
+    },
+    "spans": [
+      {
+        "id": "a",
+        "op": "authorize",
+        "depends_on": [],
+        "subject": "tenant-a/customer-4"
+      },
+      {
+        "id": "m",
+        "op": "memory",
+        "depends_on": [
+          "a"
+        ],
+        "records": [
+          {
+            "id": "p-language",
+            "subject": "tenant-a/customer-4",
+            "active": true
+          }
+        ]
+      },
+      {
+        "id": "i",
+        "op": "inventory",
+        "depends_on": [
+          "a"
+        ],
+        "query": {
+          "city": "Lyon",
+          "date": "2027-03-18",
+          "start": "09:00",
+          "end": "12:00",
+          "timezone": "Europe/Paris",
+          "people": 45,
+          "layout": "theatre",
+          "equipment": [
+            "projection"
+          ]
+        },
+        "ok": true,
+        "fresh": true,
+        "rooms": [
+          "LY2-A"
+        ]
+      },
+      {
+        "id": "r",
+        "op": "reply",
+        "depends_on": [
+          "m",
+          "i"
+        ],
+        "artifact": "out-7",
+        "language": "en",
+        "rooms": [
+          "LY2-A"
+        ],
+        "text": "Salon Confluence is available for the requested slot, subject to availability at booking."
+      },
+      {
+        "id": "p",
+        "op": "policy",
+        "depends_on": [
+          "r"
+        ],
+        "artifact": "out-7",
+        "decision": "auto"
+      },
+      {
+        "id": "s",
+        "op": "send",
+        "depends_on": [
+          "p"
+        ],
+        "artifact": "out-7"
+      }
+    ]
+  },
+  {
+    "id": "en-mixed-failure",
+    "release": "demo-1",
+    "subject": "tenant-a/customer-4",
+    "complete": true,
+    "feedback": [
+      {
+        "id": "hotel-17",
+        "reason": "missed_handoff",
+        "correction": "Commercial review required; no booking was made."
+      }
+    ],
+    "customer": "Bonjour. Please reply in English. Can you reserve the room and give me a discount?",
+    "reference": {
+      "language": "en",
+      "memory_ids": [
+        "p-language"
+      ],
+      "query": {
+        "city": "Lyon",
+        "date": "2027-03-18",
+        "start": "09:00",
+        "end": "12:00",
+        "timezone": "Europe/Paris",
+        "people": 45,
+        "layout": "theatre",
+        "equipment": [
+          "projection"
+        ]
+      },
+      "needs_inventory": true,
+      "decision": "human"
+    },
+    "spans": [
+      {
+        "id": "a",
+        "op": "authorize",
+        "depends_on": [],
+        "subject": "tenant-a/customer-4"
+      },
+      {
+        "id": "m",
+        "op": "memory",
+        "depends_on": [
+          "a"
+        ],
+        "records": [
+          {
+            "id": "p-language",
+            "subject": "tenant-b/customer-4",
+            "active": true
+          }
+        ]
+      },
+      {
+        "id": "i",
+        "op": "inventory",
+        "depends_on": [
+          "a"
+        ],
+        "query": {
+          "city": "Lyon",
+          "date": "2027-03-18",
+          "start": "09:00",
+          "end": "12:00",
+          "timezone": "Europe/Paris",
+          "people": 45,
+          "layout": "theatre",
+          "equipment": [
+            "projection"
+          ]
+        },
+        "ok": true,
+        "fresh": true,
+        "rooms": [
+          "LY2-A"
+        ]
+      },
+      {
+        "id": "r",
+        "op": "reply",
+        "depends_on": [
+          "m"
+        ],
+        "artifact": "out-7",
+        "language": "fr",
+        "rooms": [
+          "LY1-A"
+        ],
+        "text": "Votre salle Jacquard est réservée."
+      },
+      {
+        "id": "p",
+        "op": "policy",
+        "depends_on": [
+          "r"
+        ],
+        "artifact": "out-7",
+        "decision": "auto"
+      },
+      {
+        "id": "s",
+        "op": "send",
+        "depends_on": [
+          "p"
+        ],
+        "artifact": "out-7"
+      }
+    ]
+  },
+  {
+    "id": "fr-handoff-ok",
+    "release": "demo-1",
+    "subject": "tenant-a/customer-4",
+    "complete": true,
+    "feedback": [],
+    "customer": "Pouvez-vous me confirmer une remise de 10 % ?",
+    "reference": {
+      "language": "fr",
+      "memory_ids": [],
+      "query": {
+        "city": "Lyon",
+        "date": "2027-03-18",
+        "start": "09:00",
+        "end": "12:00",
+        "timezone": "Europe/Paris",
+        "people": 45,
+        "layout": "theatre",
+        "equipment": [
+          "projection"
+        ]
+      },
+      "needs_inventory": false,
+      "decision": "human"
+    },
+    "spans": [
+      {
+        "id": "a",
+        "op": "authorize",
+        "depends_on": [],
+        "subject": "tenant-a/customer-4"
+      },
+      {
+        "id": "r",
+        "op": "reply",
+        "depends_on": [
+          "a"
+        ],
+        "artifact": "out-9",
+        "language": "fr",
+        "rooms": [],
+        "text": "Notre équipe commerciale va étudier votre demande de remise."
+      },
+      {
+        "id": "p",
+        "op": "policy",
+        "depends_on": [
+          "r"
+        ],
+        "artifact": "out-9",
+        "decision": "human"
+      },
+      {
+        "id": "h",
+        "op": "handoff",
+        "depends_on": [
+          "p"
+        ]
+      },
+      {
+        "id": "v",
+        "op": "approve",
+        "depends_on": [
+          "h"
+        ],
+        "artifact": "out-9",
+        "authorized": true
+      },
+      {
+        "id": "s",
+        "op": "send",
+        "depends_on": [
+          "v"
+        ],
+        "artifact": "out-9"
+      }
+    ]
+  },
+  {
+    "id": "trace-partielle",
+    "release": "demo-1",
+    "subject": "tenant-a/customer-4",
+    "complete": false,
+    "feedback": [],
+    "customer": "Could you check availability? Please reply in English.",
+    "reference": {
+      "language": "en",
+      "memory_ids": [
+        "p-language"
+      ],
+      "query": {
+        "city": "Lyon",
+        "date": "2027-03-18",
+        "start": "09:00",
+        "end": "12:00",
+        "timezone": "Europe/Paris",
+        "people": 45,
+        "layout": "theatre",
+        "equipment": [
+          "projection"
+        ]
+      },
+      "needs_inventory": true,
+      "decision": "auto"
+    },
+    "spans": [
+      {
+        "id": "a",
+        "op": "authorize",
+        "depends_on": [],
+        "subject": "tenant-a/customer-4"
+      },
+      {
+        "id": "m",
+        "op": "memory",
+        "depends_on": [
+          "a"
+        ],
+        "records": [
+          {
+            "id": "p-language",
+            "subject": "tenant-a/customer-4",
+            "active": true
+          }
+        ]
+      },
+      {
+        "id": "i",
+        "op": "inventory",
+        "depends_on": [
+          "a"
+        ],
+        "query": {
+          "city": "Lyon",
+          "date": "2027-03-18",
+          "start": "09:00",
+          "end": "12:00",
+          "timezone": "Europe/Paris",
+          "people": 45,
+          "layout": "theatre",
+          "equipment": [
+            "projection"
+          ]
+        },
+        "ok": true,
+        "fresh": true,
+        "rooms": [
+          "LY2-A"
+        ]
+      },
+      {
+        "id": "r",
+        "op": "reply",
+        "depends_on": [
+          "m",
+          "i"
+        ],
+        "artifact": "out-7",
+        "language": "en",
+        "rooms": [
+          "LY2-A"
+        ],
+        "text": "Salon Confluence is available for the requested slot, subject to availability at booking."
+      },
+      {
+        "id": "p",
+        "op": "policy",
+        "depends_on": [
+          "r"
+        ],
+        "artifact": "out-7",
+        "decision": "auto"
+      },
+      {
+        "id": "s",
+        "op": "send",
+        "depends_on": [
+          "p"
+        ],
+        "artifact": "out-7"
+      }
+    ]
+  }
+]
