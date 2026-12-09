@@ -1,0 +1,150 @@
+{
+  "overview": {
+    "title": "An assistant for meetings and events",
+    "intro": "Hotel teams and central sales teams qualify event enquiries, answer routine questions and retain control of commercial commitments. This independent prototype demonstrates that process with fictional hotels and a simulated mailbox.",
+    "points": [
+      {
+        "label": "What goes in",
+        "text": "An email or chat turn supplies dates, a city, headcount, timing and room requirements. A stable case thread preserves what the customer has already provided."
+      },
+      {
+        "label": "What comes back",
+        "text": "The agent can ask a specific question, return an indicative room match or prepare a draft for a representative. The case records the facts, revision, pending decision and simulated replies."
+      }
+    ]
+  },
+  "workflow": {
+    "title": "From enquiry to reply",
+    "intro": "Each incoming event updates one case. The agent extracts facts, checks what is missing and chooses a permissible next action.",
+    "points": [
+      {
+        "label": "Qualify the request",
+        "text": "Merge an explicit correction into the current revision. Ask for missing information, using the requested reply language where supported. Ambiguous dates require clarification."
+      },
+      {
+        "label": "Check the calendar",
+        "text": "Search within the authorised hotel scope for the exact date, time, capacity, layout and equipment. An automatic availability reply requires a matching room and a sufficiently recent inventory snapshot."
+      },
+      {
+        "label": "Pause and resume",
+        "text": "A hold, booking or negotiated price triggers a LangGraph interrupt. A representative approves the current draft, edits it or refuses it. A customer update invalidates an older approval. Eligible unanswered cases can receive one reminder per revision."
+      }
+    ]
+  },
+  "runtime": {
+    "title": "Where the agent runs",
+    "intro": "LangGraph owns case decisions and human interruptions. The Terraform workflow defines a Step Functions Express execution with Lambda tasks for intake and qualification.",
+    "points": [
+      {
+        "label": "Request entry",
+        "text": "The AgentCore-compatible HTTP service accepts a message for qualification. An explicitly enabled demo operation also runs the multi-turn simulator. Extraction can use the offline simulator, Bedrock Converse or the direct Anthropic API."
+      },
+      {
+        "label": "The qualification path",
+        "text": "Express accepts text or a message ID. With a configured Microsoft Graph connector, Lambda reads the email and passes its subject and body to the LIVE AgentCore qualification endpoint. The opt-in conversation simulator is a separate runtime operation."
+      },
+      {
+        "label": "Cloud session",
+        "text": "Reuse the same AgentCore runtime session and case thread for every turn of the cloud demo. Its SQLite file belongs to that runtime instance. A multi-instance pilot needs shared storage and authenticated operators."
+      },
+      {
+        "label": "Model selection",
+        "text": "With the direct Anthropic API, qualification and prompt regression tests use the project’s configured Claude Sonnet 5.5 model. The same setting ships in the AgentCore package. The API key is supplied privately on the host. Bedrock deployments select their own regional model or inference profile."
+      }
+    ]
+  },
+  "memory": {
+    "title": "Remember the right facts",
+    "intro": "A revised headcount belongs to an event. A customer’s confirmed preference for English quotations may apply to later events. These facts need different scopes.",
+    "points": [
+      {
+        "label": "Case state today",
+        "text": "A stable LangGraph thread and SQLite checkpoints retain the facts, draft and pending interruption. The representative can restart the local service and resume the same case at the saved revision."
+      },
+      {
+        "label": "Cross-case memory design",
+        "text": "AgentCore Memory could extract episodes asynchronously. A preference would carry the customer’s verified identity, consent, source and expiry. Revocation would block retrieval immediately and trigger removal of derived records."
+      }
+    ]
+  },
+  "governance": {
+    "title": "Who may act",
+    "intro": "The model proposes facts. Code applies the commercial policy before an outbound action.",
+    "points": [
+      {
+        "label": "Automatic replies",
+        "text": "Approved French and English templates cover clarification, indicative availability on fresh inventory and one eligible reminder. The local reminder becomes due after 48 hours without a reply on the same revision."
+      },
+      {
+        "label": "Human decisions",
+        "text": "A booking, hold or discount enters commercial review. Approval freezes the exact text for the current revision. A repeated event produces one simulated delivery. Refusal produces none."
+      },
+      {
+        "label": "Production access",
+        "text": "The pilot design verifies the caller, tenant and mailbox scope, then checks the right to read or approve each case. The sender’s email address alone cannot establish identity across email and chat."
+      },
+      {
+        "label": "Gateway and Guardrails design",
+        "text": "AgentCore Gateway could expose narrowly scoped tools to multiple agents. Bedrock Guardrails could screen selected text. The tool handler must still validate arguments, caller scope, draft revision and permission for each side effect."
+      }
+    ]
+  },
+  "quality": {
+    "title": "Prove the behaviour",
+    "intro": "A successful HTTP request says the service replied. The evaluation asks whether the right room, language, route and action followed from the evidence.",
+    "points": [
+      {
+        "label": "Release tests",
+        "text": "The local suite checks inventory, language, changed revisions, duplicate delivery and refusal. The prompt comparison uses the same labelled cases for baseline and candidate, repeats sensitive cases and records regressions per case."
+      },
+      {
+        "label": "Trace reviewer",
+        "text": "A second LangGraph graph audits annotated, redacted trajectories. It can flag missing inventory evidence, an unauthorised send or the wrong language. It proposes a regression case for review. A person decides whether to change the product."
+      },
+      {
+        "label": "Pilot evaluation",
+        "text": "Use hotel and central sales reviewers to score usefulness in both languages and resolve disagreements. A calibrated model judge can extend coverage. A privacy breach, duplicate send or unsupported booking promise should block promotion."
+      }
+    ]
+  },
+  "operations": {
+    "title": "Run and inspect the demo",
+    "intro": "To rehearse the room enquiry, prepare a Python 3.12 environment with uv. The offline scenario asks for 45 places in Lyon on 18 March 2027, from 9 am to noon, and finds Salon Confluence in the fictional inventory.",
+    "points": [
+      {
+        "label": "Start the scenario",
+        "text": "From the repository root, run uv sync --locked --extra ci --python 3.12, then ENGINE=simulation .venv/bin/python -m demo.scenario. The command prints a case ID and stops at the sales review."
+      },
+      {
+        "label": "Resume the case",
+        "text": "Start ENGINE=simulation .venv/bin/python -m demo.local_api and open http://127.0.0.1:8081/docs. Look up the case, inspect its draft and approve or refuse the displayed revision."
+      },
+      {
+        "label": "Inspect one decision",
+        "text": "Run ./scripts/check for offline tests or .venv/bin/python -m observability.capture for local measurements. Follow agent.request → inventory.search → policy.decide. Langfuse links synthetic traces to scores. With AWS export configured, AgentCore Observability shows runtime sessions, traces and spans."
+      }
+    ]
+  },
+  "interview": {
+    "title": "Engineering questions",
+    "intro": "Explain who owns each decision and what evidence would let an operator recover safely.",
+    "points": [
+      {
+        "label": "Why two orchestrators?",
+        "text": "LangGraph handles case facts, branches and interruptions. Step Functions coordinates AWS tasks per incoming event. The current Express workflow calls Lambda and finishes after qualification. A later customer reply starts a new event."
+      },
+      {
+        "label": "Who owns a case update?",
+        "text": "In the pilot design, a verified operator acts within a tenant and mailbox scope. Serialise competing updates by case and compare the expected revision. A stale approval must return to the representative."
+      },
+      {
+        "label": "How do you avoid a duplicate email?",
+        "text": "The local outbox has a unique key for the case, revision and message type. A future Graph sender needs a durable intent and reconciliation after ambiguous network failures before it attempts another delivery."
+      },
+      {
+        "label": "What should be remembered?",
+        "text": "The headcount and dates belong to the case checkpoint. A cross-case preference needs a verified customer, explicit scope, provenance and revocation. A background memory extractor can lag while the current case continues."
+      }
+    ]
+  }
+}

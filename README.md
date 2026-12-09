@@ -1,6 +1,10 @@
-# Assistant réunions et événements
+# Hotel meetings and events enquiry agent
 
-Un client cherche une salle pour 45 personnes à Lyon le 18 mars 2027, de 9 h à midi, en théâtre avec projection. Le graphe Python local consulte un planning fictif, puis applique la politique commerciale. Sur ce créneau, il trouve le salon Confluence. Pour une consultation indicative, il peut proposer une réponse automatique. Une demande de réservation du même salon revient au commercial.
+The agent qualifies hotel event enquiries, checks meeting-room availability and answers routine questions in English or French. A booking, hold or discount pauses the case for a sales representative. The local walkthrough records replies in a simulated mailbox.
+
+**English** · [Engineering guide and architecture diagrams](https://sundaravelss.github.io/reservation_agent/) · [Setup, simulation and interview handbook](docs/preparation/ENGINEERING-GUIDE.en.md)
+
+**Français** · [Fonctionnement et schémas d’architecture](https://sundaravelss.github.io/reservation_agent/fr.html) · [Configuration, simulation et préparation à l’entretien](docs/preparation/ENGINEERING-GUIDE.fr.md)
 
 ## Déploiement AWS
 

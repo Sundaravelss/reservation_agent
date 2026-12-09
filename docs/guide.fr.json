@@ -1,0 +1,166 @@
+{
+  "overview": {
+    "title": "Un assistant pour les demandes de séminaire",
+    "intro": "Les hôtels et les équipes commerciales centrales reçoivent des demandes de salles parfois incomplètes. L’assistant rassemble les critères du client, vérifie la disponibilité et transmet au commercial les décisions qui engagent l’établissement.",
+    "points": [
+      {
+        "label": "Service rendu",
+        "text": "Le client reçoit une question ciblée ou une disponibilité indicative. Le commercial retrouve les critères déjà recueillis, le résultat de la recherche et le brouillon à valider."
+      },
+      {
+        "label": "Ce que montre le prototype",
+        "text": "Un dossier conserve plusieurs échanges en français ou en anglais. Le catalogue contient quatre hôtels fictifs et huit salles. Une boîte de sortie locale permet de vérifier chaque réponse."
+      },
+      {
+        "label": "Indicateur métier",
+        "text": "Pour un pilote, mesurer le délai entre la réception du courriel et la première réponse utile, puis examiner avec les hôteliers les transferts évitables et les engagements pris sans autorisation."
+      }
+    ]
+  },
+  "workflow": {
+    "title": "Du courriel entrant à la relance",
+    "intro": "Chaque tour reprend le dossier à sa dernière révision. La réponse dépend des éléments apportés par le client, de l’état du planning et du type d’engagement demandé.",
+    "points": [
+      {
+        "label": "Qualifier la demande",
+        "text": "Reprendre les faits connus, intégrer les corrections et demander le détail manquant. Une date ambiguë appelle une clarification avant toute recherche de salle."
+      },
+      {
+        "label": "Vérifier le planning",
+        "text": "Consulter le créneau demandé et tenir compte des réservations existantes, de la capacité dans la disposition souhaitée et des équipements. Le message automatique présente uniquement une disponibilité indicative."
+      },
+      {
+        "label": "Faire valider un engagement",
+        "text": "Une option, une réservation ou une remise suspend le dossier. Le commercial peut modifier et approuver le brouillon ou le refuser. Un nouveau message du client invalide l’ancienne révision. La boîte simulée permet de contrôler le texte effectivement envoyé."
+      },
+      {
+        "label": "Relancer une fois",
+        "text": "Après 48 heures simulées sans réponse, une clarification ou une proposition indicative peut donner lieu à une relance neutre. Le contrôle porte sur la révision courante et empêche un doublon ou une relance pendant la validation."
+      }
+    ]
+  },
+  "runtime": {
+    "title": "Exécuter et reprendre le graphe",
+    "intro": "LangGraph qualifie le message, consolide les faits du dossier, consulte les salles et applique la politique commerciale. Le graphe peut répondre immédiatement ou s’interrompre à l’étape de validation.",
+    "points": [
+      {
+        "label": "Reprise humaine",
+        "text": "Le nœud de revue appelle interrupt(). Le point de reprise est sauvegardé. Command(resume=…) reprend le même fil avec la décision du commercial et la révision qu’il a relue."
+      },
+      {
+        "label": "Hébergement et modèle",
+        "text": "Le service compatible avec AgentCore expose la qualification. Une option active le simulateur conversationnel dans le runtime. Pour la qualification, le service accepte trois moteurs, la simulation locale, Bedrock Converse et l’API Anthropic."
+      },
+      {
+        "label": "Courriels et délais",
+        "text": "Le dépôt décrit une machine Step Functions Express et une Lambda pour lire un courriel Microsoft Graph et invoquer le runtime. Pour le pilote, une machine Standard pourrait déclencher l’échéance de relance. L’envoi Outlook reste à raccorder."
+      },
+      {
+        "label": "Choix du modèle",
+        "text": "Avec l’API Anthropic, la qualification et les tests de non-régression utilisent Claude Sonnet 5.5, défini dans la configuration du projet et inclus dans le paquet AgentCore. La clé API est fournie sur l’hôte. Un déploiement Bedrock choisit son modèle ou son profil d’inférence régional."
+      }
+    ]
+  },
+  "memory": {
+    "title": "Séparer le dossier, l’expérience passée et les préférences",
+    "intro": "« Nous serons 45 » concerne un événement précis. « Envoyez mes futurs devis en anglais » peut s’appliquer aux prochains dossiers si le client le confirme. Ces informations ont des durées de vie et des règles d’accès différentes.",
+    "points": [
+      {
+        "label": "État courant",
+        "text": "Chaque dossier local possède un fil LangGraph. SQLite conserve les points de reprise, les révisions et la boîte de sortie simulée. La démo peut reprendre après un redémarrage sur le même poste."
+      },
+      {
+        "label": "Mémoire partagée envisagée",
+        "text": "AgentCore Memory pourrait conserver les points de reprise et retrouver des épisodes ou préférences autorisés. Un registre métier partagé, par exemple DynamoDB, porterait les révisions validées et les intentions d’envoi uniques."
+      },
+      {
+        "label": "Identité et priorité",
+        "text": "Le pilote devra vérifier le lien entre le client, le canal et le dossier avant toute lecture de mémoire personnelle. Une préférence confirmée et encore active s’applique dans sa portée. Une consigne explicite du client pour le tour courant prime."
+      }
+    ]
+  },
+  "governance": {
+    "title": "Encadrer les réponses automatiques",
+    "intro": "Le modèle interprète le texte. Une règle vérifiable décide si la réponse peut partir automatiquement, doit être relue ou doit être bloquée.",
+    "points": [
+      {
+        "label": "Contrôles du parcours local",
+        "text": "La recherche vérifie le créneau, l’hôtel autorisé, la capacité dans la disposition demandée, les équipements et la fraîcheur du planning. Une demande de réservation ou de remise impose une intervention commerciale."
+      },
+      {
+        "label": "Langue et ambiguïté",
+        "text": "Les réponses courantes existent en français et en anglais. La demande « Please reply in English » prend effet dans le fil. Une date comme 03/04/2027 oblige à clarifier le mois avant de consulter les salles."
+      },
+      {
+        "label": "Gateway et Guardrails envisagés pour le pilote",
+        "text": "AgentCore Gateway exposerait des outils de lecture limités au dossier et à l’hôtel autorisés. Bedrock Guardrails filtrerait les entrées et sorties selon une politique testée. Ces intégrations restent à raccorder. L’exécuteur d’envoi devra vérifier lui-même le droit d’agir, la révision et les destinataires."
+      }
+    ]
+  },
+  "quality": {
+    "title": "Évaluer une décision et sa trajectoire",
+    "intro": "Une réponse peut sembler plausible alors que la salle était indisponible ou que le commercial n’a jamais approuvé l’engagement. Les évaluations examinent à la fois le texte produit et les actions qui l’ont précédé.",
+    "points": [
+      {
+        "label": "Régression hors ligne",
+        "text": "Pytest rejoue des cas annotés avec un inventaire et une horloge fixes. Les tests couvrent notamment les créneaux occupés, les deux langues, la reprise après interruption, les doublons et les validations périmées."
+      },
+      {
+        "label": "Second agent",
+        "text": "Le réviseur local rapproche une trace synthétique, ses références attendues et le retour du commercial. Il signale les appels d’outils mal ordonnés, les lectures mémoire hors périmètre et les transferts manqués. Il propose un correctif et un test à relire."
+      },
+      {
+        "label": "Comparer avant et après publication",
+        "text": "La chaîne de livraison prévoit huit comparaisons appariées du prompt candidat et d’une référence sur six demandes. Après déploiement, un échantillon de traces autorisées et les corrections terrain pourront alimenter le prochain corpus."
+      }
+    ]
+  },
+  "operations": {
+    "title": "Exécuter le scénario et lire les traces",
+    "intro": "Le scénario local demande un séminaire à Lyon, le 18 mars 2027 de 9 h à midi, avec projection. Une fois l’effectif de 45 personnes précisé, le salon Confluence apparaît. Une demande de remise déclenche la revue commerciale.",
+    "points": [
+      {
+        "label": "Rejouer le dossier",
+        "text": "Depuis la racine du dépôt, exécuter uv sync --locked --extra ci --python 3.12 puis ENGINE=simulation .venv/bin/python -m demo.scenario. Reprendre le dossier affiché dans l’interface locale de demo.local_api pour modifier le brouillon, l’approuver ou le refuser."
+      },
+      {
+        "label": "Retrouver une décision",
+        "text": "Le banc de mesure OpenTelemetry relie agent.request, inventory.search et policy.decide par identifiant de trace. AgentCore Observability permet d’explorer les traces du runtime AWS dans CloudWatch une fois la collecte activée."
+      },
+      {
+        "label": "Lire le tableau de bord",
+        "text": "La définition Langfuse importable regroupe la latence P95, les appels d’inventaire, les jetons disponibles et les scores de routage, de mémoire et de trajectoire. Les transferts mesurent des décisions du graphe. Pour évaluer la conversion en réservations, il faudra les rapprocher des dossiers conclus dans le système commercial."
+      },
+      {
+        "label": "Passer en exploitation",
+        "text": "GitHub Actions prévoit les tests hors ligne, l’évaluation du modèle et la vérification en préproduction avant promotion de la même version. Le pilote doit encore démontrer l’envoi entre deux boîtes Outlook autorisées et la reprise sur une autre instance."
+      }
+    ]
+  },
+  "interview": {
+    "title": "Défendre les choix en entretien",
+    "intro": "Montrer d’abord la décision qui change pour le commercial, puis ouvrir le dossier, la trace ou le test qui permet de l’expliquer.",
+    "points": [
+      {
+        "label": "Pourquoi deux orchestrateurs ?",
+        "text": "LangGraph décide du prochain nœud selon le contenu et l’état du dossier. Step Functions coordonne les appels de services et peut porter une échéance durable. Le dossier garde une seule étape de validation humaine dans le graphe."
+      },
+      {
+        "label": "Comment prouver qu’un prompt s’améliore ?",
+        "text": "Rejouer les mêmes demandes dans les mêmes conditions. Comparer les erreurs dossier par dossier et par langue. Une réservation promise sans autorisation bloque la version, même si le score moyen augmente."
+      },
+      {
+        "label": "Comment servir plusieurs clients en parallèle ?",
+        "text": "« J’isole chaque fil par organisation et par dossier, puis je vérifie le droit de lecture ou de validation à chaque reprise. Un stockage partagé doit arbitrer deux modifications de la même révision. Une clé d’envoi unique protège la boîte de sortie des reprises du workflow. »"
+      },
+      {
+        "label": "Comment apprendre des hôteliers ?",
+        "text": "Partir d’une correction réelle, retrouver la décision dans la trace, puis déterminer si l’erreur vient des instructions, des faits, de l’outil ou des permissions. Ajouter un cas de test anonymisé et présenter le changement au responsable produit."
+      },
+      {
+        "label": "Comment expliquer une relance envoyée à tort ?",
+        "text": "« Je retrouve le minuteur, la révision et la dernière réponse du client. Je vérifie ensuite dans la trace si le dossier était encore éligible au moment de l’envoi, puis je transforme cette séquence en test de non-régression. »"
+      }
+    ]
+  }
+}
