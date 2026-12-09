@@ -58,3 +58,9 @@ The hotel guide adapts this geometry to its eight sections and two languages. It
 ## 6. Implementation rules
 
 Keep the English and French editions in the same order. Render **Overview** or **Vue d’ensemble** as the first article heading. Introduce the hotel team, its task and the decisions reserved for sales. Render **How it works** or **Fonctionnement de l’agent** as the next major heading. Preserve stable anchors when changing the copy, and verify both editions after regenerating the HTML.
+
+## Diagrams and logo
+
+The overview links to three figures within the article. The workflow section shows the decision path, the system architecture section shows the local and AWS entry points, and the evaluation section shows how feedback reaches release review. Each figure uses the corresponding English or French SVG from the interactive atlas. The guide generator includes its content hash in the image URL so a changed export receives a new URL. [Diagram sources and export instructions](architecture/DESIGN.md)
+
+The masthead displays the gold Accor corporate logo from Accor’s image server, beside a label identifying the independent prototype. Preserve the mark’s original colours and 94:77 aspect ratio. © Copyright Accor SA. [Corporate website](https://group.accor.com/en) · [Original logo](https://images.group.accor.com/yrj0orc8tx24/7AvkRurt3J3B5kzDA6r9SS/0979bd2c6c093a3fd4dfc33c3dd8ca8a/logo.svg)

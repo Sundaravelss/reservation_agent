@@ -43,11 +43,12 @@
         "label": "Relancer une fois",
         "text": "Après 48 heures simulées sans réponse, une clarification ou une proposition indicative peut donner lieu à une relance neutre. Le contrôle porte sur la révision courante et empêche un doublon ou une relance pendant la validation."
       }
-    ]
+    ],
+    "diagram_link": "Parcours de la demande"
   },
   "runtime": {
-    "title": "Exécuter et reprendre le graphe",
-    "intro": "LangGraph qualifie le message, consolide les faits du dossier, consulte les salles et applique la politique commerciale. Le graphe peut répondre immédiatement ou s’interrompre à l’étape de validation.",
+    "title": "Architecture du système",
+    "intro": "Le chat local suit un dossier LangGraph sur plusieurs échanges, consulte l’inventaire, suggère des questions et sollicite le commercial si nécessaire. Sur AWS, le workflow défini en Terraform accepte du texte ou un identifiant de courriel Outlook et appelle AgentCore pour qualifier la demande.",
     "points": [
       {
         "label": "Reprise humaine",
@@ -65,7 +66,8 @@
         "label": "Choix du modèle",
         "text": "Avec l’API Anthropic, la qualification et les tests de non-régression utilisent Claude Sonnet 5.5, défini dans la configuration du projet et inclus dans le paquet AgentCore. La clé API est fournie sur l’hôte. Un déploiement Bedrock choisit son modèle ou son profil d’inférence régional."
       }
-    ]
+    ],
+    "diagram_link": "Architecture du système"
   },
   "memory": {
     "title": "Séparer le dossier, l’expérience passée et les préférences",
@@ -119,7 +121,8 @@
         "label": "Comparer avant et après publication",
         "text": "La chaîne de livraison prévoit huit comparaisons appariées du prompt candidat et d’une référence sur six demandes. Après déploiement, un échantillon de traces autorisées et les corrections terrain pourront alimenter le prochain corpus."
       }
-    ]
+    ],
+    "diagram_link": "Boucle d’évaluation"
   },
   "operations": {
     "title": "Exécuter le scénario et lire les traces",

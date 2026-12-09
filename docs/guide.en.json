@@ -39,11 +39,12 @@
         "label": "Pause and resume",
         "text": "A hold, booking or negotiated price triggers a LangGraph interrupt. A representative approves the current draft, edits it or refuses it. A customer update invalidates an older approval. Eligible unanswered cases can receive one reminder per revision."
       }
-    ]
+    ],
+    "diagram_link": "Enquiry workflow"
   },
   "runtime": {
-    "title": "Where the agent runs",
-    "intro": "LangGraph owns case decisions and human interruptions. The Terraform workflow defines a Step Functions Express execution with Lambda tasks for intake and qualification.",
+    "title": "System architecture",
+    "intro": "The local chat runs a LangGraph case across messages, with inventory checks, suggested follow-up questions and a sales approval step. The AWS workflow defined in Terraform accepts text or an Outlook message ID and invokes AgentCore for qualification.",
     "points": [
       {
         "label": "Request entry",
@@ -61,7 +62,8 @@
         "label": "Model selection",
         "text": "With the direct Anthropic API, qualification and prompt regression tests use the project’s configured Claude Sonnet 5.5 model. The same setting ships in the AgentCore package. The API key is supplied privately on the host. Bedrock deployments select their own regional model or inference profile."
       }
-    ]
+    ],
+    "diagram_link": "System architecture"
   },
   "memory": {
     "title": "Remember the right facts",
@@ -115,7 +117,8 @@
         "label": "Pilot evaluation",
         "text": "Use hotel and central sales reviewers to score usefulness in both languages and resolve disagreements. A calibrated model judge can extend coverage. A privacy breach, duplicate send or unsupported booking promise should block promotion."
       }
-    ]
+    ],
+    "diagram_link": "Evaluation loop"
   },
   "operations": {
     "title": "Run and inspect the demo",
