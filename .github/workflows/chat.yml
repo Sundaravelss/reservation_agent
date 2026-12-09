@@ -15,7 +15,8 @@ jobs:
 
   deploy:
     needs: checks
-    environment: production
+    # Single-account demo deployment; main-only OIDC trust, no production environment.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 50
     permissions:

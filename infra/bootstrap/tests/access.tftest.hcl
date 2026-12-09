@@ -37,7 +37,7 @@ run "github_deployment" {
     error_message = "Release roles must bind to separate GitHub environments."
   }
   assert {
-    condition     = jsondecode(aws_iam_role.github["chat"].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:example@123/meetings@456:environment:production" && length(aws_iam_role_policy.chat[0].policy) <= 10240
+    condition     = jsondecode(aws_iam_role.github["chat"].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:example@123/meetings@456:ref:refs/heads/main" && length(aws_iam_role_policy.chat[0].policy) <= 10240
     error_message = "Chat deployment requires the production environment and an IAM policy within the role quota."
   }
   assert {

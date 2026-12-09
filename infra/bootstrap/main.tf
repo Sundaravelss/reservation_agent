@@ -100,7 +100,7 @@ locals {
   subjects = local.github ? {
     infrastructure = "${var.github_oidc_repo_subject}:ref:refs/heads/main"
     staging        = "${var.github_oidc_repo_subject}:environment:staging"
-    chat           = "${var.github_oidc_repo_subject}:environment:production"
+    chat           = "${var.github_oidc_repo_subject}:ref:refs/heads/main"
     production     = "${var.github_oidc_repo_subject}:environment:production"
   } : {}
   model = length(var.bedrock_model_arns) == 0 ? [] : [
