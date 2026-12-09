@@ -69,7 +69,7 @@
         "AWS architecture",
         "Authenticated chat calls AgentCore directly. Express can qualify an Outlook message by ID. Automatic intake through SQS FIFO and EventBridge Pipes still requires integration."
       ],
-      "choices": "Why these components",
+      "choices": "AWS component roles",
       "case": "Agent and case architecture",
       "decisions": [
         {

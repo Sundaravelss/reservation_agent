@@ -73,7 +73,7 @@
         "Architecture AWS",
         "Le chat authentifié appelle directement AgentCore. Express peut qualifier un courriel Outlook à partir de son identifiant. La réception automatique via SQS FIFO et EventBridge Pipes reste à intégrer."
       ],
-      "choices": "Choix des composants",
+      "choices": "Rôle des composants AWS",
       "case": "Agent et gestion du dossier",
       "decisions": [
         {
