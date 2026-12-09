@@ -78,6 +78,7 @@ locals {
   subjects = local.github ? {
     infrastructure = "${var.github_oidc_repo_subject}:ref:refs/heads/main"
     staging        = "${var.github_oidc_repo_subject}:environment:staging"
+    chat           = "${var.github_oidc_repo_subject}:environment:production"
     production     = "${var.github_oidc_repo_subject}:environment:production"
   } : {}
   model = length(var.bedrock_model_arns) == 0 ? [] : [
@@ -143,7 +144,7 @@ resource "aws_iam_policy" "boundary" {
     { Effect = "Allow", Action = ["bedrock-agentcore:InvokeAgentRuntime"], Resource = [local.runtime, "${local.runtime}/runtime-endpoint/LIVE"] },
     { Effect = "Allow", Action = ["s3:GetObject", "s3:GetObjectVersion"], Resource = ["${local.artifact}/meetings-agent/*"] },
     { Effect = "Allow", Action = ["s3:GetBucketLocation", "s3:ListBucket"], Resource = [local.artifact] },
-    { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"], Resource = concat(local.log_groups, [for group in local.log_groups : "${group}:*"]) },
+    { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"], Resource = concat(local.log_groups, [for group in local.log_groups : "${group}:*"], ["${local.logs}:/aws/bedrock-agentcore/runtimes/accor_meetings_chat-*"]) },
     { Effect = "Allow", Action = local.delivery, Resource = ["*"] },
     { Effect = "Allow", Action = ["xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets"], Resource = ["*"] },
     { Effect = "Allow", Action = ["cloudwatch:PutMetricData"], Resource = ["*"], Condition = { StringEquals = { "cloudwatch:namespace" = "bedrock-agentcore" } } }

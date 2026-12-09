@@ -12,6 +12,8 @@ An independent engineering prototype for the Accor Meetings & Events use case. T
 
 ## Run the demo
 
+[Open the hosted chat in AWS](https://cld2k57mxeif6m5omeyrhjiede0pkvxi.lambda-url.eu-north-1.on.aws/). Use the shared demo login. The web server signs each request to the dedicated AgentCore chat runtime in Stockholm. [Hosted chat deployment and access](infra/chat-web/README.md)
+
 From a fresh checkout, use Python 3.12 and `uv`. The launcher installs the locked dependencies on first use. Simulation runs without provider credentials.
 
 ```sh

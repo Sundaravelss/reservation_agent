@@ -58,3 +58,34 @@ def test_revision_and_clock_for_refusal_and_reminder(call):
     assert call("refuse", revision=True).status_code == 422
     denied = call("refuse", revision=2).json()
     assert denied["status"] == "refused" and denied["mailbox"] == reminder["mailbox"]
+
+
+def test_web_chat_shares_the_console_contract(tmp_path, monkeypatch):
+    from demo import concierge_model
+    from demo.local_api import app as console
+
+    api = TestClient(app)
+    local = TestClient(console)
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "chat.sqlite"))
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: ["Explore a stay in Nice"])
+    monkeypatch.setattr(concierge_model, "interpret", lambda text, **kwargs: text)
+    monkeypatch.setattr(concierge_model, "reply", lambda *args, **kwargs: "Here are your options.")
+
+    def invoke(action, **data):
+        return api.post("/invocations", json={"operation": "web_chat", "thread": "case", "action": action,
+                                              **data}).raise_for_status().json()
+
+    suggestions = invoke("suggestions", language="en")
+    assert suggestions["suggestions"] == ["Explore a stay in Nice"]
+    selected = {"text": suggestions["suggestions"][0], "revision": 0}
+    assert invoke("send", event_id="m1", text="different", suggestion=selected)["error"]["status"] == 409
+    state = invoke("send", event_id="m1", text=selected["text"], language="en", suggestion=selected)
+    assert state["messages"][0]["text"] == selected["text"] and state["engine"] == "concierge"
+    assert invoke("status") == local.get("/cases/case").raise_for_status().json()
+    assert invoke("followup", revision=1, now="2027-01-01T10:00:00")["error"]["status"] == 422
+    assert invoke("refuse", revision=999)["error"]["status"] == 409
+    assert invoke("approve", revision=999)["error"]["status"] == 409
+    assert invoke("status", unexpected="secret")["error"] == {"status": 422, "detail": "Corps de requête invalide."}
+    monkeypatch.setenv("ENGINE", "anthropic")
+    assert invoke("status")["error"]["status"] == 403

@@ -22,8 +22,8 @@ resource "aws_iam_role_policy" "runtime" {
     Version = "2012-10-17"
     Statement = concat([
       { Effect = "Allow", Action = ["logs:DescribeLogGroups"], Resource = "${local.logs}:*" },
-      { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:DescribeLogStreams", "logs:PutResourcePolicy"], Resource = local.agent_log },
-      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${local.agent_log}:log-stream:*" },
+      { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:DescribeLogStreams", "logs:PutResourcePolicy"], Resource = [local.agent_log, "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_chat-*"] },
+      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = ["${local.agent_log}:log-stream:*", "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_chat-*:log-stream:*"] },
       { Effect = "Allow", Action = ["xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets"], Resource = "*" },
       {
         Effect    = "Allow", Action = "cloudwatch:PutMetricData", Resource = "*"

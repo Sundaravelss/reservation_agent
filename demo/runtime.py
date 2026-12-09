@@ -4,6 +4,7 @@ from datetime import datetime
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 
 if __package__:
     from .agent import handle
@@ -79,8 +80,34 @@ def demo_case(payload):
         return result
 
 
+def web_chat(payload):
+    if os.getenv("ENGINE") != "concierge":
+        raise HTTPException(403, "Le concierge est désactivé sur cet endpoint.")
+
+    from demo.chat_actions import Approval, Decision, Input, Message, SuggestionRequest, Timer, apply
+
+    models = {"send": Message, "suggestions": SuggestionRequest, "approve": Approval,
+              "refuse": Decision, "followup": Timer, "status": Input}
+    action, thread = payload.get("action"), payload.get("thread")
+    if (not isinstance(action, str) or action not in models or not isinstance(thread, str)
+            or not thread.strip() or len(thread) > 160):
+        raise HTTPException(422, "Action ou dossier invalide.")
+    data = {k: v for k, v in payload.items() if k not in {"operation", "thread", "action"}}
+    try:
+        request = models[action].model_validate(data)
+    except ValidationError:
+        raise HTTPException(422, "Corps de requête invalide.") from None
+    return apply(thread, action, default_db="/tmp/accor-agentcore-chat.sqlite", **request.model_dump())
+
+
 @app.post("/invocations")
 def invoke(payload: dict):
+    if payload.get("operation") == "web_chat":
+        try:
+            return web_chat(payload)
+        except HTTPException as error:
+            # AgentCore wraps non-2xx runtime errors. Preserve the browser's conflict/validation status.
+            return {"error": {"status": error.status_code, "detail": error.detail}}
     if payload.get("operation") == "demo_case":
         return demo_case(payload)
     if "operation" in payload:

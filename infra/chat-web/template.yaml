@@ -1,0 +1,88 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Password-protected Meetings demo web proxy for the dedicated AgentCore chat runtime.
+Parameters:
+  RuntimeArn:
+    Type: String
+  PermissionsBoundaryArn:
+    Type: String
+    Default: ""
+Conditions:
+  HasBoundary: !Not [!Equals [!Ref PermissionsBoundaryArn, ""]]
+Resources:
+  Password:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: /accor/meetings/chat-web/basic-auth
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"demo"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      PermissionsBoundary: !If [HasBoundary, !Ref PermissionsBoundaryArn, !Ref "AWS::NoValue"]
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: proxy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource: [!Ref RuntimeArn, !Sub "${RuntimeArn}/runtime-endpoint/DEFAULT"]
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref Password
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/accor-meetings-chat-web
+      RetentionInDays: 14
+  Proxy:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: accor-meetings-chat-web
+      Architectures: [arm64]
+      Runtime: python3.13
+      Handler: web_proxy.handler
+      Role: !GetAtt Role.Arn
+      Code: ../../dist/web.zip
+      MemorySize: 256
+      Timeout: 165
+      Environment:
+        Variables:
+          RUNTIME_ARN: !Ref RuntimeArn
+          AUTH_SECRET: !Ref Password
+  URL:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Proxy.Arn
+      AuthType: NONE
+  AllowURL:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Proxy
+      Action: lambda:InvokeFunctionUrl
+      FunctionUrlAuthType: NONE
+      Principal: "*"
+  AllowOnlyViaURL:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Proxy
+      Action: lambda:InvokeFunction
+      InvokedViaFunctionUrl: true
+      Principal: "*"
+Outputs:
+  WebURL:
+    Value: !GetAtt URL.FunctionUrl
+  LoginSecret:
+    Value: !Ref Password
