@@ -1,0 +1,128 @@
+{
+  "id": "pilot",
+  "title": "Pilote de messagerie proposé",
+  "summary": "Un événement Outlook validé réveille le dossier LangGraph. Réponses factuelles et brouillons approuvés passent par le même registre d’envoi. La relance à 48 h revérifie le dossier.",
+  "nodes": [
+    {
+      "id": "notice",
+      "name": "Notification Graph",
+      "line1": "Notification Outlook",
+      "line2": "Référence du message",
+      "detail": "Graph notifie un changement dans une boîte abonnée. La même notification peut arriver plusieurs fois.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "ingress",
+      "name": "API Gateway + Lambda",
+      "line1": "Valider l’abonnement",
+      "line2": "Transmettre la référence",
+      "detail": "API Gateway expose le point d’entrée HTTPS. La Lambda répond au défi de validation Graph, vérifie l’abonnement, la boîte et le clientState, puis place la référence en file avant d’accuser réception.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "queue",
+      "name": "Amazon SQS",
+      "line1": "Lambda → Express",
+      "line2": "Charger courriel et dossier",
+      "detail": "Une Lambda déclenchée par SQS démarre le workflow Express de réception. Celui-ci vérifie le reçu, lit le courriel autorisé si nécessaire et appelle le dossier avec un identifiant de fil stable.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "runtime",
+      "name": "AgentCore Runtime",
+      "line1": "Dossier LangGraph",
+      "line2": "Faits → réponse auto.",
+      "detail": "LangGraph intègre les corrections et demande les précisions manquantes. Avant de proposer une salle, il vérifie le planning. Une option, une réservation ou un tarif négocié suspend la révision pour validation.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "inventory",
+      "name": "Planning de l’hôtel",
+      "line1": "Système hôtelier · lecture",
+      "line2": "Disponibilité horodatée",
+      "detail": "Le système hôtelier renvoie les disponibilités pour l’établissement autorisé, la date et les critères. Un résultat périmé ou absent empêche de proposer une salle.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "scheduler",
+      "name": "EventBridge Scheduler",
+      "line1": "Relance après 48 h",
+      "line2": "Revérifier l’éligibilité",
+      "detail": "L’échéance contient la référence du dossier et la révision attendue. Le dossier vérifie l’heure, la dernière réponse, les validations et les relances déjà effectuées avant toute intention d’envoi.",
+      "source": "docs/conception/PLATEFORME.md · demo/local_flow.py",
+      "status": "Proposé"
+    },
+    {
+      "id": "checkpoint",
+      "name": "AgentCore Memory",
+      "line1": "AgentCoreMemorySaver",
+      "line2": "Reprendre le fil",
+      "detail": "Le mécanisme de sauvegarde LangGraph conserve l’état d’exécution et la pause pour l’acteur et le fil autorisés. Une reprise rapproche le point de sauvegarde de la révision métier persistée.",
+      "source": "docs/conception/MEMOIRE.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "sales",
+      "name": "Équipe commerciale",
+      "line1": "Validation authentifiée",
+      "line2": "Modifier, valider, refuser",
+      "detail": "Le commercial authentifié peut modifier, valider ou refuser le brouillon en cours. L’interface vérifie ses droits sur le dossier et la révision avant de reprendre le graphe.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "outbox",
+      "name": "Amazon DynamoDB",
+      "line1": "Révision + intention unique",
+      "line2": "Écriture atomique",
+      "detail": "Une transaction conditionnelle enregistre le reçu et la révision attendue. Si la réponse est autorisée, elle crée aussi une intention d’envoi unique portant le texte et le destinataire retenus.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "sender",
+      "name": "Lambda d’envoi",
+      "line1": "DynamoDB Streams",
+      "line2": "Rapprocher en cas de doute",
+      "detail": "DynamoDB Streams déclenche une Lambda pour chaque nouvelle intention d’envoi. Elle réserve cette intention, vérifie le destinataire, la révision et le texte autorisés, puis répond via la boîte habilitée. Un envoi incertain exige un rapprochement avant toute reprise.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    },
+    {
+      "id": "delivery",
+      "name": "Réponse Graph",
+      "line1": "Envoi Outlook",
+      "line2": "Répondre dans le fil",
+      "detail": "Le service répond depuis la boîte autorisée dans la conversation d’origine. L’acceptation par l’API et la remise effective au destinataire constituent deux étapes distinctes.",
+      "source": "docs/conception/PLATEFORME.md",
+      "status": "Proposé"
+    }
+  ],
+  "notes": [
+    [
+      "Un dossier actif",
+      "Le dossier porte la décision. Une nouvelle réponse du client invalide une ancienne validation ou échéance."
+    ],
+    [
+      "Reprise d’envoi",
+      "Le registre garantit une intention par action. Un résultat Graph incertain nécessite un rapprochement avant toute reprise."
+    ]
+  ],
+  "legend": [
+    [
+      "Proposé",
+      "Conception du pilote à intégrer et à valider"
+    ]
+  ],
+  "captions": {
+    "aws": "Compte AWS",
+    "outlook": "Microsoft Graph",
+    "partners": "Hôtel et commercial",
+    "legend": "Les doubles flèches indiquent la consultation du stock, la revue du commercial ou la sauvegarde et la reprise du fil."
+  }
+}

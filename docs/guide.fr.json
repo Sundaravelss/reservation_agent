@@ -48,7 +48,7 @@
   },
   "runtime": {
     "title": "Architecture du système",
-    "intro": "Le chat local suit un dossier LangGraph sur plusieurs échanges, consulte l’inventaire, suggère des questions et sollicite le commercial si nécessaire. Sur AWS, le workflow défini en Terraform accepte du texte ou un identifiant de courriel Outlook et appelle AgentCore pour qualifier la demande.",
+    "intro": "Un organisateur peut demander une salle par courriel. Le workflow AWS extrait les besoins, oriente le dossier et renvoie un brouillon. Le pilote proposé couvre ensuite la recherche d’une salle, la validation commerciale si nécessaire, la réponse Outlook et la relance.",
     "points": [
       {
         "label": "Reprise humaine",
@@ -60,14 +60,102 @@
       },
       {
         "label": "Courriels et délais",
-        "text": "Le dépôt décrit une machine Step Functions Express et une Lambda pour lire un courriel Microsoft Graph et invoquer le runtime. Pour le pilote, une machine Standard pourrait déclencher l’échéance de relance. L’envoi Outlook reste à raccorder."
+        "text": "La Lambda de qualification peut lire un courriel Microsoft Graph pour la machine Express. Le pilote prévoit un envoi Outlook contrôlé et une relance sur échéance EventBridge Scheduler. Le simulateur permet déjà de vérifier l’éligibilité de la relance à une date donnée."
       },
       {
         "label": "Choix du modèle",
         "text": "Avec l’API Anthropic, la qualification et les tests de non-régression utilisent Claude Sonnet 5.5, défini dans la configuration du projet et inclus dans le paquet AgentCore. La clé API est fournie sur l’hôte. Un déploiement Bedrock choisit son modèle ou son profil d’inférence régional."
       }
     ],
-    "diagram_link": "Architecture du système"
+    "diagram_link": "Agent et dossier",
+    "aws": {
+      "aws": [
+        "Architecture AWS",
+        "La configuration de Stockholm (eu-north-1) accepte du texte ou un identifiant de courriel Outlook. Les flèches continues indiquent le parcours avec appel direct à Claude. Sélectionnez un composant pour voir son rôle et les fichiers qui l’implémentent."
+      ],
+      "pilot": [
+        "Pilote de messagerie Outlook",
+        "Architecture proposée aux hôtels et aux équipes commerciales centrales. L’agent peut demander une date manquante de façon autonome. Un tarif négocié, une option ou une réservation suspend le dossier pour le commercial. Aujourd’hui, la démonstration utilise SQLite, un inventaire fictif et une boîte de sortie simulée."
+      ],
+      "choices": "Choix des composants",
+      "case": "Agent et gestion du dossier",
+      "decisions": [
+        {
+          "label": "Réception et validation",
+          "text": "Step Functions Express coordonne la lecture puis la qualification. Lambda s’authentifie auprès d’Entra et lit le message via Graph. LangGraph sauvegarde le dossier interrompu et libère le runtime pendant la revue commerciale. Le commercial authentifié reprend le même fil à la révision examinée.",
+          "links": [
+            [
+              "Limites d’Express",
+              "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+            ],
+            [
+              "Interruptions LangGraph",
+              "https://docs.langchain.com/oss/python/langgraph/interrupts"
+            ]
+          ]
+        },
+        {
+          "label": "Dossiers simultanés et mémoire",
+          "text": "AgentCoreMemorySaver permet de retrouver l’étape interrompue. Une transaction DynamoDB limitée au tenant vérifie la révision du dossier et consigne une seule intention d’envoi. En cas de divergence avec le point de reprise, le traitement recharge le dossier avant tout nouvel essai. La réutilisation d’une préférence nécessite une identité vérifiée et le consentement du client.",
+          "links": [
+            [
+              "Adaptateur LangGraph",
+              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory-integrate-lang.html"
+            ],
+            [
+              "Transactions conditionnelles",
+              "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html"
+            ]
+          ]
+        },
+        {
+          "label": "Courriels et relances",
+          "text": "API Gateway et une Lambda de réception valident l’abonnement Graph. SQS absorbe les pics et le traitement détecte les doublons. L’expéditeur, limité à la boîte autorisée, vérifie le destinataire, la révision et le texte. Un code 202 signifie que Microsoft a accepté la demande. Un envoi incertain exige un rapprochement avant toute reprise. Après 48 heures, EventBridge Scheduler réveille le dossier et le traitement vérifie si le client a répondu.",
+          "links": [
+            [
+              "Notifications Graph",
+              "https://learn.microsoft.com/en-us/graph/change-notifications-delivery-webhooks"
+            ],
+            [
+              "Soumission du courriel",
+              "https://learn.microsoft.com/en-us/graph/api/message-reply?view=graph-rest-1.0"
+            ],
+            [
+              "Échéances uniques",
+              "https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html"
+            ]
+          ]
+        },
+        {
+          "label": "Accès aux outils et filtrage",
+          "text": "AgentCore Gateway devient utile quand plusieurs agents doivent partager un accès restreint à l’inventaire et à d’autres outils. Avec Claude en accès direct, ApplyGuardrail permet à Bedrock Guardrails de filtrer les entrées et les sorties. Le code métier contrôle la validation commerciale et les droits sur chaque hôtel.",
+          "links": [
+            [
+              "AgentCore Gateway",
+              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html"
+            ],
+            [
+              "ApplyGuardrail",
+              "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html"
+            ]
+          ]
+        },
+        {
+          "label": "Traces et évaluations",
+          "text": "CloudWatch conserve les journaux techniques. L’activation de Transaction Search et l’instrumentation du runtime rendent les spans applicatifs visibles dans AgentCore Observability. Le projet Langfuse reçoit les traces autorisées, les retours et les scores. GitHub Actions exécute les tests hors ligne. Une tâche ECS Fargate devient pertinente si les campagnes d’évaluation dépassent la capacité du runner CI.",
+          "links": [
+            [
+              "Télémétrie AgentCore",
+              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-configure.html"
+            ],
+            [
+              "Parcours d’évaluation",
+              "#quality"
+            ]
+          ]
+        }
+      ]
+    }
   },
   "memory": {
     "title": "Séparer le dossier, l’expérience passée et les préférences",

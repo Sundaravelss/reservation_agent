@@ -44,7 +44,7 @@
   },
   "runtime": {
     "title": "System architecture",
-    "intro": "The local chat runs a LangGraph case across messages, with inventory checks, suggested follow-up questions and a sales approval step. The AWS workflow defined in Terraform accepts text or an Outlook message ID and invokes AgentCore for qualification.",
+    "intro": "An organiser can start with an email asking for a meeting room. The AWS workflow extracts the requirements and returns a route and a draft. The proposed pilot carries the same case through a room check, a sales decision when needed, an Outlook reply and a follow-up.",
     "points": [
       {
         "label": "Request entry",
@@ -63,7 +63,95 @@
         "text": "With the direct Anthropic API, qualification and prompt regression tests use the project’s configured Claude Sonnet 5.5 model. The same setting ships in the AgentCore package. The API key is supplied privately on the host. Bedrock deployments select their own regional model or inference profile."
       }
     ],
-    "diagram_link": "System architecture"
+    "diagram_link": "Agent and case architecture",
+    "aws": {
+      "aws": [
+        "AWS architecture",
+        "The Stockholm configuration (eu-north-1) accepts text or an Outlook message ID. Follow the solid arrows for direct Claude inference. Selecting a component shows its role and the files that implement it."
+      ],
+      "pilot": [
+        "Live email pilot",
+        "Proposed for hotel and central sales teams. A request for missing dates can proceed automatically. A negotiated rate, room hold or booking pauses the same case for a sales representative. Today the multi-turn demo uses SQLite, fictional inventory and a simulated outbox."
+      ],
+      "choices": "Why these components",
+      "case": "Agent and case architecture",
+      "decisions": [
+        {
+          "label": "Intake and approval",
+          "text": "Keep Step Functions Express for the short read-and-qualify workflow. Lambda handles Entra authentication and the Graph read. LangGraph saves the interrupted case and releases the runtime while sales reviews a commitment. The authenticated reviewer resumes the same thread and revision.",
+          "links": [
+            [
+              "Express workflow limits",
+              "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+            ],
+            [
+              "LangGraph interrupts",
+              "https://docs.langchain.com/oss/python/langgraph/interrupts"
+            ]
+          ]
+        },
+        {
+          "label": "Concurrent cases and memory",
+          "text": "Use AgentCoreMemorySaver to recover the pending graph step. Use a tenant-scoped DynamoDB transaction to check the case revision and record one outgoing message intent. If a checkpoint and a business write diverge, reload the case before retrying. Retrieve a returning customer’s preferences only after verifying identity and consent.",
+          "links": [
+            [
+              "LangGraph adapter",
+              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory-integrate-lang.html"
+            ],
+            [
+              "Conditional transactions",
+              "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html"
+            ]
+          ]
+        },
+        {
+          "label": "Outlook and follow-up",
+          "text": "API Gateway and an intake Lambda validate the Graph subscription. SQS absorbs bursts and duplicate notifications are checked before processing. A mailbox-scoped sender checks the authorised recipient, revision and text. A 202 response means Microsoft accepted the request. Reconcile an uncertain send before retrying. EventBridge Scheduler wakes the case after 48 hours and the worker checks for a newer reply.",
+          "links": [
+            [
+              "Graph webhooks",
+              "https://learn.microsoft.com/en-us/graph/change-notifications-delivery-webhooks"
+            ],
+            [
+              "Mail submission",
+              "https://learn.microsoft.com/en-us/graph/api/message-reply?view=graph-rest-1.0"
+            ],
+            [
+              "One-time schedules",
+              "https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html"
+            ]
+          ]
+        },
+        {
+          "label": "Tool access and content",
+          "text": "Add AgentCore Gateway when hotel inventory and other tools need shared, scoped access. Evaluate input and output with Bedrock Guardrails through ApplyGuardrail when using direct Claude. Application code enforces the commercial approval and hotel permissions.",
+          "links": [
+            [
+              "AgentCore Gateway",
+              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html"
+            ],
+            [
+              "ApplyGuardrail",
+              "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html"
+            ]
+          ]
+        },
+        {
+          "label": "Traces and evaluations",
+          "text": "CloudWatch handles service logs. Enable Transaction Search and instrument the runtime to see application spans in AgentCore Observability. Use the Langfuse project for approved traces, feedback and scores. GitHub Actions runs offline checks. Consider an ECS Fargate task if evaluation batches outgrow the CI runner.",
+          "links": [
+            [
+              "AgentCore telemetry setup",
+              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-configure.html"
+            ],
+            [
+              "Evaluation workflow",
+              "#quality"
+            ]
+          ]
+        }
+      ]
+    }
   },
   "memory": {
     "title": "Remember the right facts",

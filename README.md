@@ -12,7 +12,7 @@ The agent qualifies hotel event enquiries, checks meeting-room availability and 
 
 ## Architecture à présenter en entretien
 
-Les trois schémas décrivent la carte des composants, les décisions de l’agent et la boucle d’évaluation. Chaque composant indique son état et les preuves correspondantes dans le dépôt. [Vue interactive](https://sundaravelss.github.io/reservation_agent/fr.html#runtime) · [PDF des trois schémas](docs/architecture/architecture-agent.pdf)
+Le premier schéma suit la qualification sur AWS à Stockholm. Le second présente le pilote Outlook proposé, de la réception d’un message à la relance, avec validation des engagements par le commercial. Les vues du dossier, du parcours client et des évaluations figurent dans le même guide. [AWS architecture (EN)](https://sundaravelss.github.io/reservation_agent/#aws-architecture) · [Architecture AWS (FR)](https://sundaravelss.github.io/reservation_agent/fr.html#aws-architecture) · [Pilote Outlook](https://sundaravelss.github.io/reservation_agent/fr.html#aws-pilot) · [PDF parcours, dossier et évaluations](docs/architecture/architecture-agent.pdf)
 
 ## Démarrer la démonstration
 
@@ -31,7 +31,7 @@ Le [dashboard natif Langfuse](observability/langfuse-dashboard.json) est modifia
 
 ## Diagnostic du runtime dans la console AWS
 
-Dans la région Irlande, ouvrir **AgentCore → Observability → Overview**, choisir le runtime, puis ouvrir **Traces** pour examiner une invocation. Les vues **Sessions** et **Spans** permettent de retrouver les tours liés et les opérations individuelles. [Console AgentCore](https://console.aws.amazon.com/bedrock-agentcore/observability?region=eu-west-1) · [Configuration et vérification](docs/observabilite/AWS.md)
+Dans la région Stockholm (`eu-north-1`), ouvrir **AgentCore → Observability → Overview**, choisir le runtime, puis ouvrir **Traces** pour examiner une invocation. Les vues **Sessions** et **Spans** permettent de retrouver les tours liés et les opérations individuelles. [Console AgentCore](https://console.aws.amazon.com/bedrock-agentcore/observability?region=eu-north-1) · [Configuration et vérification](docs/observabilite/AWS.md)
 
 Les essais locaux et la CI conservent les preuves dans `spans.jsonl` et `metrics.csv`. Pour les régénérer, lancer `.venv/bin/python -m observability.capture`. [Catalogue des indicateurs](observability/metrics_catalog.csv) · [Formules et sources](docs/observabilite/METRIQUES.md)
 

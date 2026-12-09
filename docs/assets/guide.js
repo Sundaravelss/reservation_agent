@@ -35,9 +35,8 @@ function updateNavigation() {
     if (link.hash === "#" + id) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   }
-  for (const link of languages) {
-    link.hash = "#" + id;
-  }
+  const activeTopic = id === "runtime" && outline.querySelector('[aria-current="location"]');
+  for (const link of languages) link.hash = activeTopic ? activeTopic.hash : "#" + id;
 }
 
 let scheduled = false;

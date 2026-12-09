@@ -108,6 +108,13 @@ dd { margin-top: 3px }
 .component-list small { overflow-wrap: anywhere; color: var(--muted) }
 .diagram-notes dt:not(:first-child) { margin-top: 9px }
 .figure-links a { text-decoration: underline; text-underline-offset: .17em }
+.figure-tools { display: flex; justify-content: flex-end; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: .85rem }
+.figure-tools span { display: none; flex: 1 1 11rem; color: var(--muted) }
+.component-choices { margin-block: 12px 24px }
+.component-choices > div { display: grid; grid-template-columns: minmax(135px, 24%) 1fr; gap: 16px; padding-block: 12px; border-top: 1px solid var(--line) }
+.component-choices dt { font-weight: 600 }
+.component-choices dd { font-size: .94rem }
+.component-choices dd span { display: block; font-size: .83rem; color: var(--muted) }
 .cycle { margin-block: 19px }
 .cycle h3 { margin-block: 0 6px }
 .cycle ol { margin: 0; padding-inline-start: 1.5rem }
@@ -147,6 +154,11 @@ footer { margin-top: 35px; padding-block: 18px 34px; border-top: 1px solid var(-
   .chapter.overview { padding-top: 28px }
 }
 @media (max-width: 600px) {
+  .figure-tools span { display: block }
+  #diagram-aws .diagram-scroll > svg { min-width: 1480px }
+  #diagram-pilot .diagram-scroll > svg { min-width: 1264px }
+  .component-choices > div { display: block }
+  .component-choices dd { margin-top: 3px }
   .bar { padding-inline: clamp(18px, 8.2vw, 32px); gap: 8px }
   h1 { font-size: 1.625rem; line-height: 1.5 }
   .brand { font-size: .98rem; gap: 6px }

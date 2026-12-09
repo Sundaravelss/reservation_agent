@@ -1,0 +1,132 @@
+{
+  "id": "aws",
+  "title": "Architecture AWS de qualification",
+  "summary": "Une demande traverse Express, Lambda puis AgentCore. La configuration de Stockholm appelle Claude directement. Une boîte configurée peut fournir le texte initial.",
+  "nodes": [
+    {
+      "id": "flow",
+      "name": "Step Functions",
+      "line1": "Express · texte ou ID Graph",
+      "line2": "Choice → ReadGraph / Qualify",
+      "detail": "L’appelant autorisé par IAM transmet le texte ou un message_id. Express dirige le texte vers la qualification. Un identifiant déclenche d’abord une lecture si le secret Graph est configuré, sinon une erreur explicite. Le workflow expire après 150 secondes.",
+      "source": "infra/flow.tf · infra/roles.tf",
+      "status": "Défini par Terraform"
+    },
+    {
+      "id": "worker",
+      "name": "AWS Lambda",
+      "line1": "Lire ou qualifier",
+      "line2": "Python 3.13 · arm64",
+      "detail": "Deux actions utilisent la même Lambda. Read charge le secret facultatif de la boîte puis lit un message. Qualify appelle l’endpoint AgentCore LIVE avec un nouvel identifiant de session et le texte du message, puis retourne sa réponse JSON à Express.",
+      "source": "demo/worker.py · infra/flow.tf · infra/roles.tf",
+      "status": "Défini par Terraform"
+    },
+    {
+      "id": "runtime",
+      "name": "AgentCore Runtime",
+      "line1": "LIVE · /invocations",
+      "line2": "LangGraph · Python 3.12",
+      "detail": "Le gestionnaire HTTP valide le texte puis lance la qualification. La configuration de Stockholm sélectionne Claude direct. Express appelle l’opération de qualification ponctuelle. L’opération demo_case, activée séparément, suit un autre parcours.",
+      "source": "demo/runtime.py · demo/agent.py · infra/main.tf · infra/README.md",
+      "status": "Défini par Terraform"
+    },
+    {
+      "id": "bedrock",
+      "name": "Amazon Bedrock",
+      "line1": "Autre moteur de modèle",
+      "line2": "Converse · ARN du modèle",
+      "detail": "Le paramètre ENGINE=bedrock sélectionne Converse. Renseigner l’identifiant du modèle ou du profil d’inférence et autoriser les ARN concernés. Cette configuration est distincte de l’API Anthropic directe utilisée pour Stockholm.",
+      "source": "demo/agent.py · infra/main.tf · infra/roles.tf",
+      "status": "Fournisseur alternatif"
+    },
+    {
+      "id": "graph",
+      "name": "Microsoft Graph",
+      "line1": "Lecture de boîte en option",
+      "line2": "OAuth Entra → GET Graph",
+      "detail": "La Lambda obtient un jeton applicatif et lit l’objet et le corps en texte brut du message identifié dans la boîte configurée. Ce texte passe ensuite en qualification. La Lambda ne contient pas d’opération d’envoi de courriel.",
+      "source": "demo/worker.py · infra/flow.tf",
+      "status": "Connecteur facultatif"
+    },
+    {
+      "id": "anthropic",
+      "name": "API Anthropic",
+      "line1": "Claude en accès direct",
+      "line2": "HTTPS · sortie structurée",
+      "detail": "Le projet sélectionne l’API Messages directe. Le runtime lit la clé dans le secret configuré. Le message et les instructions franchissent la frontière du compte AWS. Les faits structurés validés et la décision reviennent à l’appelant du workflow.",
+      "source": "infra/README.md · demo/agent.py · src/meetings_agent/anthropic_messages.py",
+      "status": "Fournisseur configuré"
+    },
+    {
+      "id": "artifacts",
+      "name": "Amazon S3",
+      "line1": "Archive du runtime versionnée",
+      "line2": "Amorçage et publications",
+      "detail": "Terraform crée un bucket d’artefacts versionné, bloque l’accès public et exige TLS. AgentCore référence une version du ZIP. Les publications utilisent des clés basées sur le contenu et testent la version candidate avant promotion.",
+      "source": "infra/main.tf · scripts/release_runtime.py",
+      "status": "Défini par Terraform"
+    },
+    {
+      "id": "secrets",
+      "name": "AWS Secrets Manager",
+      "line1": "Runtime → clé Claude",
+      "line2": "Lambda → secret Graph facultatif",
+      "detail": "Les secrets sont fournis par ARN. Les accès dépendent du rôle et du moteur. En mode Claude direct, le runtime peut lire le secret Anthropic. La Lambda ne reçoit le droit de lire le secret Graph que si une boîte est configurée.",
+      "source": "infra/main.tf · infra/roles.tf · demo/worker.py",
+      "status": "Prérequis externe"
+    },
+    {
+      "id": "logs",
+      "name": "Amazon CloudWatch",
+      "line1": "Journaux Express et Lambda",
+      "line2": "Rétention de 14 jours",
+      "detail": "Les groupes Express et Lambda sont configurés pour 14 jours. Express enregistre les erreurs sans les données d’exécution. Le rôle du runtime autorise aussi ses journaux, les traces X-Ray et des métriques AgentCore. La réception effective est à vérifier par intégration.",
+      "source": "infra/flow.tf · infra/roles.tf · src/meetings_agent/telemetry.py",
+      "status": "Défini par Terraform"
+    }
+  ],
+  "notes": [
+    [
+      "Autorisation",
+      "Les rôles séparent les appels. La machine d’états peut invoquer la Lambda, la Lambda peut appeler LIVE et le runtime peut utiliser son fournisseur configuré."
+    ],
+    [
+      "Preuve d’exécution",
+      "Terraform décrit le déploiement. Valider une demande synthétique avec le test de bout en bout. La lecture Graph demande une vérification distincte sur une boîte de test."
+    ]
+  ],
+  "legend": [
+    [
+      "Défini par Terraform",
+      "Déclaré dans le module applicatif"
+    ],
+    [
+      "Fournisseur configuré",
+      "Sélectionné pour Stockholm"
+    ],
+    [
+      "Fournisseur alternatif",
+      "Sélection explicite dans la configuration"
+    ],
+    [
+      "Connecteur facultatif",
+      "Boîte de test autorisée requise"
+    ],
+    [
+      "Prérequis externe",
+      "Secret existant fourni par ARN"
+    ]
+  ],
+  "captions": {
+    "region": "Compte AWS  /  Stockholm · eu-north-1",
+    "external": "Services externes",
+    "support": "Déploiement et exploitation",
+    "optional": "lecture Graph facultative",
+    "direct": "appel HTTPS direct",
+    "worker": "appel",
+    "runtime": "LIVE",
+    "model": "variante",
+    "legend": "Les flèches pleines indiquent le parcours configuré. Les pointillés indiquent une configuration facultative.",
+    "eyebrow": "DEMANDES DE RÉUNION"
+  }
+}

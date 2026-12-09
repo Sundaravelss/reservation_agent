@@ -3,6 +3,7 @@ from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
+import subprocess
 import sys
 from xml.etree import ElementTree
 
@@ -64,7 +65,7 @@ PLATES = {"workflow": "parcours", "runtime": "systeme", "quality": "qualite"}
 
 
 def diagram(section, lang, c, definition):
-    plate = PLATES[section]
+    plate = definition["id"]
     suffix = "-en" if lang == "en" else ""
     file = f"architecture/{plate}{suffix}.svg"
     data = (DOCS / file).read_bytes()
@@ -78,16 +79,26 @@ def diagram(section, lang, c, definition):
     if drawing_ids != [node["id"] for node in nodes]:
         raise ValueError(f"{file} differs from its component list; regenerate the diagrams")
     version = sha256(data).hexdigest()[:12]
+    # Standalone SVG styles become document-wide when inserted into an HTML page.
+    inline_svg = data.decode("utf-8").strip().replace("<style>", f"<style>@scope (#diagram-{section}) {{").replace("</style>", "}</style>")
     options = "".join(f'<option value="{escape(n["id"])}">{escape(n["name"])}</option>' for n in nodes)
+    evidence = c["evidence"]
+    if section == "pilot":
+        evidence = "Design reference" if lang == "en" else "Référence de conception"
     entries = "".join(
         f'<div data-component="{escape(n["id"])}"><strong>{escape(n["name"])} · {escape(n["status"])}</strong>'
-        f'<p>{escape(n["detail"])}</p><small>{c["evidence"]} · {escape(n["source"])}</small></div>'
+        f'<p>{escape(n["detail"])}</p><small>{evidence} · {escape(n["source"])}</small></div>'
         for n in nodes
     )
     notes = "".join(f'<dt>{escape(label)}</dt><dd>{escape(note)}</dd>' for label, note in definition["notes"])
     pdf = f'<a href="architecture/architecture-agent.pdf" hreflang="fr" download>{c["pdf"]}</a>' if section == "runtime" else ""
+    view = ""
+    if section in ("aws", "pilot"):
+        label = "Open full-size diagram" if lang == "en" else "Ouvrir le schéma en grand"
+        hint = "Scroll sideways to read all components" if lang == "en" else "Faites défiler le schéma horizontalement"
+        view = f'<div class="figure-tools"><span>{hint}</span><a href="{file}?v={version}" target="_blank" rel="noopener">{label} ↗</a></div>'
     return f'''<figure class="technical-figure" id="diagram-{section}">
-<div class="diagram-scroll" role="region" tabindex="0" aria-label="{escape(title)}">{data.decode("utf-8").strip()}</div>
+{view}<div class="diagram-scroll" role="region" tabindex="0" aria-label="{escape(title)}">{inline_svg}</div>
 <figcaption>{escape(summary)}</figcaption>
 <details class="diagram-reader"><summary>{c["interactive"]}</summary>
 <div class="component-toolbar" hidden><label>{c["component"]} <select><option value="">{c["all"]}</option>{options}</select></label>
@@ -95,6 +106,23 @@ def diagram(section, lang, c, definition):
 <div class="component-list">{entries}</div></details>
 <details class="diagram-notes"><summary>{c["notes"]}</summary><dl>{notes}</dl></details>
 <div class="figure-links"><a href="{file}?v={version}" download>{c["full_size"]}</a>{pdf}</div></figure>'''
+
+
+def aws_architecture(lang, c, runtime):
+    content = runtime["aws"]
+    parts = []
+    for plate, anchor in (("aws", "aws-architecture"), ("pilot", "aws-pilot")):
+        definition = json.loads((DOCS / "architecture" / f"{plate}-definition.{lang}.json").read_text())
+        heading, intro = content[plate]
+        parts.append(f'<h3 id="{anchor}" data-outline>{escape(heading)}</h3><p>{escape(intro)}</p>')
+        parts.append(diagram(plate, lang, c, definition))
+    parts.append(f'<h3 id="component-choices" data-outline>{escape(content["choices"])}</h3>')
+    parts.append('<dl class="component-choices">')
+    for item in content["decisions"]:
+        links = " · ".join(f'<a href="{escape(url, quote=True)}">{escape(label)}</a>' for label, url in item["links"])
+        parts.append(f'<div><dt>{escape(item["label"])}</dt><dd>{escape(item["text"])} <span>{links}</span></dd></div>')
+    parts.append(f'</dl><h3 id="case-architecture" data-outline>{escape(content["case"])}</h3>')
+    return "".join(parts)
 
 
 def section_links(key, c, lang):
@@ -122,7 +150,12 @@ def navigation(c):
 
 
 def overview_section(overview, c, data):
-    diagrams = " · ".join(f'<a href="#{key}">{escape(data[key]["diagram_link"])}</a>' for key in PLATES)
+    links = (("workflow", data["workflow"]["diagram_link"]),
+             ("aws-architecture", data["runtime"]["aws"]["aws"][0]),
+             ("aws-pilot", data["runtime"]["aws"]["pilot"][0]),
+             ("case-architecture", data["runtime"]["diagram_link"]),
+             ("quality", data["quality"]["diagram_link"]))
+    diagrams = " · ".join(f'<a href="#{anchor}">{escape(label)}</a>' for anchor, label in links)
     capabilities = "".join(
         f'<li><strong>{escape(point["label"])}</strong> {escape(point["text"])}</li>'
         for point in overview["points"]
@@ -167,6 +200,8 @@ ENGINE=simulation .venv/bin/python -m demo.local_api</code></pre><p>{c["offline"
         elif key == "interview":
             more = resources(c, lang)
         illustration = diagram(key, lang, c, plates[PLATES[key]]) if key in PLATES else ""
+        if key == "runtime":
+            illustration = aws_architecture(lang, c, s) + illustration
         sections.append(f'<section class="chapter" id="{key}"><h2>{escape(title)}</h2><p class="intro">{escape(s["intro"])}</p>{illustration}{points}{more}{section_links(key,c,lang)}</section>')
     langnav = "".join(f'<a href="{file}" lang="{k}" hreflang="{k}" data-lang="{k}" aria-label="{label}"'+(' aria-current="true"' if k==lang else '')+f'>{k.upper()}</a>' for k,file,label in [('en','index.html','English'),('fr','fr.html','Français')])
     manual_link = f'<a href="{BLOB}docs/preparation/ENGINEERING-GUIDE.{lang}.md">{c["manual"]}</a>'
@@ -183,6 +218,9 @@ ENGINE=simulation .venv/bin/python -m demo.local_api</code></pre><p>{c["offline"
 
 if __name__ == "__main__":
     check = "--check" in sys.argv
+    for generator in ("aws-diagram.py", "pilot-diagram.py"):
+        args = [sys.executable, str(DOCS / "architecture" / generator)]
+        subprocess.run(args + (["--check"] if check else []), check=True)
     for language, name in (("en", "index.html"), ("fr", "fr.html")):
         path = DOCS / name
         output = render(language)

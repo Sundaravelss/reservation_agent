@@ -1,0 +1,132 @@
+{
+  "id": "aws",
+  "title": "AWS qualification architecture",
+  "summary": "A single enquiry runs through Express, Lambda and AgentCore. The Stockholm configuration calls Claude directly. A configured mailbox can supply the initial text.",
+  "nodes": [
+    {
+      "id": "flow",
+      "name": "Step Functions",
+      "line1": "Express · text or message ID",
+      "line2": "Choice → ReadGraph / Qualify",
+      "detail": "The IAM-authorized caller supplies a message or message_id. Express routes text to qualification. A message ID triggers a read first when a Graph secret is configured, or an explicit failure otherwise. The workflow timeout is 150 seconds.",
+      "source": "infra/flow.tf · infra/roles.tf",
+      "status": "Defined in Terraform"
+    },
+    {
+      "id": "worker",
+      "name": "AWS Lambda",
+      "line1": "Read mail or qualify text",
+      "line2": "Python 3.13 · arm64",
+      "detail": "Two actions share one worker. Read loads the optional mailbox credential and retrieves one message. Qualify invokes the AgentCore LIVE endpoint with a new session ID and the message text, then returns its JSON response to Express.",
+      "source": "demo/worker.py · infra/flow.tf · infra/roles.tf",
+      "status": "Defined in Terraform"
+    },
+    {
+      "id": "runtime",
+      "name": "AgentCore Runtime",
+      "line1": "LIVE · /invocations",
+      "line2": "LangGraph · Python 3.12",
+      "detail": "The HTTP handler validates the text and runs qualification. The Stockholm configuration uses the direct Claude provider. Express calls the stateless message operation. The separately gated demo_case operation is outside this path.",
+      "source": "demo/runtime.py · demo/agent.py · infra/main.tf · infra/README.md",
+      "status": "Defined in Terraform"
+    },
+    {
+      "id": "bedrock",
+      "name": "Amazon Bedrock",
+      "line1": "Alternative model backend",
+      "line2": "Converse · model ARN",
+      "detail": "Setting ENGINE to bedrock selects Converse. Set the model or inference profile ID and allow the relevant model ARNs. This is a separate provider configuration from the direct Anthropic API used in the Stockholm setup.",
+      "source": "demo/agent.py · infra/main.tf · infra/roles.tf",
+      "status": "Alternative provider"
+    },
+    {
+      "id": "graph",
+      "name": "Microsoft Graph",
+      "line1": "Optional mailbox read",
+      "line2": "Entra OAuth → Graph GET",
+      "detail": "The worker obtains an application token and retrieves subject and plain-text body for the specified message in the configured mailbox. That text then follows the qualification path. This worker has no outbound mail operation.",
+      "source": "demo/worker.py · infra/flow.tf",
+      "status": "Optional connector"
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic API",
+      "line1": "Direct Claude provider",
+      "line2": "HTTPS · structured result",
+      "detail": "The project configuration selects the direct Messages API. The runtime reads the API key from the configured secret; the prompt and message cross the AWS account boundary. Validated structured facts and route return to the workflow caller.",
+      "source": "infra/README.md · demo/agent.py · src/meetings_agent/anthropic_messages.py",
+      "status": "Configured provider"
+    },
+    {
+      "id": "artifacts",
+      "name": "Amazon S3",
+      "line1": "Versioned runtime ZIP",
+      "line2": "Bootstrap and release artifacts",
+      "detail": "Terraform creates a versioned artifact bucket, blocks public access and requires TLS. AgentCore references a ZIP object version. Releases upload content-addressed artifacts and stage the same candidate version before promotion.",
+      "source": "infra/main.tf · scripts/release_runtime.py",
+      "status": "Defined in Terraform"
+    },
+    {
+      "id": "secrets",
+      "name": "AWS Secrets Manager",
+      "line1": "Runtime → Claude key",
+      "line2": "Worker → optional Graph secret",
+      "detail": "Secrets are supplied by ARN. Access is separated by role and engine. In direct Claude mode the runtime can read the Anthropic secret. The worker receives access to the Graph secret only when a mailbox integration is configured.",
+      "source": "infra/main.tf · infra/roles.tf · demo/worker.py",
+      "status": "External prerequisite"
+    },
+    {
+      "id": "logs",
+      "name": "Amazon CloudWatch",
+      "line1": "Workflow and Lambda logs",
+      "line2": "14-day log groups",
+      "detail": "Terraform sets 14-day retention for the Express and Lambda groups. Express logs errors without execution data. The runtime role separately permits runtime logs, X-Ray telemetry and metrics in the AgentCore namespace. Verify actual delivery for each integration.",
+      "source": "infra/flow.tf · infra/roles.tf · src/meetings_agent/telemetry.py",
+      "status": "Defined in Terraform"
+    }
+  ],
+  "notes": [
+    [
+      "Authorization",
+      "Separate execution roles scope service calls. The state machine can invoke the worker, the worker can invoke LIVE and the runtime can use its configured provider."
+    ],
+    [
+      "Operational evidence",
+      "Terraform describes the deployment. Validate a synthetic request with the end-to-end smoke check. Optional Graph reads require a separate test mailbox check."
+    ]
+  ],
+  "legend": [
+    [
+      "Defined in Terraform",
+      "Declared by the application module"
+    ],
+    [
+      "Configured provider",
+      "Selected for Stockholm"
+    ],
+    [
+      "Alternative provider",
+      "Explicitly selected in configuration"
+    ],
+    [
+      "Optional connector",
+      "Requires an authorized test mailbox"
+    ],
+    [
+      "External prerequisite",
+      "Existing secret supplied by ARN"
+    ]
+  ],
+  "captions": {
+    "region": "AWS account  /  Stockholm · eu-north-1",
+    "external": "External services",
+    "support": "Deployment and operations",
+    "optional": "optional Graph read",
+    "direct": "direct HTTPS request",
+    "worker": "invoke",
+    "runtime": "LIVE",
+    "model": "alternative",
+    "legend": "Solid arrows show the configured path. Dashed arrows require optional configuration.",
+    "eyebrow": "MEETING ENQUIRIES"
+  }
+}

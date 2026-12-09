@@ -29,9 +29,9 @@ Une organisatrice écrit « Nous organisons un séminaire à Lyon le 18 mars 202
 | Le client demande une remise ou une réservation ferme | Le graphe présente le texte, les destinataires, le motif et la révision au commercial via une interruption persistée. | Le dossier apparaît dans sa file de validation. |
 | Le commercial approuve, modifie ou refuse | Le backend contrôle son identité, son périmètre et la révision, enregistre sa décision puis appelle `Command(resume=...)` sur le même fil. Le nœud interrompu recommence à son entrée. L’écriture Outlook se trouve dans un nœud ultérieur. | Approbation du texte final ou refus tracé. Une modification ultérieure du texte ou des destinataires appelle une nouvelle autorisation. |
 | Le client écrit durant la revue | L’entrée enregistre le message et invalide conditionnellement la proposition en cours. Un événement interne d’annulation/révision reprend l’interruption concernée avant le traitement de la nouvelle demande. | Un clic tardif est refusé. Un nouveau brouillon prend en compte le dernier message. |
-| L’échéance de relance arrive | Un workflow Step Functions Standard optionnel utilise un état `Wait` puis émet un événement pour le dossier et la révision concernés. Le graphe relit le statut, la dernière réponse et le reçu d’envoi. | Une seule relance neutre sur un dossier éligible. Une réponse, une clôture ou une opposition rend l’échéance caduque. |
+| L’échéance de relance arrive | Dans le pilote proposé, EventBridge Scheduler déclenche à 48 h une vérification pour le dossier et la révision concernés. Le graphe relit le statut, la dernière réponse et le reçu d’envoi. | Une seule relance neutre sur un dossier éligible. Une réponse, une clôture ou une opposition rend l’échéance caduque. |
 
-**Rôle de Step Functions.** Le dépôt définit une machine Express courte pour lire un message Outlook puis invoquer le runtime de qualification. Pour la prochaine démo locale, LangGraph et son checkpointer suffisent à orchestrer la validation et l’envoi simulé. Sur AWS, la machine d’ingestion peut se terminer dès que le graphe rend la main. La relance à échéance et les reprises techniques entre services justifient une orchestration indépendante. Une campagne d’évaluation par lots peut aussi employer Standard avec ECS. [Pile actuelle](../../demo/stack.yaml) · [Types de workflows AWS](https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html)
+**Rôle de Step Functions.** Le dépôt définit une machine Express courte pour lire un message Outlook puis invoquer le runtime de qualification. Pour la prochaine démo locale, LangGraph et son checkpointer suffisent à orchestrer la validation et l’envoi simulé. Sur AWS, la machine d’ingestion peut se terminer dès que le graphe rend la main. Un rappel ponctuel relève d’EventBridge Scheduler. Un parcours durable comportant plusieurs étapes conditionnelles peut justifier Step Functions Standard. Une campagne d’évaluation par lots peut aussi employer Standard avec ECS. [Pile actuelle](../../demo/stack.yaml) · [Types de workflows AWS](https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html)
 
 **État et concurrence.** Le checkpointer conserve le fil et son interruption. Le registre métier conserve les faits validés, la révision, l’autorisation liée au texte et aux destinataires, ainsi que l’opération d’envoi. La clé de dédoublonnage d’un message entrant inclut tenant, boîte et identifiant immuable. Chaque événement métier est durable avant tentative de reprise. Les écritures conditionnelles et la reprise par dossier protègent contre un double clic ou deux courriels concurrents. [Persistance LangGraph](https://docs.langchain.com/oss/python/langgraph/persistence)
 
@@ -73,7 +73,7 @@ meetings-events-agent/
 │   └── commercial/               # fiche, authentification et API de décision
 ├── infra/
 │   ├── template.yaml             # SAM/CloudFormation, rôles, stockage et paramètres
-│   └── workflows/reminder.asl.json  # échéance de relance Standard
+│   └── reminder.tf                 # échéance ponctuelle EventBridge Scheduler (pilote)
 ├── tests/
 │   ├── unit/                     # fusion des faits, routage, éligibilité à la relance
 │   ├── contract/                 # contrats Graph, AgentCore et reprise humaine
@@ -96,7 +96,7 @@ meetings-events-agent/
 
 | Fenêtre | Livraison visée | Critère de passage |
 |---|---|---|
-| 0–20 min | Fixer les règles de la démo et vérifier les accès depuis le bon profil | Appel modèle structuré, accès à la boîte et à un destinataire test, capacité de déployer en Irlande. |
+| 0–20 min | Fixer les règles de la démo et vérifier les accès depuis le bon profil | Appel modèle structuré, accès à la boîte et à un destinataire test, capacité de déployer à Stockholm (`eu-north-1`). |
 | 20–65 min | Première tranche locale, de la réception à l’approbation et à l’envoi simulé | Un commercial modifie le texte. Un double clic produit un seul envoi simulé. Le refus en produit zéro. |
 | 65–115 min | Relier la tranche à AgentCore et aux deux boîtes de test | Checkpoint du graphe retrouvé après reprise par le valideur, message exact reçu. Commencer par une synchronisation Graph déclenchée depuis l’interface. |
 | 115–150 min | Ajouter réponse, relance et protections de concurrence | Réponse dans le même fil ; relance après délai court ; annulation d’une relance en présence d’une réponse. |
