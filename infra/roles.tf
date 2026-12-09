@@ -64,8 +64,8 @@ resource "aws_iam_role_policy" "worker" {
       {
         Effect = "Allow", Action = "bedrock-agentcore:InvokeAgentRuntime",
         Resource = [
-          aws_bedrockagentcore_agent_runtime.meetings.agent_runtime_arn,
-          aws_bedrockagentcore_agent_runtime_endpoint.release["LIVE"].agent_runtime_endpoint_arn
+          aws_bedrockagentcore_agent_runtime.meetings_image.agent_runtime_arn,
+          aws_bedrockagentcore_agent_runtime_endpoint.release_image["LIVE"].agent_runtime_endpoint_arn
         ]
       }
       ], var.graph_secret_arn != "" ? [

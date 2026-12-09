@@ -1,9 +1,9 @@
 output "runtime_id" {
-  value = aws_bedrockagentcore_agent_runtime.meetings.agent_runtime_id
+  value = aws_bedrockagentcore_agent_runtime.meetings_image.agent_runtime_id
 }
 
 output "runtime_arn" {
-  value = aws_bedrockagentcore_agent_runtime.meetings.agent_runtime_arn
+  value = aws_bedrockagentcore_agent_runtime.meetings_image.agent_runtime_arn
 }
 
 output "runtime_role_arn" {

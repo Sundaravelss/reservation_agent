@@ -30,7 +30,7 @@ run "bedrock_without_graph" {
     bedrock_model_arns = ["arn:aws:bedrock:eu-west-1::foundation-model/amazon.nova-lite-v1:0"]
   }
   assert {
-    condition     = aws_bedrockagentcore_agent_runtime.meetings.agent_runtime_artifact[0].container_configuration[0].container_uri == var.runtime_image_uri
+    condition     = aws_bedrockagentcore_agent_runtime.meetings_image.agent_runtime_artifact[0].container_configuration[0].container_uri == var.runtime_image_uri
     error_message = "Qualification runtime must bootstrap from the pinned ECR image."
   }
   assert {
@@ -38,7 +38,7 @@ run "bedrock_without_graph" {
     error_message = "A missing mailbox must fail explicitly before entering Lambda."
   }
   assert {
-    condition     = aws_bedrockagentcore_agent_runtime.meetings.environment_variables["BEDROCK_MODEL_ID"] == var.bedrock_model_id
+    condition     = aws_bedrockagentcore_agent_runtime.meetings_image.environment_variables["BEDROCK_MODEL_ID"] == var.bedrock_model_id
     error_message = "The Bedrock runtime must receive the authorized model."
   }
 }
@@ -89,7 +89,7 @@ run "configured_chat_send" {
     error_message = "Chat delivery needs an isolated IAM role, durable delivery IDs and the exact allowlist."
   }
   assert {
-    condition     = !strcontains(aws_iam_role_policy.runtime.policy, var.graph_send_secret_arn) && !contains(keys(aws_bedrockagentcore_agent_runtime.meetings.environment_variables), "GRAPH_SEND_SECRET_ARN")
+    condition     = !strcontains(aws_iam_role_policy.runtime.policy, var.graph_send_secret_arn) && !contains(keys(aws_bedrockagentcore_agent_runtime.meetings_image.environment_variables), "GRAPH_SEND_SECRET_ARN")
     error_message = "The qualification runtime must stay isolated from the sending credential."
   }
 }
@@ -133,7 +133,7 @@ run "guardrails_with_reasoning" {
     error_message = "Runtime permissions must be scoped to exact guardrail, policy and EU profile ARNs."
   }
   assert {
-    condition     = !contains(keys(aws_bedrockagentcore_agent_runtime.meetings.environment_variables), "ACCOR_GUARDRAIL_ID")
+    condition     = !contains(keys(aws_bedrockagentcore_agent_runtime.meetings_image.environment_variables), "ACCOR_GUARDRAIL_ID")
     error_message = "Moderation configuration belongs to the hosted concierge, not the qualification release."
   }
 }

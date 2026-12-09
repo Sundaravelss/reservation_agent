@@ -16,7 +16,7 @@ resource "aws_lambda_function" "worker" {
 
   environment {
     variables = merge({
-      RUNTIME_ARN = aws_bedrockagentcore_agent_runtime.meetings.agent_runtime_arn
+      RUNTIME_ARN = aws_bedrockagentcore_agent_runtime.meetings_image.agent_runtime_arn
     }, var.graph_secret_arn == "" ? {} : { GRAPH_SECRET = var.graph_secret_arn })
   }
   depends_on = [aws_iam_role_policy.worker]

@@ -86,16 +86,17 @@ locals {
   account   = data.aws_caller_identity.current.account_id
   artifact  = "arn:${local.partition}:s3:::accor-meetings-artifacts-${local.account}-${local.region}"
   # Runtime IDs end in ten characters. A trailing '*' would also match every endpoint.
-  runtime      = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account}:runtime/accor_meetings-??????????"
-  lambda       = "arn:${local.partition}:lambda:${local.region}:${local.account}:function:accor-meetings-worker"
-  flow         = "arn:${local.partition}:states:${local.region}:${local.account}:stateMachine:accor-meetings"
-  roles        = { for name in ["runtime", "worker", "flow", "chat-runtime"] : name => "arn:${local.partition}:iam::${local.account}:role/accor-meetings-${name}" if name != "chat-runtime" || var.graph_send_secret_arn != "" }
-  logs         = "arn:${local.partition}:logs:${local.region}:${local.account}:log-group"
-  log_groups   = ["${local.logs}:/aws/lambda/accor-meetings-worker", "${local.logs}:/aws/vendedlogs/states/accor-meetings", "${local.logs}:/aws/bedrock-agentcore/runtimes/accor_meetings-*"]
-  delivery     = ["logs:CreateLogDelivery", "logs:GetLogDelivery", "logs:UpdateLogDelivery", "logs:DeleteLogDelivery", "logs:ListLogDeliveries", "logs:PutResourcePolicy", "logs:DescribeResourcePolicies", "logs:DescribeLogGroups"]
-  github       = var.github_oidc_repo_subject != ""
-  issuer       = "token.actions.githubusercontent.com"
-  provider_arn = var.existing_oidc_provider_arn != "" ? var.existing_oidc_provider_arn : try(aws_iam_openid_connect_provider.github[0].arn, "")
+  legacy_runtime = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account}:runtime/accor_meetings-??????????"
+  runtime        = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account}:runtime/accor_meetings_image-??????????"
+  lambda         = "arn:${local.partition}:lambda:${local.region}:${local.account}:function:accor-meetings-worker"
+  flow           = "arn:${local.partition}:states:${local.region}:${local.account}:stateMachine:accor-meetings"
+  roles          = { for name in ["runtime", "worker", "flow", "chat-runtime"] : name => "arn:${local.partition}:iam::${local.account}:role/accor-meetings-${name}" if name != "chat-runtime" || var.graph_send_secret_arn != "" }
+  logs           = "arn:${local.partition}:logs:${local.region}:${local.account}:log-group"
+  log_groups     = ["${local.logs}:/aws/lambda/accor-meetings-worker", "${local.logs}:/aws/vendedlogs/states/accor-meetings", "${local.logs}:/aws/bedrock-agentcore/runtimes/accor_meetings_image-*"]
+  delivery       = ["logs:CreateLogDelivery", "logs:GetLogDelivery", "logs:UpdateLogDelivery", "logs:DeleteLogDelivery", "logs:ListLogDeliveries", "logs:PutResourcePolicy", "logs:DescribeResourcePolicies", "logs:DescribeLogGroups"]
+  github         = var.github_oidc_repo_subject != ""
+  issuer         = "token.actions.githubusercontent.com"
+  provider_arn   = var.existing_oidc_provider_arn != "" ? var.existing_oidc_provider_arn : try(aws_iam_openid_connect_provider.github[0].arn, "")
   subjects = local.github ? {
     infrastructure = "${var.github_oidc_repo_subject}:ref:refs/heads/main"
     staging        = "${var.github_oidc_repo_subject}:environment:staging"

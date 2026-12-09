@@ -29,7 +29,7 @@ locals {
   agent              = "accor_meetings"
   boundary           = "arn:${local.partition}:iam::${local.account}:policy/accor-meetings-execution-boundary"
   logs               = "arn:${local.partition}:logs:${local.region}:${local.account}:log-group"
-  agent_log          = "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}-*"
+  agent_log          = "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_image-*"
   runtime_arn_prefix = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account}"
 
   model_environment = var.engine == "bedrock" ? tomap({ BEDROCK_MODEL_ID = var.bedrock_model_id }) : merge({
@@ -65,8 +65,24 @@ removed {
   }
 }
 
-resource "aws_bedrockagentcore_agent_runtime" "meetings" {
-  agent_runtime_name = local.agent
+# AgentCore does not support in-place changes of artifact type. Leave the
+# original qualification runtime and its endpoints intact, outside this state.
+removed {
+  from = aws_bedrockagentcore_agent_runtime_endpoint.release
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_bedrockagentcore_agent_runtime.meetings
+  lifecycle {
+    destroy = false
+  }
+}
+
+resource "aws_bedrockagentcore_agent_runtime" "meetings_image" {
+  agent_runtime_name = "${local.agent}_image"
   role_arn           = aws_iam_role.runtime.arn
   environment_variables = merge(local.model_environment, {
     ENGINE                = var.engine
@@ -86,6 +102,7 @@ resource "aws_bedrockagentcore_agent_runtime" "meetings" {
   }
 
   lifecycle {
+    prevent_destroy = true
     # Release gates own the application version and its paired model configuration.
     ignore_changes = [agent_runtime_artifact, environment_variables]
     precondition {
@@ -98,11 +115,11 @@ resource "aws_bedrockagentcore_agent_runtime" "meetings" {
   depends_on = [aws_iam_role_policy.runtime]
 }
 
-resource "aws_bedrockagentcore_agent_runtime_endpoint" "release" {
+resource "aws_bedrockagentcore_agent_runtime_endpoint" "release_image" {
   for_each              = toset(["STAGING", "LIVE"])
   name                  = each.key
-  agent_runtime_id      = aws_bedrockagentcore_agent_runtime.meetings.agent_runtime_id
-  agent_runtime_version = aws_bedrockagentcore_agent_runtime.meetings.agent_runtime_version
+  agent_runtime_id      = aws_bedrockagentcore_agent_runtime.meetings_image.agent_runtime_id
+  agent_runtime_version = aws_bedrockagentcore_agent_runtime.meetings_image.agent_runtime_version
   lifecycle {
     ignore_changes = [agent_runtime_version]
   }

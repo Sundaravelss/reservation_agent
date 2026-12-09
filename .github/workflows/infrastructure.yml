@@ -81,6 +81,8 @@ jobs:
           terraform -chdir=infra plan -lock-timeout=5m -out="$RUNNER_TEMP/meetings.tfplan"
           terraform -chdir=infra show -json "$RUNNER_TEMP/meetings.tfplan" | python -c 'import json,sys; p=json.load(sys.stdin); deleted=[r["address"] for r in p.get("resource_changes",[]) if "delete" in r["change"]["actions"]]; assert not deleted, f"Refusing destructive plan: {deleted}"'
           terraform -chdir=infra apply -lock-timeout=5m "$RUNNER_TEMP/meetings.tfplan"
+          printf 'Qualification runtime ID: %s\n' "$(terraform -chdir=infra output -raw runtime_id)" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Qualification runtime ID: %s\n' "$(terraform -chdir=infra output -raw runtime_id)"
           printf 'Chat runtime ID: %s\n' "$(terraform -chdir=infra output -raw chat_runtime_id)" >> "$GITHUB_STEP_SUMMARY"
           printf 'Chat runtime ID: %s\n' "$(terraform -chdir=infra output -raw chat_runtime_id)"
       - name: Verify the deployed Step Functions, Lambda and AgentCore path
