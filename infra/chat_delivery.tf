@@ -2,6 +2,7 @@ locals {
   chat_mailbox          = var.engine == "anthropic" && var.graph_send_secret_arn != ""
   chat_delivery_enabled = local.chat_mailbox && length(var.graph_allowed_recipients) > 0
   chat_mail_environment = local.chat_delivery_enabled ? {
+    GRAPH_SEND_AUTH_MODE     = var.graph_send_auth_mode
     GRAPH_SEND_SECRET_ARN    = var.graph_send_secret_arn
     GRAPH_ALLOWED_RECIPIENTS = join(",", sort(tolist(var.graph_allowed_recipients)))
     GRAPH_DELIVERY_TABLE     = aws_dynamodb_table.chat_delivery[0].name
@@ -40,7 +41,7 @@ resource "aws_iam_role_policy" "chat_sender" {
   policy = jsonencode({ Version = "2012-10-17", Statement = concat(local.runtime_execution.Statement, [
     { Effect = "Allow", Action = ["s3:GetObject", "s3:GetObjectVersion"], Resource = ["${aws_s3_bucket.artifacts.arn}/meetings-agent/chat/*", "${aws_s3_bucket.artifacts.arn}/meetings-agent/bootstrap.zip"] }
     ], local.chat_delivery_enabled ? [
-    { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [var.graph_send_secret_arn] },
+    { Effect = "Allow", Action = concat(["secretsmanager:GetSecretValue"], var.graph_send_auth_mode == "delegated" ? ["secretsmanager:PutSecretValue", "secretsmanager:UpdateSecretVersionStage"] : []), Resource = [var.graph_send_secret_arn] },
     { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = [aws_dynamodb_table.chat_delivery[0].arn] }
   ] : []) })
 }

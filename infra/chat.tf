@@ -2,7 +2,7 @@ resource "aws_bedrockagentcore_agent_runtime" "chat" {
   count              = var.engine == "anthropic" ? 1 : 0
   description        = "Browser chat for the meetings concierge"
   agent_runtime_name = "${local.agent}_chat"
-  role_arn           = local.chat_mailbox ? aws_iam_role.chat_sender[0].arn : aws_iam_role.runtime.arn
+  role_arn           = local.chat_delivery_enabled ? aws_iam_role.chat_sender[0].arn : aws_iam_role.runtime.arn
   environment_variables = merge(local.model_environment, {
     ENGINE                = "concierge"
     ACCOR_LOCAL_DB        = "/tmp/accor-agentcore-chat.sqlite"

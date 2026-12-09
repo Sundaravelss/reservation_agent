@@ -20,6 +20,8 @@ aws cloudformation describe-stacks --stack-name accor-meetings-chat-web \
 
 ## Optional Outlook delivery
 
+For an owner-operated Outlook.com address, follow the [personal Outlook setup](personal-outlook.md). The steps below cover an organizational Exchange mailbox using application permissions.
+
 The default demo keeps email inside the simulated outbox. To enable the **Send email** action for designated test recipients, configure Microsoft Graph and AWS in the same deployment region.
 
 1. Provision an Exchange test mailbox and a dedicated Microsoft Entra application. Scope the Exchange Online application role `Application Mail.Send` to that mailbox. Verify the app is in scope for the test mailbox and out of scope for another mailbox. An additional tenant-wide Entra grant would expand access. [Exchange application RBAC](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)
