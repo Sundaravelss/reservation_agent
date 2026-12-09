@@ -95,3 +95,17 @@ run "personal_outlook" {
     error_message = "Only the personal sender's exact token-cache secret may be rotated."
   }
 }
+
+run "personal_outlook_awaiting_consent" {
+  command = apply
+  variables {
+    engine                = "anthropic"
+    anthropic_secret_arn  = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:anthropic-example"
+    graph_send_auth_mode  = "delegated"
+    graph_send_secret_arn = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:owner-mailbox-example"
+  }
+  assert {
+    condition     = length(aws_dynamodb_table.chat_delivery) == 1 && !strcontains(aws_iam_role_policy.chat_sender[0].policy, var.graph_send_secret_arn) && !contains(keys(aws_bedrockagentcore_agent_runtime.chat[0].environment_variables), "GRAPH_SEND_SECRET_ARN")
+    error_message = "Staging the empty owner credential must preserve the ledger without enabling mailbox permissions."
+  }
+}
