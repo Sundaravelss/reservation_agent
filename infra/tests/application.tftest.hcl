@@ -176,4 +176,8 @@ run "personal_outlook_awaiting_consent" {
     condition     = length(aws_dynamodb_table.chat_delivery) == 1 && !strcontains(aws_iam_role_policy.chat_sender[0].policy, var.graph_send_secret_arn) && !contains(keys(aws_bedrockagentcore_agent_runtime.chat[0].environment_variables), "GRAPH_SEND_SECRET_ARN")
     error_message = "Staging the empty owner credential must preserve the ledger without enabling mailbox permissions."
   }
+  assert {
+    condition     = aws_iam_role_policy.chat_guardrails[0].role == aws_iam_role.runtime.id
+    error_message = "Moderation must be attached to the actual runtime role when email sending is disabled."
+  }
 }

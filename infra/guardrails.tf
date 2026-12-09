@@ -102,7 +102,7 @@ locals {
 resource "aws_iam_role_policy" "chat_guardrails" {
   count = var.engine == "anthropic" ? 1 : 0
   name  = "concierge-guardrails"
-  role  = local.chat_mailbox ? aws_iam_role.chat_sender[0].id : aws_iam_role.runtime.id
+  role  = local.chat_delivery_enabled ? aws_iam_role.chat_sender[0].id : aws_iam_role.runtime.id
   policy = jsonencode({ Version = "2012-10-17", Statement = concat([
     {
       Effect   = "Allow"
