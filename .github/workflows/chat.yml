@@ -1,5 +1,15 @@
 name: Deploy hosted meetings chat
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      runtime_image_uri:
+        description: Previously verified runtime digest (for a web deployment retry)
+        type: string
+        default: ""
+      web_image_uri:
+        description: Previously built and tested web digest (for a web deployment retry)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -24,6 +34,8 @@ jobs:
       id-token: write
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
+      REUSE_RUNTIME_IMAGE_URI: ${{ inputs.runtime_image_uri }}
+      REUSE_WEB_IMAGE_URI: ${{ inputs.web_image_uri }}
       GRAPH_READ_SECRET_ARN: ${{ vars.GRAPH_SECRET_ARN }}
       GRAPH_INTAKE_SECRET_ARN: ${{ vars.GRAPH_INTAKE_SECRET_ARN }}
       CHAT_RUNTIME_ID: ${{ vars.CHAT_RUNTIME_ID }}
@@ -44,7 +56,11 @@ jobs:
         run: |
           python -m pip install uv==0.13.13
           uv sync --locked --extra runtime
-          bash scripts/build_images.sh both
+          if [[ -z "$REUSE_RUNTIME_IMAGE_URI" && -z "$REUSE_WEB_IMAGE_URI" ]]; then
+            bash scripts/build_images.sh both
+          else
+            [[ -n "$REUSE_RUNTIME_IMAGE_URI" && -n "$REUSE_WEB_IMAGE_URI" ]]
+          fi
           bash scripts/smoke_images.sh both
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
@@ -56,8 +72,22 @@ jobs:
         run: .venv/bin/python scripts/resolve_chat_release.py
       - name: Publish immutable release images
         run: |
-          runtime_uri="$(bash scripts/publish_image.sh runtime)"
-          web_uri="$(bash scripts/publish_image.sh web)"
+          if [[ -n "$REUSE_RUNTIME_IMAGE_URI" ]]; then
+            account="$(aws sts get-caller-identity --query Account --output text)"
+            registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+            [[ "$REUSE_RUNTIME_IMAGE_URI" == "$registry/accor-meetings-runtime@sha256:"* ]]
+            [[ "$REUSE_WEB_IMAGE_URI" == "$registry/accor-meetings-chat-web@sha256:"* ]]
+            [[ "${REUSE_RUNTIME_IMAGE_URI##*@sha256:}" =~ ^[0-9a-f]{64}$ ]]
+            [[ "${REUSE_WEB_IMAGE_URI##*@sha256:}" =~ ^[0-9a-f]{64}$ ]]
+            current="$(aws bedrock-agentcore-control get-agent-runtime --agent-runtime-id "$CHAT_RUNTIME_ID" --query agentRuntimeArtifact.containerConfiguration.containerUri --output text)"
+            [[ "$current" == "$REUSE_RUNTIME_IMAGE_URI" ]]
+            aws ecr describe-images --repository-name accor-meetings-chat-web --image-ids "imageDigest=sha256:${REUSE_WEB_IMAGE_URI##*@sha256:}" --query 'imageDetails[0].imageDigest' --output text >/dev/null
+            runtime_uri="$REUSE_RUNTIME_IMAGE_URI"
+            web_uri="$REUSE_WEB_IMAGE_URI"
+          else
+            runtime_uri="$(bash scripts/publish_image.sh runtime)"
+            web_uri="$(bash scripts/publish_image.sh web)"
+          fi
           printf 'RUNTIME_IMAGE_URI=%s\nWEB_IMAGE_URI=%s\n' "$runtime_uri" "$web_uri" >> "$GITHUB_ENV"
       - name: Release dedicated chat runtime and deploy authenticated web proxy
         run: |

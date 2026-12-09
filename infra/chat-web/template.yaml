@@ -45,7 +45,9 @@ Rules:
         AssertDescription: Retaining the legacy ZIP requires the previous S3 code location.
   GatewayConfiguration:
     Assertions:
-      - Assert: !Equals [!Equals [!Ref GatewayArn, ""], !Equals [!Ref GatewayEndpoint, ""]]
+      - Assert: !Or
+          - !And [!Equals [!Ref GatewayArn, ""], !Equals [!Ref GatewayEndpoint, ""]]
+          - !And [!Not [!Equals [!Ref GatewayArn, ""]], !Not [!Equals [!Ref GatewayEndpoint, ""]]]
         AssertDescription: GatewayArn and GatewayEndpoint must be configured together.
 Conditions:
   LegacyEnabled: !Equals [!Ref KeepLegacyZip, "true"]
