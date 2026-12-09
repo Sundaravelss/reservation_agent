@@ -153,7 +153,7 @@
         },
         {
           "label": "Telemetry and evaluation",
-          "text": "CloudWatch covers service errors, Step Functions failures/timeouts and worker throttling; ADOT prepares AgentCore application spans. Langfuse received 44 fixture spans and 44 scores, plus 9 live-model synthetic spans and 2 linked scores. Export redacted correlation IDs and measured runtime counters, not raw mailbox content.",
+          "text": "CloudWatch covers service errors, Step Functions failures/timeouts and worker throttling; ADOT prepares AgentCore application spans. Langfuse received 44 fixture spans and 44 scores, plus 9 live-model synthetic spans and 2 linked scores. The AWS concurrent-session test also returned two trace IDs verified in Langfuse (10 and 9 observations, three generations each). CloudWatch runtime log streams are present; native Transaction Search trace retrieval has not been verified. Export redacted correlation IDs and measured runtime counters, not raw mailbox content.",
           "links": [
             [
               "AWS observability",
@@ -196,11 +196,11 @@
       },
       {
         "label": "Moderation — implemented policy",
-        "text": "A versioned Bedrock Standard moderation guardrail checks guest input and generated output. Harmful content, profanity and selected PII are blocked; prompt attacks are detected on input, and denied topics cover specific personalized high-risk advice and unauthorized disclosure of internal secrets. This is not exhaustive detection or guaranteed privacy. The deployment requires a pinned numeric version, not DRAFT. The versioned moderation guardrail is provisioned in the deployment account; its live behavior is still subject to rollout tests."
+        "text": "A versioned Bedrock Standard moderation guardrail checks guest input and generated output. Harmful content, profanity and selected PII are blocked; prompt attacks are detected on input, and denied topics cover specific personalized high-risk advice and unauthorized disclosure of internal secrets. This is not exhaustive detection or guaranteed privacy. The deployment requires a pinned numeric version, not DRAFT. The versioned moderation guardrail is provisioned in the deployment account; a benign live guarded response passed after correcting the active execution role; full policy-effectiveness evaluation is still separate."
       },
       {
         "label": "Contextual grounding — implemented policy",
-        "text": "A separate versioned Classic guardrail uses trusted inventory results, original question and candidate answer as distinct inputs, with initial grounding and relevance thresholds of 0.7. A policy failure or missing required configuration must not silently bypass the check. Validate bilingual benign and unsupported-room cases in AWS before claiming real effectiveness. The corresponding versioned policy is provisioned in the deployment account."
+        "text": "A separate versioned Classic guardrail uses trusted inventory results, original question and candidate answer as distinct inputs, with initial grounding and relevance thresholds of 0.7. A policy failure or missing required configuration must not silently bypass the check. Validate bilingual benign and unsupported-room cases in AWS before claiming real effectiveness. The corresponding versioned policy is provisioned in the deployment account and the guarded concierge smoke passed."
       },
       {
         "label": "Automated Reasoning — optional and not verified",

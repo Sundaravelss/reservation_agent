@@ -157,7 +157,7 @@
         },
         {
           "label": "Télémétrie et évaluation",
-          "text": "CloudWatch couvre les erreurs, échecs et délais Express ainsi que les limitations du worker ; ADOT prépare les spans applicatifs AgentCore. Langfuse a reçu 44 spans et 44 scores de jeux de tests, puis 9 spans synthétiques du modèle réel et 2 scores associés. Exporter des identifiants de corrélation expurgés et les compteurs mesurés, jamais le contenu brut de la boîte.",
+          "text": "CloudWatch couvre les erreurs, échecs et délais Express ainsi que les limitations du worker ; ADOT prépare les spans applicatifs AgentCore. Langfuse a reçu 44 spans et 44 scores de jeux de tests, puis 9 spans synthétiques du modèle réel et 2 scores associés. Deux traces des sessions AWS concurrentes sont aussi vérifiées dans Langfuse (10 et 9 observations, trois générations chacune). Les flux de journaux CloudWatch existent, mais la récupération des traces Transaction Search n’est pas vérifiée. Exporter des identifiants de corrélation expurgés et les compteurs mesurés, jamais le contenu brut de la boîte.",
           "links": [
             [
               "Observabilité AWS",
@@ -200,11 +200,11 @@
       },
       {
         "label": "Modération — politique implémentée",
-        "text": "Un garde-fou Bedrock Standard versionné vérifie le message du client et la sortie générée. Les contenus nocifs, grossièretés et certaines PII sont bloqués ; les attaques par prompt sont détectées en entrée et les sujets interdits couvrent des conseils personnalisés à risque et la divulgation non autorisée de secrets internes. La détection n’est pas exhaustive. La livraison exige une version numérique, jamais DRAFT. Le garde-fou versionné est créé dans le compte de déploiement ; son comportement réel reste à valider."
+        "text": "Un garde-fou Bedrock Standard versionné vérifie le message du client et la sortie générée. Les contenus nocifs, grossièretés et certaines PII sont bloqués ; les attaques par prompt sont détectées en entrée et les sujets interdits couvrent des conseils personnalisés à risque et la divulgation non autorisée de secrets internes. La détection n’est pas exhaustive. La livraison exige une version numérique, jamais DRAFT. Le garde-fou versionné est créé dans le compte de déploiement ; un test réel bénin avec garde-fous a réussi après correction du rôle d’exécution actif ; la validation complète de l’efficacité de la politique reste distincte."
       },
       {
         "label": "Ancrage contextuel — politique implémentée",
-        "text": "Un garde-fou Classic séparé et versionné reçoit les résultats fiables d’inventaire, la question originale et la réponse candidate séparément. Seuils initiaux de grounding et relevance : 0,7. Un échec ou une configuration obligatoire absente ne doit pas contourner le contrôle. Valider des cas bilingues bénins et des affirmations de salles non étayées sur AWS avant d’affirmer une efficacité réelle. La politique versionnée correspondante est créée dans le compte de déploiement."
+        "text": "Un garde-fou Classic séparé et versionné reçoit les résultats fiables d’inventaire, la question originale et la réponse candidate séparément. Seuils initiaux de grounding et relevance : 0,7. Un échec ou une configuration obligatoire absente ne doit pas contourner le contrôle. Valider des cas bilingues bénins et des affirmations de salles non étayées sur AWS avant d’affirmer une efficacité réelle. La politique versionnée correspondante est créée dans le compte de déploiement et le test réel du concierge avec garde-fous est passé."
       },
       {
         "label": "Raisonnement automatisé — facultatif et non vérifié",
