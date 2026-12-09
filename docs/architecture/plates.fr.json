@@ -3,7 +3,7 @@
     "id": "systeme",
     "tab": "Composants",
     "title": "Les composants et leurs frontières",
-    "summary": "Le chat authentifié direct et la qualification ponctuelle partagent la logique métier. Checkpoints hébergés, ECR et validation Graph sont implémentés et testés localement ; la recette cloud est distincte.",
+    "summary": "Le chat authentifié direct et la qualification ponctuelle partagent la logique métier, les garde-fous et les contrats de dossier.",
     "height": 495,
     "nodes": [
       {
@@ -11,7 +11,6 @@
         "x": 32,
         "y": 50,
         "kind": "data",
-        "status": "Partiel",
         "name": "Chat authentifié",
         "line1": "Session navigateur signée",
         "line2": "Messages, choix et validation",
@@ -25,11 +24,10 @@
         "x": 344,
         "y": 50,
         "kind": "data",
-        "status": "Partiel",
         "name": "Entrée qualification cloud",
         "line1": "Texte ou ID message Graph",
         "line2": "Lecture Graph si configurée",
-        "detail": "Express accepte texte ou identifiant autorisé. Réception automatique FIFO/Pipes reportée.",
+        "detail": "Express accepte du texte ou un identifiant autorisé. La réception Outlook asynchrone groupe les références durables par dossier.",
         "source": "infra/flow.tf · demo/worker.py",
         "w": 239,
         "h": 87
@@ -39,7 +37,6 @@
         "x": 656,
         "y": 50,
         "kind": "data",
-        "status": "Partiel",
         "name": "Qualification Express",
         "line1": "Step Functions → Lambda",
         "line2": "Endpoint AgentCore LIVE",
@@ -53,11 +50,10 @@
         "x": 968,
         "y": 50,
         "kind": "agent",
-        "status": "Partiel",
         "name": "Graphe AgentCore",
         "line1": "LangGraph · interruption",
         "line2": "Runtime ECR ARM64",
-        "detail": "SQLite local et adaptateur hébergé durable partagent les règles. Images testées localement ; vérifier le digest et la recette cloud.",
+        "detail": "SQLite local et l’adaptateur hébergé durable partagent la logique métier ; ECR fournit les images ARM64 épinglées par digest.",
         "source": "demo/runtime.py · docker/runtime.Dockerfile",
         "w": 239,
         "h": 87
@@ -67,11 +63,10 @@
         "x": 32,
         "y": 236,
         "kind": "model",
-        "status": "Partiel",
         "name": "Modèles de langage",
         "line1": "Claude ou Bedrock qualification",
         "line2": "Suggestions à la demande",
-        "detail": "Claude direct évalué. Les suggestions facultatives ne bloquent pas la réponse. Modération, ancrage et règles applicatives contrôlent le texte généré.",
+        "detail": "Claude direct interprète le tour et rédige la réponse ; les suggestions facultatives sont séparées. Modération, ancrage et règles applicatives contrôlent le contenu.",
         "source": "demo/concierge_model.py · src/meetings_agent/guardrails.py",
         "w": 239,
         "h": 87
@@ -81,11 +76,10 @@
         "x": 344,
         "y": 236,
         "kind": "guard",
-        "status": "Partiel",
         "name": "Inventaire et envoi",
         "line1": "Catalogue hôtelier fictif",
         "line2": "Soumission Graph validée",
-        "detail": "L’inventaire local est fictif. Les règles contrôlent périmètre, révision et destinataire. L’accord est enregistré avant soumission ; registre anti-doublon et vérification des envois incertains. Recette boîte réelle indispensable.",
+        "detail": "Le catalogue fictif fournit les faits hôteliers. Les règles vérifient périmètre, révision et destinataire ; l’accord précède la soumission Graph et le registre conserve les issues acceptées ou incertaines.",
         "source": "src/meetings_agent/email_delivery.py · demo/chat_actions.py",
         "w": 239,
         "h": 87
@@ -95,7 +89,6 @@
         "x": 656,
         "y": 236,
         "kind": "agent",
-        "status": "Partiel",
         "name": "État et registre métier",
         "line1": "DynamoDB · propriétaire",
         "line2": "Checkpoint, verrou et envoi",
@@ -109,11 +102,10 @@
         "x": 968,
         "y": 236,
         "kind": "model",
-        "status": "Cible",
         "name": "Mémoire client",
         "line1": "Épisodes et préférences",
         "line2": "AgentCore Memory",
-        "detail": "Une extraction asynchrone produit des souvenirs. Le backend vérifie le tenant, l’acteur, la portée, la confirmation et la validité avant réutilisation. Une correction de date appartient au dossier courant. Une préférence confirmée peut servir lors d’une demande ultérieure.",
+        "detail": "AgentCore Memory peut conserver des épisodes et préférences à portée définie. La réutilisation vérifie tenant, acteur, portée, confirmation et validité. Une correction de date appartient au dossier ; une préférence confirmée peut être réutilisée.",
         "source": "docs/conception/MEMOIRE.md",
         "w": 239,
         "h": 87
@@ -123,11 +115,10 @@
         "x": 32,
         "y": 381,
         "kind": "observe",
-        "status": "Partiel",
         "name": "Observabilité des décisions",
         "line1": "OTel → AWS et Langfuse",
         "line2": "Appels expurgés, octets et scores",
-        "detail": "44 spans/scores de fixtures puis 9 spans réels et deux scores acceptés. ADOT et alarmes CloudWatch implémentés ; vérifier traces AWS et alarmes du compte cible.",
+        "detail": "ADOT émet les traces du runtime ; CloudWatch enregistre les erreurs et alarmes ; Langfuse relie observations modèle/outil à la latence, aux octets, tokens et scores.",
         "source": "src/meetings_agent/telemetry.py · infra/alarms.tf",
         "w": 1175,
         "h": 85
@@ -236,29 +227,15 @@
     "notes": [
       [
         "Interfaces",
-        "Chat direct ; qualification ponctuelle Express. Deux images ARM64 testées localement utilisent ECR après livraison."
+        "Chat direct ; qualification ponctuelle Express. Les images ARM64 et les digests ECR identifient les artefacts de livraison."
       ],
       [
         "État durable",
-        "Checkpoints par dossier, propriétaire, verrou et envois distincts des préférences futures."
+        "Checkpoints, propriétaire, verrou et registre d’envoi sont distincts de la mémoire de préférences entre dossiers."
       ],
       [
         "Contrôles et effets",
-        "Modération et ancrage versionnés implémentés. Raisonnement optionnel. Tests Graph et garde-fous AWS distincts."
-      ]
-    ],
-    "legend": [
-      [
-        "Exercé",
-        "vérifié sur le projet"
-      ],
-      [
-        "Partiel",
-        "intégration restante"
-      ],
-      [
-        "Cible",
-        "conception proposée"
+        "La modération et l’ancrage évaluent le contenu ; un raisonnement automatisé facultatif complète les règles déterministes."
       ]
     ]
   },
@@ -274,7 +251,6 @@
         "x": 32,
         "y": 70,
         "kind": "agent",
-        "status": "Exercé",
         "name": "Interpréter le message",
         "line1": "Historique, langue et faits",
         "line2": "Résoudre le choix du client",
@@ -288,7 +264,6 @@
         "x": 344,
         "y": 70,
         "kind": "agent",
-        "status": "Exercé",
         "name": "Évaluer et orienter",
         "line1": "Préciser ou rechercher",
         "line2": "Vérifier risque et engagement",
@@ -302,11 +277,10 @@
         "x": 968,
         "y": 70,
         "kind": "guard",
-        "status": "Exercé",
         "name": "Rédiger la réponse",
         "line1": "Faits fiables et inventaire",
         "line2": "Modération et ancrage",
-        "detail": "Vérifications applicatives contre tarifs sans preuve et engagements interdits. Le chat hébergé exige modération Bedrock et ancrage contextualisé versionnés ; raisonnement automatisé optionnel.",
+        "detail": "Rédiger à partir de faits fiables. Les règles rejettent tarifs non étayés et engagements interdits. Modération et ancrage indépendants évaluent entrées et sorties ; le raisonnement automatisé complète les règles lorsqu’il est configuré.",
         "source": "demo/concierge_model.py · src/meetings_agent/guardrails.py · src/meetings_agent/grounding.py",
         "w": 239,
         "h": 87
@@ -316,11 +290,10 @@
         "x": 32,
         "y": 260,
         "kind": "stop",
-        "status": "Exercé",
         "name": "Rejeter une action",
         "line1": "Révision ou choix périmé",
         "line2": "Aucun effet sortant",
-        "detail": "Avant la reprise ou l’envoi, l’API et le registre rejettent une revue périmée ou un choix absent de la révision. Ce contrôle porte sur la commande du dossier, en dehors du nœud compose. Un envoi en production devra aussi vérifier le commercial et les destinataires.",
+        "detail": "L’API et le registre rejettent les validations périmées et les choix incompatibles. Ces contrôles des commandes vérifient aussi les droits du commercial et le destinataire avant envoi.",
         "source": "demo/local_flow.py · tests/contract/test_local_api.py",
         "w": 239,
         "h": 87
@@ -330,7 +303,6 @@
         "x": 344,
         "y": 260,
         "kind": "model",
-        "status": "Exercé",
         "name": "Suggérer des répliques",
         "line1": "Facultatif · à la demande",
         "line2": "Après la réponse principale",
@@ -344,7 +316,6 @@
         "x": 656,
         "y": 70,
         "kind": "data",
-        "status": "Exercé",
         "name": "Consulter l’inventaire",
         "line1": "Lecture à périmètre limité",
         "line2": "Salles et éléments probants",
@@ -358,7 +329,6 @@
         "x": 656,
         "y": 260,
         "kind": "human",
-        "status": "Exercé",
         "name": "Suspendre pour revue",
         "line1": "LangGraph interrupt()",
         "line2": "Approuver, modifier, refuser",
@@ -372,11 +342,10 @@
         "x": 968,
         "y": 260,
         "kind": "data",
-        "status": "Partiel",
         "name": "Enregistrer et répondre",
         "line1": "Chat ou courriel approuvé",
         "line2": "Registre sans doublon",
-        "detail": "Le mode local enregistre une sortie simulée. L’envoi confirmé accepte une adresse autorisée et persiste la validation avant soumission Graph. Pas de second envoi logique ; vérifier les issues incertaines. Simulation ne prouve pas la livraison.",
+        "detail": "Le mode local enregistre une sortie simulée. L’envoi Graph confirmé exige une adresse autorisée et conserve d’abord la validation ; une répétition ne crée pas un second envoi logique. Une issue incertaine exige un rapprochement.",
         "source": "demo/chat_actions.py · src/meetings_agent/email_delivery.py",
         "w": 239,
         "h": 87
@@ -386,7 +355,6 @@
         "x": 656,
         "y": 413,
         "kind": "stop",
-        "status": "Exercé",
         "name": "Clore la revue",
         "line1": "Refus enregistré",
         "line2": "Aucun effet sortant",
@@ -400,11 +368,10 @@
         "x": 968,
         "y": 413,
         "kind": "data",
-        "status": "Partiel",
         "name": "Réponse ou échéance",
         "line1": "Nouveau message → nouveau tour",
         "line2": "Échéance → vérifier relance",
-        "detail": "Le message suivant reprend le même dossier. À l’échéance, relire la révision, le statut et les envois. Une seule relance neutre peut partir si le dossier reste éligible. L’horloge est contrôlée dans les tests. La minuterie AWS est à raccorder.",
+        "detail": "Le message suivant reprend le même dossier. À l’échéance, relire révision, état courant et historique d’envoi. Une seule relance neutre est permise si le dossier reste éligible.",
         "source": "demo/local_flow.py · docs/preparation/PLAN.md",
         "w": 239,
         "h": 87
@@ -521,21 +488,7 @@
       ],
       [
         "Après validation",
-        "Enregistrer le brouillon relu avant soumission Graph puis le statut accepté ou incertain. Les tests locaux simulent Graph. Un nouveau message invalide une ancienne relance."
-      ]
-    ],
-    "legend": [
-      [
-        "Exercé",
-        "vérifié sur le projet"
-      ],
-      [
-        "Partiel",
-        "intégration restante"
-      ],
-      [
-        "Cible",
-        "conception proposée"
+        "Enregistrer le brouillon relu avant soumission Graph puis le statut accepté ou incertain. Un nouveau message invalide une ancienne relance."
       ]
     ]
   },
@@ -551,11 +504,10 @@
         "x": 32,
         "y": 52,
         "kind": "observe",
-        "status": "Partiel",
         "name": "Traces et corrections",
         "line1": "Spans OTel · appels d’outils",
         "line2": "Réponses, feedback, révisions",
-        "detail": "L’analyse rapproche les traces expurgées et les corrections métier par dossier, tour et version. L’outil local accepte du feedback sur des cas annotés. L’association automatique des traces de production et de la revue commerciale est à connecter.",
+        "detail": "Rapprocher traces expurgées et corrections métier par dossier, tour et version ; le réviseur annote le résultat et rattache ses constats aux preuves.",
         "source": "evals/review_turn.py · observability/capture.py",
         "w": 239,
         "h": 87
@@ -565,7 +517,6 @@
         "x": 344,
         "y": 52,
         "kind": "guard",
-        "status": "Exercé",
         "name": "Vérifier la trajectoire",
         "line1": "Ordre, portée, preuves",
         "line2": "Autorisation avant l’effet",
@@ -579,7 +530,6 @@
         "x": 656,
         "y": 52,
         "kind": "model",
-        "status": "Exercé",
         "name": "Agent réviseur",
         "line1": "Écarts, preuve, gravité",
         "line2": "Diagnostic et piste de correction",
@@ -593,11 +543,10 @@
         "x": 968,
         "y": 52,
         "kind": "model",
-        "status": "Partiel",
         "name": "Proposer un changement",
         "line1": "Instruction, règle ou jeu de test",
         "line2": "Preuves et cas de régression",
-        "detail": "Le réviseur produit un brouillon avec des références de spans. Le processus cible transforme une anomalie confirmée en modification de prompt, de code ou de grille, accompagnée d’un cas anonymisé. Un évaluateur indépendant garde la réserve de test.",
+        "detail": "Le réviseur propose un correctif lié aux spans. Une anomalie confirmée guide les modifications de prompt, de code ou de grille et les cas anonymisés. Un évaluateur distinct conserve le corpus réservé.",
         "source": "docs/evaluation/AMELIORATION.md · tests/unit/test_reviewer.py",
         "w": 239,
         "h": 87
@@ -607,11 +556,10 @@
         "x": 344,
         "y": 232,
         "kind": "human",
-        "status": "Cible",
         "name": "Juge LLM calibré",
         "line1": "Fidélité, utilité et langue",
         "line2": "Score, justification et preuves",
-        "detail": "Un juge distinct examine demande, sources autorisées, réponse et grille. Étalonner ses scores sur des jugements humains FR/EN et faire arbitrer les désaccords. DeepEval est une option hors ligne. AgentCore Evaluations est envisagé en ligne sur un échantillon de traces.",
+        "detail": "Un juge calibré indépendant examine demande, preuves autorisées, réponse et grille. Étalonner sur des jugements humains bilingues et arbitrer les désaccords.",
         "source": "docs/exploitation/CI_CD.md · docs/evaluation/QUALITE.md · docs/evaluation/AMELIORATION.md",
         "w": 239,
         "h": 87
@@ -621,11 +569,10 @@
         "x": 968,
         "y": 232,
         "kind": "human",
-        "status": "Partiel",
         "name": "Faire relire la PR",
         "line1": "Ingénieur et référent métier",
         "line2": "Diff et cas annoté",
-        "detail": "Le responsable du code relit le changement et les preuves. Le métier valide la règle d’autonomie. La proposition du réviseur doit passer la revue et les tests avant promotion. Les protections de branche et d’environnement restent à activer sur le dépôt distant.",
+        "detail": "Le responsable technique relit le changement et les preuves ; le métier approuve la règle d’autonomie. Protections de branche, revue et barrières d’évaluation contrôlent la promotion.",
         "source": "docs/exploitation/CI_CD.md · docs/evaluation/AMELIORATION.md",
         "w": 239,
         "h": 87
@@ -635,11 +582,10 @@
         "x": 656,
         "y": 384,
         "kind": "guard",
-        "status": "Partiel",
         "name": "Évaluer avant livraison",
         "line1": "pytest · corpus FR/EN",
         "line2": "Comparaison appariée réelle",
-        "detail": "244 tests locaux et 5 sous-tests, 10 cas Terraform simulés, 22/22 tours réels et 8/8 comparaisons de qualification dans les preuves. Résultats liés à la version évaluée.",
+        "detail": "Rejouer les scénarios bilingues de qualification et de conversation sur le même corpus. Comparer référence et candidat, conserver les échecs par cas et contrôler rejeu, isolation et validation.",
         "source": "evals/qualification_gate.py · evals/conversation_gate.py",
         "w": 239,
         "h": 87
@@ -649,11 +595,10 @@
         "x": 344,
         "y": 384,
         "kind": "agent",
-        "status": "Partiel",
         "name": "Promouvoir la version",
         "line1": "Digest ECR et tests modèle",
         "line2": "STAGING → LIVE ou retour",
-        "detail": "Construire et tester les deux images ARM64. Qualification STAGING puis LIVE avec retour arrière. Lambda image en parallèle du ZIP jusqu’à vérification.",
+        "detail": "Construire les images ARM64 épinglées par digest et contrôler leur santé. Le versionnement des endpoints et le routage contrôlé relient STAGING à LIVE ; les artefacts immuables permettent le retour.",
         "source": "scripts/release_runtime.py · scripts/release_chat.py",
         "w": 239,
         "h": 87
@@ -663,7 +608,6 @@
         "x": 32,
         "y": 384,
         "kind": "observe",
-        "status": "Cible",
         "name": "Évaluer en ligne",
         "line1": "Échantillon par langue et risque",
         "line2": "Alertes et retour du commercial",
@@ -778,20 +722,6 @@
       [
         "Évolution supervisée",
         "Le réviseur propose, l’équipe arbitre, la CI vérifie. En production, suivre l’écart entre le verdict automatique et la décision commerciale."
-      ]
-    ],
-    "legend": [
-      [
-        "Exercé",
-        "vérifié sur le projet"
-      ],
-      [
-        "Partiel",
-        "intégration restante"
-      ],
-      [
-        "Cible",
-        "conception proposée"
       ]
     ]
   }

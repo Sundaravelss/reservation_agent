@@ -24,7 +24,7 @@ COPY = {
         "notes": "Design notes", "pdf": "Three-diagram PDF (French)",
         "diagram_links": "Diagrams", "toc": "In this section", "diagrams": "System architecture",
         "source": "Source code", "navtitle": "In this guide", "brand": "Engineering guide", "section": "Operating model", "mobile": "Contents", "skip": "Skip to content",
-        "evidence": "Implementation", "top": "Back to top", "controls": "Change language",
+        "evidence": "Source", "top": "Back to top", "controls": "Change language",
         "foot": "Independent engineering prototype using fictional hotel inventory.", "skipdiagram": "Read the decision flow",
         "test": "Evaluation cycle", "cycle": ["Label example enquiries", "Compare baseline and candidate", "Inspect regressions", "Review changes before release"],
     },
@@ -38,7 +38,7 @@ COPY = {
         "notes": "Notes de conception", "pdf": "PDF des trois schémas",
         "diagram_links": "Schémas", "toc": "Dans cette section", "diagrams": "Architecture du système",
         "source": "Code source", "navtitle": "Dans ce guide", "brand": "Guide technique", "section": "Fonctionnement", "mobile": "Sommaire", "skip": "Aller au contenu",
-        "evidence": "Implémentation", "top": "Haut de page", "controls": "Changer de langue",
+        "evidence": "Source", "top": "Haut de page", "controls": "Changer de langue",
         "foot": "Prototype indépendant utilisant un inventaire hôtelier fictif.", "skipdiagram": "Lire le circuit de décision",
         "test": "Cycle d’évaluation", "cycle": ["Annoter des demandes", "Comparer référence et candidat", "Examiner les régressions", "Valider avant publication"],
     },
@@ -74,12 +74,13 @@ def diagram(section, lang, c, definition):
     inline_svg = data.decode("utf-8").strip().replace("<style>", f"<style>@scope (#diagram-{section}) {{").replace("</style>", "}</style>")
     options = "".join(f'<option value="{escape(n["id"])}">{escape(n["name"])}</option>' for n in nodes)
     entries = "".join(
-        f'<div data-component="{escape(n["id"])}"><strong>{escape(n["name"])} · {escape(n["status"])}</strong>'
+        f'<div data-component="{escape(n["id"])}"><strong>{escape(n["name"])}</strong>'
         f'<p>{escape(n["detail"])}</p><small>{c["evidence"]} · {escape(n["source"])}</small></div>'
         for n in nodes
     )
     notes = "".join(f'<dt>{escape(label)}</dt><dd>{escape(note)}</dd>' for label, note in definition["notes"])
     pdf = f'<a href="architecture/architecture-agent.pdf" hreflang="fr" download>{c["pdf"]}</a>' if section == "runtime" else ""
+    download = "" if section == "workflow" else f'<div class="figure-links"><a href="{file}?v={version}" download>{c["full_size"]}</a>{pdf}</div>'
     view = ""
     if section == "aws":
         label = "Open full-size diagram" if lang == "en" else "Ouvrir le schéma en grand"
@@ -93,7 +94,7 @@ def diagram(section, lang, c, definition):
 <button type="button" data-step="-1">{c["prev"]}</button><button type="button" data-step="1">{c["next"]}</button></div>
 <div class="component-list">{entries}</div></details>
 <details class="diagram-notes"><summary>{c["notes"]}</summary><dl>{notes}</dl></details>
-<div class="figure-links"><a href="{file}?v={version}" download>{c["full_size"]}</a>{pdf}</div></figure>'''
+{download}</figure>'''
 
 
 def aws_architecture(lang, c, runtime):

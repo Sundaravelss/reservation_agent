@@ -1,7 +1,7 @@
 {
   "id": "aws",
   "title": "Architecture AWS",
-  "summary": "Le chat direct et la qualification ponctuelle partagent la logique métier. Le chemin de réception Outlook FIFO/Pipes en pointillés est reporté ; l’état du déploiement et les preuves figurent dans le guide.",
+  "summary": "Le chat direct et la qualification ponctuelle partagent la logique métier. Les pointillés identifient le parcours asynchrone de réception Outlook.",
   "nodes": [
     {
       "id": "browser",
@@ -9,7 +9,6 @@
       "line1": "Session signée",
       "line2": "Réponse directe",
       "detail": "L’identifiant stable d’événement protège le rejeu ; l’accès entre sessions est refusé. Les suggestions ne retardent pas la réponse.",
-      "status": "Testé localement",
       "source": "demo/web_proxy.py",
       "line3": "Suggestions à la demande"
     },
@@ -18,8 +17,7 @@
       "name": "Microsoft Graph · réception",
       "line1": "Notification de boîte",
       "line2": "ID message immuable",
-      "detail": "Phase 5 : abonnement autorisé, challenge/clientState et association au dossier avant le groupement FIFO.",
-      "status": "Prévu · phase 5",
+      "detail": "Un abonnement à une boîte autorisée fournit les identifiants immuables de message et de conversation. Vérifier challenge et clientState avant groupement.",
       "source": "demo/graph_intake.py",
       "line3": "Identité conversation"
     },
@@ -28,8 +26,7 @@
       "name": "Lambda web",
       "line1": "Connexion et droits",
       "line2": "Appel chat direct",
-      "detail": "Chat direct en synchrone. La migration vers la Lambda image requiert une nouvelle recette hébergée ; la présence de l’ancien ZIP ne garantit pas un retour vers le runtime précédent.",
-      "status": "Existant · à revérifier",
+      "detail": "La Lambda web sert l’interface et l’API, authentifie les sessions, invoque le runtime en synchrone et reçoit les notifications d’une boîte autorisée.",
       "source": "demo/web_proxy.py",
       "line3": "Route de notification"
     },
@@ -38,8 +35,7 @@
       "name": "Amazon SQS FIFO",
       "line1": "Absorber les courriels",
       "line2": "Grouper par dossier",
-      "detail": "Le chemin FIFO/Pipes est reporté. Pas de consommateur FIFO actif ni de garantie d’appel unique.",
-      "status": "Prévu · phase 5",
+      "detail": "FIFO absorbe les références de courriels et conserve l’ordre accepté par dossier. Reprise et file morte gèrent les échecs ; l’identité durable d’événement évite les doublons logiques.",
       "source": "infra/chat-web/template.yaml",
       "line3": "Reprises et file morte"
     },
@@ -48,8 +44,7 @@
       "name": "Step Functions Express",
       "line1": "Texte / ID courriel Graph",
       "line2": "Invocation worker Lambda",
-      "detail": "La qualification ponctuelle existante invoque le runtime dédié. Le parcours Pipes synchrone proposé traitera séparément les événements de dossier.",
-      "status": "Existant · à revérifier",
+      "detail": "La qualification ponctuelle invoque un runtime AgentCore dédié. Le parcours Outlook asynchrone utilise Pipes et Express synchrone pour orchestrer chaque événement.",
       "source": "infra/flow.tf",
       "line3": "Workflow synchrone"
     },
@@ -59,7 +54,6 @@
       "line1": "Chat ou qualification",
       "line2": "Brouillon / interruption",
       "detail": "Les runtimes qualification et chat partagent la logique métier. La réponse principale précède les suggestions facultatives.",
-      "status": "Nouveau runtime en cours",
       "source": "demo/chat_actions.py",
       "line3": "Appels modèle + contrôles"
     },
@@ -68,8 +62,7 @@
       "name": "DynamoDB",
       "line1": "Checkpoint dossier",
       "line2": "Propriétaire, verrou",
-      "detail": "Instantanés compressés des checkpoints par dossier, propriété et verrous conditionnels ; registre Graph distinct. État de réception Outlook reporté. La table durable est créée ; nouvelle recette chat requise.",
-      "status": "Table créée · recette restante",
+      "detail": "Les instantanés compressés des checkpoints LangGraph conservent le propriétaire, les verrous conditionnels et la dernière révision ; le registre distinct consigne les soumissions Graph.",
       "source": "infra/case_state.tf",
       "line3": "Registre d’envoi"
     },
@@ -79,9 +72,8 @@
       "line1": "Relire / modifier",
       "line2": "Saisir adresse autorisée",
       "line3": "Confirmer la révision",
-      "detail": "Interface validée localement avec Graph simulé ; le refus n’envoie rien, une révision périmée est rejetée.",
-      "source": "demo/chat_actions.py",
-      "status": "Testé localement"
+      "detail": "Le commercial peut modifier le brouillon, choisir une adresse autorisée, confirmer la révision exacte ou refuser. Le refus n’envoie rien ; une validation périmée est rejetée.",
+      "source": "demo/chat_actions.py"
     },
     {
       "id": "delivery",
@@ -89,9 +81,8 @@
       "line1": "Courriel validé seulement",
       "line2": "Statut de soumission",
       "line3": "Vérifier envoi incertain",
-      "detail": "Envoi et registre implémentés. Soumission réelle nécessite une boîte et une adresse autorisées. HTTP 202 ne garantit pas réception.",
-      "source": "src/meetings_agent/email_delivery.py",
-      "status": "Testé localement"
+      "detail": "Graph soumet un courriel approuvé depuis une boîte autorisée vers une adresse permise. HTTP 202 signifie soumission acceptée, pas remise garantie. Le registre rapproche les issues incertaines.",
+      "source": "src/meetings_agent/email_delivery.py"
     },
     {
       "id": "secrets",
@@ -99,7 +90,6 @@
       "line1": "Clés du modèle",
       "line2": "Clé de signature session",
       "detail": "Rôles limités aux secrets nécessaires ; aucune valeur dans les images ni traces.",
-      "status": "Existant · à revérifier",
       "source": "infra/chat-web/template.yaml",
       "line3": "Identifiants Graph"
     },
@@ -108,8 +98,7 @@
       "name": "Amazon ECR",
       "line1": "Images ARM64 privées",
       "line2": "Épingler le digest SHA-256",
-      "detail": "Deux images ARM64 construites et poussées dans des dépôts privés ECR à Stockholm. Vérifier séparément le digest déployé. S3 reste pour l’état Terraform et les anciens ZIP.",
-      "status": "Images poussées",
+      "detail": "Les dépôts ECR privés stockent les images Linux ARM64 épinglées par digest pour AgentCore et Lambda web. Artefacts immuables et endpoints versionnés permettent un retour contrôlé ; S3 conserve l’état Terraform et les ZIP.",
       "source": "scripts/build_images.sh",
       "line3": "Conserver le retour arrière"
     },
@@ -118,8 +107,7 @@
       "name": "Amazon CloudWatch",
       "line1": "Erreurs / délais Express",
       "line2": "Erreurs / limites Lambda",
-      "detail": "Alarmes Terraform ; recette cloud et destination d’alerte à vérifier. Les métriques FIFO/Pipes attendent la phase 5. Les alarmes sont créées dans le compte cible.",
-      "status": "Alarmes créées · à tester",
+      "detail": "CloudWatch enregistre les erreurs et délais Express, les échecs et limitations Lambda, la santé des files et les métriques d’alarme.",
       "source": "infra/alarms.tf",
       "line3": "Âge de file / échecs"
     },
@@ -129,9 +117,8 @@
       "line1": "Spans applicatifs ADOT",
       "line2": "Traces du runtime",
       "line3": "Corrélation de session",
-      "detail": "Lanceur ADOT et traces expurgées configurés. Vérifier les traces AWS applicatives après déploiement.",
-      "source": "docs/observabilite/AWS.md",
-      "status": "Implémenté · à déployer"
+      "detail": "ADOT émet les spans applicatifs et relie sessions et événements par des identifiants opaques ; la capture automatique du contenu est désactivée.",
+      "source": "docs/observabilite/AWS.md"
     },
     {
       "id": "langfuse",
@@ -139,9 +126,8 @@
       "line1": "Appels modèle et latence",
       "line2": "Tokens et taille du payload",
       "line3": "Scores liés aux traces",
-      "detail": "44 spans et scores de jeux de tests, puis 9 spans du modèle réel et 2 scores synthétiques acceptés. Pas de contenu brut.",
-      "source": "docs/observabilite/LANGFUSE.md",
-      "status": "Vérifié sur service"
+      "detail": "Langfuse relie les observations expurgées des modèles et outils à la latence, aux tokens, à la taille des payloads et aux scores. Aucun texte brut de boîte exporté.",
+      "source": "docs/observabilite/LANGFUSE.md"
     },
     {
       "id": "guardrails",
@@ -149,8 +135,7 @@
       "line1": "Modération + ancrage",
       "line2": "Politiques versionnées",
       "line3": "Raisonnement facultatif",
-      "detail": "Modération Standard et ancrage Classic indépendants via ApplyGuardrail, y compris Claude direct. Raisonnement automatisé facultatif ; valider le comportement réel et les faux blocages. Les deux garde-fous versionnés sont créés dans le compte de déploiement.",
-      "status": "Créé · recette restante",
+      "detail": "Modération Standard et ancrage Classic indépendants et versionnés via ApplyGuardrail, y compris Claude direct. Le raisonnement automatisé évalue les contraintes formelles lorsqu’il est configuré. L’échec d’une protection obligatoire bloque la continuation.",
       "source": "infra/guardrails-setup.md"
     },
     {
@@ -159,45 +144,22 @@
       "line1": "API Claude directe",
       "line2": "Qualification Bedrock possible",
       "line3": "Secrets et compteurs",
-      "detail": "Claude direct évalué localement ; qualification également sur Bedrock. Les suggestions sont hors du chemin critique.",
-      "status": "Testé localement",
+      "detail": "Les appels Anthropic directs alimentent le concierge ; la qualification accepte également Bedrock. Les suggestions facultatives restent hors du chemin principal.",
       "source": "demo/concierge_model.py"
     }
   ],
   "notes": [
     [
-      "Périmètre des preuves",
-      "Le schéma présente les interfaces, sans présumer une recette AWS. ECR, les images, les deux garde-fous versionnés, la table DynamoDB et les alarmes CloudWatch sont provisionnés. Le nouveau runtime chat et ses tests hébergés restent en cours."
+      "Parcours interactif",
+      "La Lambda web authentifie le navigateur et invoque AgentCore directement. Le dossier est conservé indépendamment des sessions du runtime."
     ],
     [
       "Garde-fous et validation",
-      "Modération et ancrage requis pour chat hébergé ; raisonnement automatisé facultatif. Autorisation applicative, révision et adresse font autorité."
+      "La modération et l’ancrage contrôlent la réponse ; le raisonnement automatisé complète les règles métier lorsqu’il est configuré. Toute soumission Graph exige une révision, une adresse et une autorisation valides."
     ],
     [
-      "Phase 5",
-      "FIFO/Pipes et réception automatique reportés. La qualification par ID reste séparée. Un test simulé Graph ne prouve pas l’envoi réel."
-    ]
-  ],
-  "legend": [
-    [
-      "Testé localement",
-      "tests locaux ou conteneurs"
-    ],
-    [
-      "Existant · à revérifier",
-      "ressource existante, nouvelle version à vérifier"
-    ],
-    [
-      "Implémenté · à déployer",
-      "code prêt, recette cloud restante"
-    ],
-    [
-      "Prévu · phase 5",
-      "chemin futur en pointillés"
-    ],
-    [
-      "Vérifié sur service",
-      "service externe testé"
+      "Réception asynchrone",
+      "Les notifications Outlook sont regroupées par dossier dans SQS FIFO. Pipes peut invoquer Express ; les identifiants d’événement et le registre préviennent les doublons logiques."
     ]
   ],
   "captions": {
@@ -213,7 +175,6 @@
     "invoke": "Qualifier",
     "draft": "Brouillon à valider",
     "approved": "Valider et envoyer",
-    "save": "État futur",
     "direct_chat": "Requête / réponse directe",
     "checkpoint": "Checkpoint",
     "legend": "Pointillés : réception Outlook automatisée",

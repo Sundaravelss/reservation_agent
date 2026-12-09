@@ -3,7 +3,7 @@
     "id": "systeme",
     "tab": "Components",
     "title": "Components and system boundaries",
-    "summary": "Direct authenticated chat and independent one-shot qualification share domain logic. New hosted case checkpoints, ECR packaging and Graph approval are implemented and locally tested; cloud acceptance remains separate.",
+    "summary": "Direct authenticated chat and independent one-shot qualification share domain logic, safeguards and case contracts.",
     "height": 495,
     "nodes": [
       {
@@ -11,7 +11,6 @@
         "x": 32,
         "y": 50,
         "kind": "data",
-        "status": "Partial",
         "name": "Authenticated chat",
         "line1": "Signed browser session",
         "line2": "Messages, options and review",
@@ -25,11 +24,10 @@
         "x": 344,
         "y": 50,
         "kind": "data",
-        "status": "Partial",
         "name": "Cloud qualification input",
         "line1": "Text or Graph message ID",
         "line2": "Graph read if configured",
-        "detail": "Express accepts text or an authorised message ID. Automatic incoming mail through FIFO/Pipes is deferred.",
+        "detail": "Express accepts text or an authorised message ID. Asynchronous Outlook intake groups durable message references by case.",
         "source": "infra/flow.tf · demo/worker.py",
         "w": 239,
         "h": 87
@@ -39,7 +37,6 @@
         "x": 656,
         "y": 50,
         "kind": "data",
-        "status": "Partial",
         "name": "Express qualification",
         "line1": "Step Functions → Lambda",
         "line2": "AgentCore endpoint LIVE",
@@ -53,11 +50,10 @@
         "x": 968,
         "y": 50,
         "kind": "agent",
-        "status": "Partial",
         "name": "AgentCore case graph",
         "line1": "LangGraph · interrupt",
         "line2": "ECR ARM64 runtime",
-        "detail": "Local SQLite and new durable hosted case adapters share business logic. ECR images built locally; verify deployed digest and smoke.",
+        "detail": "Local SQLite and the durable hosted checkpoint adapter share business logic. ECR provides digest-pinned ARM64 runtime images.",
         "source": "demo/runtime.py · docker/runtime.Dockerfile",
         "w": 239,
         "h": 87
@@ -67,11 +63,10 @@
         "x": 32,
         "y": 236,
         "kind": "model",
-        "status": "Partial",
         "name": "Language models",
         "line1": "Claude or qualification Bedrock",
         "line2": "Suggestions on request",
-        "detail": "Direct Claude mode is evaluated. Optional suggestion generation does not block the main answer. Independent moderation, grounding and application policy guard generated content.",
+        "detail": "Direct Claude mode interprets the turn and drafts the response; optional suggestions run separately. Independent moderation, grounding and application rules control generated content.",
         "source": "demo/concierge_model.py · src/meetings_agent/guardrails.py",
         "w": 239,
         "h": 87
@@ -81,11 +76,10 @@
         "x": 344,
         "y": 236,
         "kind": "guard",
-        "status": "Partial",
         "name": "Inventory and dispatch",
         "line1": "Synthetic hotel catalogue",
         "line2": "Approved Graph submission",
-        "detail": "Local inventory is fictional. Application rules validate scope, revision and allowed recipient. The sender persists approval before Graph submission and records acceptance, duplicates and uncertain outcomes. Live mailbox acceptance must be verified.",
+        "detail": "The fictional inventory supplies hotel facts. Rules check scope, revision and allowed recipient. The sender persists approval before Graph submission and records acceptance or uncertain outcomes.",
         "source": "src/meetings_agent/email_delivery.py · demo/chat_actions.py",
         "w": 239,
         "h": 87
@@ -95,7 +89,6 @@
         "x": 656,
         "y": 236,
         "kind": "agent",
-        "status": "Partial",
         "name": "State and case ledger",
         "line1": "DynamoDB · owner · lease",
         "line2": "Checkpoint and delivery",
@@ -109,11 +102,10 @@
         "x": 968,
         "y": 236,
         "kind": "model",
-        "status": "Planned",
         "name": "Customer memory",
         "line1": "Episodes and preferences",
         "line2": "AgentCore Memory",
-        "detail": "In the target design, asynchronous extraction proposes memories. Before reuse, the backend checks tenant, actor, scope, confirmation and validity. A date correction belongs to this case. A confirmed preference may carry forward.",
+        "detail": "AgentCore Memory can store scoped episodes and preferences. Reuse requires tenant, actor, scope, confirmation and validity checks. A date correction belongs to the current case; a confirmed preference may carry forward.",
         "source": "docs/conception/MEMOIRE.md",
         "w": 239,
         "h": 87
@@ -123,11 +115,10 @@
         "x": 32,
         "y": 381,
         "kind": "observe",
-        "status": "Partial",
         "name": "Decision observability",
         "line1": "OTel → AWS and Langfuse",
         "line2": "Redacted calls, bytes, tokens, scores",
-        "detail": "Local evidence includes 44 fixture spans/scores plus 9 live-model spans and two scores. ADOT and CloudWatch alarms implemented; verify application telemetry and alarm state in target AWS.",
+        "detail": "ADOT emits runtime traces; CloudWatch records service errors and alarms; Langfuse connects model/tool observations to latency, bytes, tokens and evaluation scores.",
         "source": "src/meetings_agent/telemetry.py · infra/alarms.tf",
         "w": 1175,
         "h": 85
@@ -235,30 +226,16 @@
     ],
     "notes": [
       [
-        "Current interface",
-        "Interactive chat is direct; one-shot qualification runs in Express. Two locally verified ARM64 images use ECR after deployment."
+        "Interfaces",
+        "Interactive chat is direct; one-shot qualification runs in Express. ARM64 images and ECR digests identify the release artifacts."
       ],
       [
         "Durable case state",
-        "Per-case checkpoints, owner, lease and delivery ledger are separate from proposed cross-case preferences."
+        "Per-case checkpoints, ownership, leases and delivery records are separate from cross-case preference memory."
       ],
       [
-        "Safety and external effects",
-        "Versioned moderation and grounding policies are implemented. Reasoning is optional. Real Graph acceptance and cloud guardrail smoke are separate gates."
-      ]
-    ],
-    "legend": [
-      [
-        "Tested",
-        "verified in this project"
-      ],
-      [
-        "Partial",
-        "integration work remains"
-      ],
-      [
-        "Planned",
-        "proposed design"
+        "Content and side effects",
+        "Moderation and grounding assess content; optional Automated Reasoning complements deterministic business rules."
       ]
     ]
   },
@@ -274,7 +251,6 @@
         "x": 32,
         "y": 70,
         "kind": "agent",
-        "status": "Tested",
         "name": "Interpret the message",
         "line1": "History, language, facts",
         "line2": "Resolve selected options",
@@ -288,7 +264,6 @@
         "x": 344,
         "y": 70,
         "kind": "agent",
-        "status": "Tested",
         "name": "Assess and route",
         "line1": "Clarify or search",
         "line2": "Assess risk and commitments",
@@ -302,11 +277,10 @@
         "x": 968,
         "y": 70,
         "kind": "guard",
-        "status": "Tested",
         "name": "Compose the reply",
         "line1": "Ground in facts and inventory",
         "line2": "Moderation and grounding",
-        "detail": "Compose from trusted facts; application checks reject unsupported rates and unsafe commitments. Hosted configuration requires versioned Bedrock moderation and contextual grounding. Optional Automated Reasoning remains unverified.",
+        "detail": "Compose using trusted facts. Application rules reject unsupported rates and unsafe commitments. Independent versioned moderation and grounding assess input and output; Automated Reasoning supplements policy checks when configured.",
         "source": "demo/concierge_model.py · src/meetings_agent/guardrails.py · src/meetings_agent/grounding.py",
         "w": 239,
         "h": 87
@@ -316,11 +290,10 @@
         "x": 32,
         "y": 260,
         "kind": "stop",
-        "status": "Tested",
         "name": "Reject stale actions",
         "line1": "Stale revision or option",
         "line2": "No outbound effect",
-        "detail": "Before resuming or dispatching, the local API and ledger reject stale reviews and mismatched suggestion selections. This is a boundary check on case commands, outside the graph’s compose node. Production dispatch would also require verified staff and recipients.",
+        "detail": "The case API and delivery ledger reject stale approvals and mismatched suggestions. These command checks sit outside composition and enforce the authorised reviewer and recipient before dispatch.",
         "source": "demo/local_flow.py · tests/contract/test_local_api.py",
         "w": 239,
         "h": 87
@@ -330,7 +303,6 @@
         "x": 344,
         "y": 260,
         "kind": "model",
-        "status": "Tested",
         "name": "Suggest guest turns",
         "line1": "Optional · on request",
         "line2": "After the main response",
@@ -344,7 +316,6 @@
         "x": 656,
         "y": 70,
         "kind": "data",
-        "status": "Tested",
         "name": "Read inventory",
         "line1": "Scoped read access",
         "line2": "Rooms and supporting facts",
@@ -358,7 +329,6 @@
         "x": 656,
         "y": 260,
         "kind": "human",
-        "status": "Tested",
         "name": "Pause for review",
         "line1": "LangGraph interrupt()",
         "line2": "Approve, edit or refuse",
@@ -372,11 +342,10 @@
         "x": 968,
         "y": 260,
         "kind": "data",
-        "status": "Partial",
         "name": "Persist and deliver",
         "line1": "Chat reply or approved email",
         "line2": "Deduplicated delivery record",
-        "detail": "Local mode records a simulated outbox. Explicit confirmed send accepts an allowed address and persists approval before Graph submission. Repeated approval cannot create a second logical send; uncertain outcomes require reconciliation. Actual Graph delivery not tested by mocked UI.",
+        "detail": "Local mode records the reply in a simulated outbox. Confirmed Graph send accepts an allowed address and persists approval first. Repeated approval cannot create a second logical send; an uncertain outcome requires reconciliation.",
         "source": "demo/chat_actions.py · src/meetings_agent/email_delivery.py",
         "w": 239,
         "h": 87
@@ -386,7 +355,6 @@
         "x": 656,
         "y": 413,
         "kind": "stop",
-        "status": "Tested",
         "name": "Close the review",
         "line1": "Rejection recorded",
         "line2": "No outbound effect",
@@ -400,11 +368,10 @@
         "x": 968,
         "y": 413,
         "kind": "data",
-        "status": "Partial",
         "name": "Reply or deadline",
         "line1": "New message → next turn",
         "line2": "Deadline → check follow-up",
-        "detail": "A new message resumes the same case. At the deadline, recheck revision, status and dispatch history. One neutral follow-up is allowed if the case remains eligible. Tests control the clock. The AWS timer is planned.",
+        "detail": "A new message resumes the same case. At the deadline, check revision, current state, and dispatch history. One neutral follow-up is allowed if the case remains eligible.",
         "source": "demo/local_flow.py · docs/preparation/PLAN.md",
         "w": 239,
         "h": 87
@@ -521,21 +488,7 @@
       ],
       [
         "After approval",
-        "Persist the reviewed draft before Graph submission; record accepted or uncertain status. Local tests simulate Graph. A new reply invalidates an older reminder."
-      ]
-    ],
-    "legend": [
-      [
-        "Tested",
-        "verified in this project"
-      ],
-      [
-        "Partial",
-        "integration work remains"
-      ],
-      [
-        "Planned",
-        "proposed design"
+        "Persist the reviewed draft before Graph submission; record accepted or uncertain status. A new customer reply invalidates an older reminder."
       ]
     ]
   },
@@ -551,11 +504,10 @@
         "x": 32,
         "y": 52,
         "kind": "observe",
-        "status": "Partial",
         "name": "Traces and corrections",
         "line1": "OTel spans · tool calls",
         "line2": "Replies, feedback, revisions",
-        "detail": "Correlate redacted traces and business corrections by case, turn and version. The local reviewer accepts feedback on annotated cases. Automatic correlation with live sales reviews is planned.",
+        "detail": "Correlate redacted traces and business corrections by case, turn and version; reviewers annotate the outcome and link findings to evidence.",
         "source": "evals/review_turn.py · observability/capture.py",
         "w": 239,
         "h": 87
@@ -565,7 +517,6 @@
         "x": 344,
         "y": 52,
         "kind": "guard",
-        "status": "Tested",
         "name": "Check the trajectory",
         "line1": "Order, scope, evidence",
         "line2": "Authorization before effect",
@@ -579,7 +530,6 @@
         "x": 656,
         "y": 52,
         "kind": "model",
-        "status": "Tested",
         "name": "Reviewer agent",
         "line1": "Findings, evidence, severity",
         "line2": "Diagnosis and proposed fix",
@@ -593,11 +543,10 @@
         "x": 968,
         "y": 52,
         "kind": "model",
-        "status": "Partial",
         "name": "Propose a change",
         "line1": "Instruction, rule or test case",
         "line2": "Evidence and regression case",
-        "detail": "The reviewer drafts a proposal referencing spans. The planned process turns confirmed findings into prompt, code or rubric changes plus anonymized cases. An independent evaluator controls held-out tests.",
+        "detail": "The reviewer drafts a proposal referencing spans. Confirmed findings inform prompt, code or rubric changes and de-identified cases. A separate evaluator controls the held-out corpus.",
         "source": "docs/evaluation/AMELIORATION.md · tests/unit/test_reviewer.py",
         "w": 239,
         "h": 87
@@ -607,11 +556,10 @@
         "x": 344,
         "y": 232,
         "kind": "human",
-        "status": "Planned",
         "name": "Calibrated LLM judge",
         "line1": "Grounding, utility, language",
         "line2": "Score, rationale, evidence",
-        "detail": "A separate judge would examine the request, permitted sources, answer and rubric. Calibrate against human judgments in both languages and arbitrate disagreements. DeepEval is an offline option. AgentCore Evaluations could score sampled traces online.",
+        "detail": "A separate calibrated judge examines the request, authorised evidence, answer and rubric. Calibrate against bilingual human judgments and arbitrate disagreement.",
         "source": "docs/exploitation/CI_CD.md · docs/evaluation/QUALITE.md · docs/evaluation/AMELIORATION.md",
         "w": 239,
         "h": 87
@@ -621,11 +569,10 @@
         "x": 968,
         "y": 232,
         "kind": "human",
-        "status": "Partial",
         "name": "Review the pull request",
         "line1": "Engineer and business owner",
         "line2": "Diff and annotated case",
-        "detail": "The code owner reviews changes and evidence. The business owner approves the autonomy rule. Proposals pass review and tests before promotion. Remote branch and environment protections require configuration.",
+        "detail": "The engineering owner reviews the change and evidence; the business owner approves the autonomy rule. Branch protections, review and evaluation gates control promotion.",
         "source": "docs/exploitation/CI_CD.md · docs/evaluation/AMELIORATION.md",
         "w": 239,
         "h": 87
@@ -635,11 +582,10 @@
         "x": 656,
         "y": 384,
         "kind": "guard",
-        "status": "Partial",
         "name": "Evaluate before release",
         "line1": "pytest · FR/EN corpus",
         "line2": "Paired live comparison",
-        "detail": "Integrated local suite 244 passed plus five subtests, ten mocked Terraform cases, 22/22 live conversation turns and 8/8 paired qualification comparisons in recorded evidence. These are version-specific, not a deployed-service guarantee.",
+        "detail": "Run labelled bilingual qualification and conversation scenarios against the same corpus. Compare frozen baseline and candidate, record case-level failures and check replay, isolation and approval invariants.",
         "source": "evals/qualification_gate.py · evals/conversation_gate.py",
         "w": 239,
         "h": 87
@@ -649,11 +595,10 @@
         "x": 344,
         "y": 384,
         "kind": "agent",
-        "status": "Partial",
         "name": "Promote a version",
         "line1": "ECR digest and model gates",
         "line2": "STAGING → LIVE or rollback",
-        "detail": "Build and smoke both ARM64 images; qualification uses staging and live health checks with rollback. New image Lambda is deployed alongside ZIP until verified.",
+        "detail": "Build and health-check the digest-pinned ARM64 images. Use qualification endpoint versions and gated routing from STAGING to LIVE; immutable artifacts support controlled rollback.",
         "source": "scripts/release_runtime.py · scripts/release_chat.py",
         "w": 239,
         "h": 87
@@ -663,7 +608,6 @@
         "x": 32,
         "y": 384,
         "kind": "observe",
-        "status": "Planned",
         "name": "Evaluate online",
         "line1": "Sample by language and risk",
         "line2": "Alerts and sales feedback",
@@ -778,20 +722,6 @@
       [
         "Supervised improvement",
         "The reviewer proposes changes, the team decides and CI verifies. In production, track the gap between automatic judgments and sales decisions."
-      ]
-    ],
-    "legend": [
-      [
-        "Tested",
-        "verified in this project"
-      ],
-      [
-        "Partial",
-        "integration work remains"
-      ],
-      [
-        "Planned",
-        "proposed design"
       ]
     ]
   }

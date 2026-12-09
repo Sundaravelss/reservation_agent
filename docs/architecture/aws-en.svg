@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1480" height="867" viewBox="0 0 1480 867" role="img" aria-labelledby="aws-title aws-desc" lang="en" font-family="Arial, Helvetica, sans-serif">
   <title id="aws-title">AWS architecture</title>
-  <desc id="aws-desc">Direct chat and one-shot qualification share domain logic. Dashed Outlook FIFO/Pipes intake is deferred; deployment and evidence details are in the accompanying guide.</desc>
+  <desc id="aws-desc">Direct chat and one-shot qualification share domain logic. Dashed connectors identify asynchronous Outlook intake.</desc>
   <defs>
     <marker id="aws-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
       <path d="M0 0 7 3.5 0 7Z" fill="#54647b" />

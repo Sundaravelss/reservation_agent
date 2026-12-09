@@ -2,7 +2,7 @@
   "overview": {
     "title": "L’agent de gestion des demandes événementielles",
     "intro": "L’agent réunions et événements aide les équipes hôtelières à répondre aux demandes de salles. Il recueille les besoins de l’organisateur, consulte les disponibilités et prépare une réponse en français ou en anglais.",
-    "mission": "La première version s’adresse aux équipes des hôtels. Leurs retours guident l’extension aux équipes commerciales centrales, qui traitent aussi les demandes portant sur plusieurs établissements. Les réservations, les options et les tarifs négociés restent du ressort du commercial.",
+    "mission": "Les équipes hôtelières traitent les demandes de leurs établissements ; les équipes commerciales centrales peuvent coordonner les demandes multi-établissements. Les réservations, options et tarifs négociés restent du ressort du commercial.",
     "points": [
       {
         "label": "Qualifier la demande.",
@@ -21,7 +21,7 @@
         "text": "Prévoir une seule relance après 48 heures sans réponse si le dossier y est éligible. Un nouveau message du client annule la relance précédente."
       }
     ],
-    "scope": "Le prototype utilise un inventaire fictif, sans réservation PMS réelle. Deux runtimes AgentCore conteneurisés sont créés dans ECR. La qualification Express et l’isolation de dossiers chat concurrents ont passé des tests synthétiques réels. La Lambda web image attend la validation de production. L’autorisation Outlook personnelle est vérifiée ; aucun envoi réel tant qu’un destinataire n’est pas explicitement autorisé. La réception Outlook automatisée (phase 5) reste prévue."
+    "scope": "Le prototype utilise un catalogue de disponibilités fictif, sans connexion à un PMS de réservation. L’envoi de courriels exige une boîte Microsoft Graph autorisée, un destinataire permis et une validation humaine. Le schéma de réception Outlook décrit une intégration asynchrone indépendante du chat interactif."
   },
   "workflow": {
     "title": "Fonctionnement de l’agent",
@@ -48,53 +48,53 @@
   },
   "runtime": {
     "title": "Architecture du système",
-    "intro": "Deux parcours, une même logique métier : le chat authentifié appelle AgentCore directement depuis Lambda, tandis que la qualification courte passe par Express et un worker Lambda. Les deux nouveaux runtimes AgentCore conteneurisés sont READY à Stockholm et leurs digests ECR sont vérifiés. Le test Express réel est passé. Deux sessions chat avec garde-fous ont conservé Paris/50 et Rome/80 après renouvellement des sessions runtime, refusé l’accès croisé et évité le rejeu en double. La Lambda web image attend la validation de production ; la réception Outlook FIFO/Pipes reste prévue.",
+    "intro": "Le chat et la qualification courte partagent la logique métier via deux entrées distinctes. Le navigateur authentifié appelle AgentCore directement depuis Lambda. Express orchestre la qualification avec un worker Lambda. ECR conserve les images, DynamoDB les dossiers et les garde-fous Bedrock contrôlent le contenu indépendamment du fournisseur.",
     "points": [
       {
-        "label": "Chat interactif — fonctionnement",
+        "label": "Chat interactif",
         "text": "L’URL Lambda sert l’interface et les routes du dossier. Une session navigateur signée possède le dossier ; un identifiant d’événement stable protège contre le rejeu. Lambda invoque AgentCore de façon synchrone et la réponse principale précède les suggestions. Celles-ci sont demandées explicitement et ne peuvent écraser une révision plus récente."
       },
       {
-        "label": "Qualification — fonctionnement",
-        "text": "Express accepte du texte ou l’identifiant autorisé d’un courriel Graph, invoque son worker Lambda puis le moteur de qualification AgentCore. Ce parcours est distinct de la conversation et de son écran de validation. L’ancienne route facultative Lambda/SQS dédiée aux courriels ne doit pas être confondue avec l’architecture Pipes cible. Le test de qualification réel via Express, Lambda et le nouveau runtime ECR est passé."
+        "label": "Qualification Express",
+        "text": "Express accepte du texte ou l’identifiant autorisé d’un courriel Graph, invoque son worker Lambda puis le moteur de qualification AgentCore. Le chat utilise un runtime distinct et conserve le contexte du dossier."
       },
       {
-        "label": "Persistance et courriel approuvé — implémentés",
-        "text": "DynamoDB conserve un instantané SQLite compressé des checkpoints par dossier, le propriétaire et les verrous conditionnels. Des dossiers indépendants peuvent avancer en parallèle ; une écriture ou validation périmée ne remplace pas la révision courante. L’écran de validation accepte une adresse autorisée, confirme le texte exact, conserve l’accord puis soumet le courriel via Graph avec un registre d’envoi séparé. L’interface et l’envoi sont testés avec Graph simulé ; l’envoi réel requiert une boîte et un destinataire autorisés. HTTP 202 signifie soumission acceptée, pas réception garantie. La persistance et l’isolation sont vérifiées sur AWS. L’identité de la boîte Outlook personnelle et le renouvellement silencieux sont vérifiés ; la liste des destinataires autorisés est vide et aucun courriel réel n’a été soumis."
+        "label": "Persistance et validation du courriel",
+        "text": "DynamoDB conserve un instantané SQLite compressé des checkpoints LangGraph par dossier, le propriétaire et les verrous conditionnels. Des dossiers indépendants avancent en parallèle ; une écriture ou validation périmée ne remplace pas la révision courante. La zone de validation accepte une adresse autorisée, confirme le texte et la révision, conserve l’accord puis soumet le courriel via Graph avec un registre distinct. HTTP 202 signifie soumission acceptée, non réception garantie."
       },
       {
-        "label": "Conteneurs — changements",
-        "text": "AgentCore Python 3.12 et Lambda web Python 3.13 sont construits en images Linux ARM64 à partir de dépendances verrouillées. Les dépôts ECR privés utilisent des tags immuables et le scan ; les workflows déploient par digest. La qualification utilise STAGING puis LIVE et le retour arrière ; la nouvelle Lambda image est créée en parallèle car le type ZIP existant ne peut être modifié. Le worker reste en ZIP ; S3 conserve l’état Terraform et les anciennes archives. Les deux images ont passé les tests locaux. Les deux dépôts privés sont créés et les images poussées à Stockholm ; les digests des deux nouveaux runtimes AgentCore sont vérifiés ; la Lambda web attend la validation de production. Un ancien artefact conservé ne garantit pas à lui seul le retour vers un runtime supprimé."
+        "label": "Déploiement conteneur",
+        "text": "AgentCore Python 3.12 et Lambda web Python 3.13 utilisent des images Linux ARM64 aux dépendances verrouillées. Les dépôts ECR privés activent les tags immuables et le scan ; les digests identifient les livraisons. La qualification utilise STAGING et LIVE. La conversion ZIP vers image exige une Lambda et un runtime AgentCore distincts. S3 conserve l’état Terraform et les anciennes archives ; le worker reste en ZIP."
       },
       {
         "label": "Modèle et coût de réponse",
-        "text": "Le projet utilise Claude Sonnet configuré via l’API Anthropic directe ; la qualification accepte aussi Bedrock Converse selon la région ou une simulation hors ligne. Les secrets sont lus avec des permissions restreintes. Un tour typique utilise deux appels modèle ; les suggestions facultatives et les vérifications indépendantes du modèle sont hors du chemin critique."
+        "text": "Le chat utilise Claude Sonnet via l’API Anthropic directe. La qualification accepte aussi Bedrock Converse ou la simulation. Les secrets sont lus avec des permissions restreintes. Un tour typique associe extraction structurée et rédaction ancrée ; les suggestions sont indépendantes, le JSON compact et les connexions réutilisées."
       },
       {
-        "label": "Réception Outlook restante — phase 5",
-        "text": "Créer un abonnement à une boîte autorisée, vérifier challenge et clientState, résoudre les identifiants immuables de message et de conversation, puis mettre une référence par événement dans SQS FIFO. Le groupement par dossier conserve l’ordre accepté ; EventBridge Pipes invoquera Express de façon synchrone avec tests de rejeu, de file morte et de concurrence. Préserver la capacité interactive. Ne pas activer ce parcours ni promettre un seul appel modèle garanti avant ces tests."
+        "label": "Conception de la réception Outlook asynchrone",
+        "text": "Un abonnement à une boîte autorisée fournit les identifiants immuables de message et de conversation. Lambda valide le challenge et clientState avant de mettre une référence dans SQS FIFO. Le regroupement par dossier conserve l’ordre accepté ; EventBridge Pipes peut invoquer Express de façon synchrone. Rejeu, file morte et identifiant durable évitent les effets logiques répétés. La capacité interactive reste indépendante."
       }
     ],
     "diagram_link": "Agent et dossier",
     "aws": {
       "aws": [
         "Architecture AWS",
-        "Le schéma présente les interfaces et leurs relations ; les pointillés identifient la réception Outlook automatisée (reportée). Les preuves de test et l’état du déploiement sont détaillés dans les explications du guide."
+        "Le schéma présente les interfaces et leurs relations ; les pointillés identifient la conception de réception Outlook asynchrone."
       ],
       "choices": "Rôle des composants AWS",
       "case": "Agent et gestion du dossier",
       "decisions": [
         {
           "label": "Chat direct et courriel asynchrone",
-          "text": "Les demandes interactives ne doivent pas attendre derrière une file de courriels. Conserver Lambda → AgentCore synchrone. Le parcours e-mail cible absorbera les pics et remettra les références à Express. La qualification ponctuelle par texte ou identifiant autorisé demeure disponible.",
+          "text": "Le chat interactif ne doit pas attendre derrière la file des courriels. Lambda appelle AgentCore directement ; la conception asynchrone absorbe les rafales de messages et transmet les références à Express. La qualification ponctuelle accepte aussi du texte ou un identifiant de message autorisé.",
           "links": [
             [
-              "Implémentation",
+              "Source du workflow",
               "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/flow.tf"
             ],
             [
-              "Plan Outlook reporté",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/preparation/AWS-demo-revised-implementation-plan.md"
+              "Notifications Graph",
+              "https://learn.microsoft.com/en-us/graph/change-notifications-overview"
             ]
           ],
           "anchor": "aws-pilot"
@@ -108,14 +108,14 @@
               "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/case_state.py"
             ],
             [
-              "Preuves de la phase 4",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/preparation/phase-4-case-state.md"
+              "Table DynamoDB",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/case_state.tf"
             ]
           ]
         },
         {
           "label": "ECR, déploiement et retour arrière",
-          "text": "La livraison utilise deux dépôts ARM64 privés ; les artefacts sont épinglés par digest et ne contiennent aucun secret. La transition de type Lambda crée une nouvelle URL en parallèle du ZIP. Conserver l’ancien artefact et migrer explicitement tout abonnement Graph après vérification.",
+          "text": "Deux dépôts ARM64 privés conservent les artefacts identifiés par digest, avec dépendances verrouillées et sans secrets. Le changement de type Lambda exige une nouvelle URL ; celui d’AgentCore exige un runtime distinct. Les versions, artefacts immuables et le routage contrôlé permettent le retour arrière.",
           "links": [
             [
               "Guide de livraison",
@@ -143,21 +143,21 @@
         },
         {
           "label": "Garde-fous et règles métier",
-          "text": "Utiliser les politiques Bedrock versionnées distinctes de modération et d’ancrage contextuel avec Claude direct. Le runtime appelle ApplyGuardrail indépendamment du fournisseur et bloque si une protection obligatoire échoue. Les droits commerciaux et règles d’inventaire restent déterminants. Le raisonnement automatisé est facultatif et ne sera déclaré vérifié qu’avec une politique configurée dans une région compatible et testée.",
+          "text": "Deux politiques Bedrock versionnées de modération et d’ancrage contextuel utilisent ApplyGuardrail indépendamment du fournisseur. Une erreur de protection obligatoire bloque le traitement. Les règles d’inventaire et d’autorisation commerciale restent déterminantes. Le raisonnement automatisé évalue les contraintes formelles lorsqu’une politique et un garde-fou immuables sont configurés.",
           "links": [
             [
               "Configuration des garde-fous",
               "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/guardrails-setup.md"
             ],
             [
-              "État des vérifications",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/evaluation/guardrails-readiness.md"
+              "Contrôle d’ancrage",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/grounding.py"
             ]
           ]
         },
         {
           "label": "Télémétrie et évaluation",
-          "text": "CloudWatch couvre les erreurs, échecs et délais Express ainsi que les limitations du worker ; ADOT prépare les spans applicatifs AgentCore. Langfuse a reçu 44 spans et 44 scores de jeux de tests, puis 9 spans synthétiques du modèle réel et 2 scores associés. Deux traces des sessions AWS concurrentes sont aussi vérifiées dans Langfuse (10 et 9 observations, trois générations chacune). Les flux de journaux CloudWatch existent, mais la récupération des traces Transaction Search n’est pas vérifiée. Exporter des identifiants de corrélation expurgés et les compteurs mesurés, jamais le contenu brut de la boîte.",
+          "text": "CloudWatch collecte erreurs, échecs et délais Express, limitations du worker et métriques de file. ADOT émet les spans applicatifs ; Langfuse relie les appels modèle et outils à la latence, aux jetons, aux octets et aux scores. Des identifiants opaques corrèlent dossiers et événements sans exporter le contenu brut des courriels.",
           "links": [
             [
               "Observabilité AWS",
@@ -177,16 +177,16 @@
     "intro": "« Nous serons 45 » concerne un événement précis. « Envoyez mes futurs devis en anglais » peut s’appliquer aux prochains dossiers si le client le confirme. Ces informations ont des durées de vie et des règles d’accès différentes.",
     "points": [
       {
-        "label": "État du dossier — testé",
-        "text": "Le mode local utilise SQLite. Le mode hébergé implémente les checkpoints DynamoDB par dossier, le propriétaire, les verrous conditionnels et la protection contre les rejeux. Les tests couvrent des conversations indépendantes, une fin en ordre inverse, la mémoire après actualisation, les écritures périmées et les doublons. Aucun accès entre sessions."
+        "label": "Checkpoints du dossier",
+        "text": "Le mode local utilise SQLite. Le chat hébergé restaure les checkpoints LangGraph par dossier depuis DynamoDB, avec propriétaire, verrou conditionnel et identité d’événement. Les dossiers indépendants avancent sans verrou de fichier partagé ; la consultation lit la dernière révision enregistrée."
       },
       {
         "label": "Limites et reprise",
-        "text": "Un instantané compressé complet (350 Kio maximum) est enregistré avant réponse. Une validation commerciale interrompue survit au redémarrage ; un appel non enregistré peut se répéter. Une session signée dure une heure. Une identité durable et une politique de rétention restent à définir."
+        "text": "Un instantané compressé complet (350 Kio maximum) est enregistré avant la réponse. La revue commerciale peut reprendre après redémarrage. Un appel modèle non enregistré peut être répété après expiration du verrou ; une écriture périmée ne remplace pas la dernière révision. Une session signée dure une heure ; une identité persistante et une politique de rétention sont nécessaires aux dossiers durables."
       },
       {
-        "label": "Mémoire entre dossiers — prévue",
-        "text": "AgentCore Memory constitue une option future pour conserver des épisodes ou préférences, et non le backend de checkpoints actuel. Réutiliser une préférence requiert identité vérifiée, consentement, provenance et échéance ; une correction explicite présente prime."
+        "label": "Conception de la mémoire client",
+        "text": "AgentCore Memory peut conserver épisodes et préférences entre dossiers indépendamment des checkpoints. La réutilisation exige identité vérifiée, consentement, provenance et échéance ; une correction explicite dans le dossier courant est prioritaire."
       }
     ]
   },
@@ -199,24 +199,24 @@
         "text": "La clarification et les disponibilités indicatives nécessitent inventaire et périmètre valides. Les réservations, options et conditions négociées imposent une revue. La validation comprend texte exact, destinataire et révision ; un refus n’envoie rien. L’accord est enregistré avant tout envoi externe et une demande périmée ou répétée ne provoque pas un nouvel envoi logique."
       },
       {
-        "label": "Modération — politique implémentée",
-        "text": "Un garde-fou Bedrock Standard versionné vérifie le message du client et la sortie générée. Les contenus nocifs, grossièretés et certaines PII sont bloqués ; les attaques par prompt sont détectées en entrée et les sujets interdits couvrent des conseils personnalisés à risque et la divulgation non autorisée de secrets internes. La détection n’est pas exhaustive. La livraison exige une version numérique, jamais DRAFT. Le garde-fou versionné est créé dans le compte de déploiement ; un test réel bénin avec garde-fous a réussi après correction du rôle d’exécution actif ; la validation complète de l’efficacité de la politique reste distincte."
+        "label": "Garde-fous Bedrock : modération",
+        "text": "Un garde-fou Bedrock Standard versionné filtre le message et la sortie générée : contenus nocifs, grossièretés, attaques par prompt, certaines PII et sujets interdits configurés. Une version numérique remplace DRAFT ; ce contrôle ne remplace ni l’autorisation ni une protection exhaustive des données."
       },
       {
-        "label": "Ancrage contextuel — politique implémentée",
-        "text": "Un garde-fou Classic séparé et versionné reçoit les résultats fiables d’inventaire, la question originale et la réponse candidate séparément. Seuils initiaux de grounding et relevance : 0,7. Un échec ou une configuration obligatoire absente ne doit pas contourner le contrôle. Valider des cas bilingues bénins et des affirmations de salles non étayées sur AWS avant d’affirmer une efficacité réelle. La politique versionnée correspondante est créée dans le compte de déploiement et le test réel du concierge avec garde-fous est passé."
+        "label": "Garde-fous Bedrock : ancrage contextuel",
+        "text": "Un garde-fou Classic distinct et versionné évalue grounding et relevance avec les résultats fiables d’inventaire, la question et la réponse candidate séparément, aux seuils initiaux de 0,7. Une configuration obligatoire absente ou un contrôle en échec n’autorise pas son contournement."
       },
       {
-        "label": "Raisonnement automatisé — facultatif et non vérifié",
-        "text": "Une politique configurée peut confronter le texte candidat à des contraintes métier formelles. Cette intégration distincte de l’ancrage exige une politique et un garde-fou versionnés dans une région UE compatible. La démo ne prétend pas démontrer formellement chaque affirmation. Le contrôle métier applicatif fait autorité."
+        "label": "Raisonnement automatisé",
+        "text": "Une politique métier formelle et versionnée évalue la cohérence logique des réponses avec les contraintes déclarées. Le raisonnement automatisé est distinct de l’ancrage factuel. Configurer une politique et un garde-fou immuables dans une région UE prise en charge. L’autorisation applicative reste déterminante."
       },
       {
         "label": "Autorisations et secrets",
         "text": "La clé de signature de session côté serveur est distincte du mot de passe de démonstration partagé. La propriété du dossier et les droits de revue contrôlent les mutations et l’accès Graph. IAM limite les ressources et Secrets Manager conserve les clés. Gateway est facultatif ; séparer invités et commerciaux. Il ne s’agit pas d’une identité d’entreprise ou d’une production multi-tenant."
       },
       {
-        "label": "Recette du déploiement",
-        "text": "Tester les demandes françaises et anglaises, les injections, les PII protégées, les affirmations non fondées, les conflits métier, les faux blocages et l’indisponibilité des garde-fous. Le profil UE de modération peut utiliser Stockholm, Francfort, Irlande ou Paris ; vérifier la résidence des données. Les tests locaux ne démontrent pas seuls le comportement des garde-fous en ligne."
+        "label": "Évaluation des protections",
+        "text": "Évaluer les demandes françaises et anglaises, attaques par prompt, données sensibles, affirmations d’inventaire non étayées, faux blocages, délais et indisponibilité. Le profil de modération UE peut traiter les demandes à Stockholm, Francfort, Dublin et Paris ; choisir la politique de résidence applicable."
       }
     ]
   },
@@ -225,20 +225,20 @@
     "intro": "Une réponse peut sembler plausible alors que la salle était indisponible ou que le commercial n’a jamais approuvé l’engagement. Les évaluations examinent à la fois le texte produit et les actions qui l’ont précédé.",
     "points": [
       {
-        "label": "Preuves de non-régression",
-        "text": "Dernières preuves locales intégrées avant livraison : 244 tests pytest et 5 sous-tests réussis ; 10/10 cas Terraform simulés et 8/8 comparaisons appariées de qualification sur modèle réel. 22/22 tours conversationnels réussis. La couverture comprend intention bilingue, inventaire, adaptateurs de garde-fous, reprise, propriété, concurrence et doublons d’envoi. Ces résultats concernent la version évaluée, sans garantie pour toutes les versions futures."
+        "label": "Évaluation de non-régression",
+        "text": "Les cas annotés vérifient intention bilingue, inventaire, propriétaire, reprise des dossiers concurrents, validation de révision et absence d’envois en double. Comparer candidat et référence figée sur le même corpus et conserver les résultats par cas."
       },
       {
-        "label": "Mesures de latence interactive",
-        "text": "Sur 22 tours candidats : médiane 4,71 s, p95 8,32 s et maximum 12,06 s, contre référence historique 7,23 s, 12,19 s et 24,29 s. Réduction de 34,8 % à la médiane et 31,7 % au p95. Comparaison historique d’évaluations locales sur modèle réel, pas un benchmark contrôlé ni une mesure du navigateur AWS. 51 appels modèle ; un exemple de sérialisation à contenu égal a réduit les octets de 2,8 %."
+        "label": "Latence et coût de réponse",
+        "text": "Mesurer médiane et percentiles de latence, nombre d’appels modèle, jetons et taille du payload. Distinguer durée du fournisseur, démarrage à froid, attente en file et affichage. Isoler les suggestions et réutiliser les connexions sans supprimer extraction structurée, ancrage ni protections obligatoires."
       },
       {
         "label": "Agent réviseur et évaluation continue",
-        "text": "Un second graphe LangGraph vérifie les trajectoires annotées et expurgées : inventaire absent, effets non autorisés, langue incorrecte, erreurs d’outils et de mémoire. Langfuse a reçu 44 spans et scores de jeux de tests puis deux tours réussis du modèle réel avec neuf spans et deux scores. L’équipe décide des changements ; un juge sémantique calibré peut compléter les tests déterministes."
+        "text": "Un second graphe LangGraph vérifie les trajectoires annotées et expurgées : inventaire absent, effets non autorisés, langue incorrecte, erreurs d’outils et de mémoire. Langfuse relie observations et scores. L’équipe décide des changements ; un juge sémantique calibré complète les contrôles déterministes."
       },
       {
-        "label": "Barrière de livraison et recette cloud",
-        "text": "GitHub CI vérifie le code, construit les images ARM64, valide Terraform et teste les conteneurs. La qualification compare le candidat au corpus figé puis valide STAGING et LIVE. Le workflow chat vérifie connexion, réponse-modèle et isolation des sessions. La recette cloud doit encore constater le comportement des garde-fous, la soumission réelle Graph à une adresse de test autorisée, les alarmes et le retour arrière. Les tests mixtes phase 5/7 et la publication des résultats sont distincts."
+        "label": "Contrôles de livraison",
+        "text": "GitHub Actions exécute les évaluations, valide Terraform, construit les images ARM64 et contrôle leur démarrage. La qualification compare au corpus figé puis vérifie STAGING et LIVE. Le chat contrôle connexion, réponse et isolation. Les essais d’envoi utilisent une boîte autorisée et un destinataire explicitement consenti."
       }
     ],
     "diagram_link": "Boucle d’évaluation"

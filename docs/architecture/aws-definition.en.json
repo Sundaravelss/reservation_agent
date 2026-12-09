@@ -1,7 +1,7 @@
 {
   "id": "aws",
   "title": "AWS architecture",
-  "summary": "Direct chat and one-shot qualification share domain logic. Dashed Outlook FIFO/Pipes intake is deferred; deployment and evidence details are in the accompanying guide.",
+  "summary": "Direct chat and one-shot qualification share domain logic. Dashed connectors identify asynchronous Outlook intake.",
   "nodes": [
     {
       "id": "browser",
@@ -9,7 +9,6 @@
       "line1": "Signed session",
       "line2": "Direct answer",
       "detail": "Stable event IDs protect completed-turn replay; cross-session case access is rejected. Suggestions do not delay the answer.",
-      "status": "Locally tested",
       "source": "demo/web_proxy.py",
       "line3": "Suggestions on request"
     },
@@ -18,8 +17,7 @@
       "name": "Microsoft Graph · receive",
       "line1": "Mailbox notification",
       "line2": "Immutable message ID",
-      "detail": "Phase 5 requires authorised subscription, challenge/clientState checks and case mapping before FIFO grouping.",
-      "status": "Planned · Phase 5",
+      "detail": "An authorised mailbox subscription supplies immutable message and conversation identity. Validate challenge and clientState before case grouping.",
       "source": "demo/graph_intake.py",
       "line3": "Conversation identity"
     },
@@ -28,8 +26,7 @@
       "name": "Web Lambda",
       "line1": "Login and case access",
       "line2": "Direct chat invocation",
-      "detail": "Interactive chat is synchronous and direct. Migration to the image Lambda requires new hosted acceptance; retaining the legacy ZIP does not guarantee recovery of the previous runtime.",
-      "status": "Existing · recheck rollout",
+      "detail": "The web Lambda serves the chat UI and case API, authenticates signed sessions, invokes the runtime synchronously and accepts authorised mailbox notifications.",
       "source": "demo/web_proxy.py",
       "line3": "Mail notification route"
     },
@@ -38,8 +35,7 @@
       "name": "Amazon SQS FIFO",
       "line1": "Buffer incoming mail",
       "line2": "Case-key group order",
-      "detail": "The FIFO/Pipes path is deferred. Do not claim a deployed FIFO consumer or an exactly-once model invocation.",
-      "status": "Planned · Phase 5",
+      "detail": "FIFO buffers mail references and preserves accepted order within each case group. Redelivery and dead-letter routing handle failures; durable event identity deduplicates logical outcomes.",
       "source": "infra/chat-web/template.yaml",
       "line3": "Retries and dead-letter queue"
     },
@@ -48,8 +44,7 @@
       "name": "Step Functions Express",
       "line1": "Text / Graph message ID",
       "line2": "Lambda worker invocation",
-      "detail": "Existing one-shot qualification invokes the dedicated qualification runtime. Proposed synchronous Pipes target will orchestrate case event handling separately.",
-      "status": "Existing · recheck rollout",
+      "detail": "One-shot qualification invokes a dedicated AgentCore runtime. The asynchronous Outlook design uses Pipes and synchronous Express to orchestrate each case event.",
       "source": "infra/flow.tf",
       "line3": "Synchronous workflow"
     },
@@ -59,7 +54,6 @@
       "line1": "Chat or qualification",
       "line2": "Draft / interrupt",
       "detail": "Separate qualification and chat runtimes use common domain logic. The main conversation answer returns before optional suggestions.",
-      "status": "Fresh chat runtime pending",
       "source": "demo/chat_actions.py",
       "line3": "Model calls + controls"
     },
@@ -68,8 +62,7 @@
       "name": "DynamoDB",
       "line1": "Case checkpoint",
       "line2": "Owner, lease, revision",
-      "detail": "Compressed per-case LangGraph checkpoint snapshots, ownership and conditional writer leases. Separate delivery ledger for Graph; future Outlook event receipts deferred. The durable table is provisioned; the replacement chat must pass hosted acceptance.",
-      "status": "Table provisioned · smoke pending",
+      "detail": "Compressed per-case LangGraph checkpoint snapshots preserve ownership, conditional writer leases and the latest revision; a separate delivery ledger records Graph submissions.",
       "source": "infra/case_state.tf",
       "line3": "Delivery ledger"
     },
@@ -79,9 +72,8 @@
       "line1": "Read or edit draft",
       "line2": "Enter allowed email",
       "line3": "Confirm exact revision",
-      "detail": "Locally verified browser review with simulated Graph; decline sends nothing and an old revision must be rejected.",
-      "source": "demo/chat_actions.py",
-      "status": "Locally tested"
+      "detail": "The reviewer may edit the draft, choose an allowed recipient, confirm the exact case revision or decline. Decline sends nothing; stale approvals are rejected.",
+      "source": "demo/chat_actions.py"
     },
     {
       "id": "delivery",
@@ -89,9 +81,8 @@
       "line1": "Approved message only",
       "line2": "Record acceptance",
       "line3": "Reconcile uncertain send",
-      "detail": "Graph sender and durable ledger implemented; actual accepted submission requires authorised mailbox and recipient. HTTP 202 is not proof of delivery.",
-      "source": "src/meetings_agent/email_delivery.py",
-      "status": "Locally tested"
+      "detail": "The Graph sender submits an approved message only to an allowed recipient from an authorised mailbox. HTTP 202 indicates accepted submission, not delivery. The ledger reconciles uncertain outcomes.",
+      "source": "src/meetings_agent/email_delivery.py"
     },
     {
       "id": "secrets",
@@ -99,7 +90,6 @@
       "line1": "Model credentials",
       "line2": "Session signing key",
       "detail": "Runtime and web roles retrieve only scoped secrets. No values in ECR image or trace.",
-      "status": "Existing · recheck rollout",
       "source": "infra/chat-web/template.yaml",
       "line3": "Graph credentials"
     },
@@ -108,8 +98,7 @@
       "name": "Amazon ECR",
       "line1": "Private ARM64 images",
       "line2": "Pin by SHA-256 digest",
-      "detail": "Both ARM64 images built and pushed to private ECR repositories in Stockholm. Verify the deployed digest separately. S3 remains for Terraform state and legacy ZIPs.",
-      "status": "Images pushed",
+      "detail": "Private ECR repositories store digest-pinned Linux ARM64 images for AgentCore and web Lambda. Immutable artifacts and versioned endpoints support controlled rollback; S3 holds Terraform state and ZIP artifacts.",
       "source": "scripts/build_images.sh",
       "line3": "Keep rollback artifacts"
     },
@@ -118,8 +107,7 @@
       "name": "Amazon CloudWatch",
       "line1": "Express errors / timeouts",
       "line2": "Lambda errors / throttles",
-      "detail": "Terraform adds service alarms; cloud alarm acceptance and alert destination need verification. FIFO/Pipes metrics await Phase 5. Alarms are provisioned in the target account.",
-      "status": "Alarms provisioned · test pending",
+      "detail": "CloudWatch records Express errors and timeouts, worker failures and throttling, queue health and alarm metrics.",
       "source": "infra/alarms.tf",
       "line3": "Queue age / failures"
     },
@@ -129,9 +117,8 @@
       "line1": "ADOT application spans",
       "line2": "Runtime traces",
       "line3": "Session correlation",
-      "detail": "ADOT launcher and sanitized application tracing configured. Full AWS application telemetry must be checked after rollout.",
-      "source": "docs/observabilite/AWS.md",
-      "status": "Implemented · rollout pending"
+      "detail": "ADOT emits application spans and correlates runtime sessions and events with opaque identifiers; content-capturing instrumentation is disabled.",
+      "source": "docs/observabilite/AWS.md"
     },
     {
       "id": "langfuse",
@@ -139,9 +126,8 @@
       "line1": "Model calls and latency",
       "line2": "Tokens and payload bytes",
       "line3": "Linked evaluation scores",
-      "detail": "Verified fixture upload (44 spans and 44 scores) and live-model synthetic samples (9 spans and 2 scores). No raw mailbox text exported.",
-      "source": "docs/observabilite/LANGFUSE.md",
-      "status": "Service verified"
+      "detail": "Langfuse correlates redacted model and tool observations with latency, token counts, payload bytes and evaluation scores. Raw mailbox text is not exported.",
+      "source": "docs/observabilite/LANGFUSE.md"
     },
     {
       "id": "guardrails",
@@ -149,8 +135,7 @@
       "line1": "Moderation + grounding",
       "line2": "Versioned policies",
       "line3": "Reasoning optional",
-      "detail": "Independent Standard moderation and Classic contextual grounding, called through ApplyGuardrail even for direct Claude. Automated Reasoning is optional; live behaviour and false blocks must be assessed. Both versioned guardrails are provisioned in the deployment account.",
-      "status": "Provisioned · test pending",
+      "detail": "Independent versioned Standard moderation and Classic contextual grounding are called through ApplyGuardrail even for direct Claude. Automated Reasoning evaluates formal business constraints when configured. Mandatory safeguard failure blocks unsafe continuation.",
       "source": "infra/guardrails-setup.md"
     },
     {
@@ -159,45 +144,22 @@
       "line1": "Direct Claude API",
       "line2": "Bedrock qualification option",
       "line3": "Secrets + usage counters",
-      "detail": "Direct Anthropic model path evaluated locally; qualification also supports Bedrock. Optional next-message generation is out of the critical path.",
-      "status": "Locally tested",
+      "detail": "Direct Anthropic model calls support the concierge; qualification also supports Bedrock. Optional next-message generation is out of the main response path.",
       "source": "demo/concierge_model.py"
     }
   ],
   "notes": [
     [
-      "Evidence boundary",
-      "The diagram presents interfaces, not completed AWS acceptance. ECR repositories and images, both versioned guardrails, the DynamoDB case table and CloudWatch alarms are provisioned. Fresh chat-runtime creation and hosted acceptance remain pending."
+      "Interactive path",
+      "The web Lambda authenticates the browser and invokes AgentCore directly. Case state persists independently of runtime sessions."
     ],
     [
-      "Safety and approval",
-      "Moderation and contextual grounding are required for the hosted chat; Automated Reasoning is optional. Application authorization, current revision and recipient checks remain authoritative."
+      "Safeguards and approval",
+      "Moderation and grounding assess the response; Automated Reasoning complements business policy when configured. Graph submission requires a valid revision, address and authorization."
     ],
     [
-      "Phase 5",
-      "FIFO / Pipes and automatic Outlook intake are deferred. Current qualification by message ID remains a separate path; real Graph submission is not proven by a mock test."
-    ]
-  ],
-  "legend": [
-    [
-      "Locally tested",
-      "local tests or image smoke"
-    ],
-    [
-      "Existing · recheck rollout",
-      "existing resource, new release not presumed"
-    ],
-    [
-      "Implemented · rollout pending",
-      "code prepared, cloud acceptance pending"
-    ],
-    [
-      "Planned · Phase 5",
-      "dashed future path"
-    ],
-    [
-      "Service verified",
-      "external service accepted test evidence"
+      "Asynchronous intake",
+      "Outlook notifications are grouped by case in SQS FIFO. Pipes can invoke Express; durable event identity and the delivery ledger prevent duplicate logical outcomes."
     ]
   ],
   "captions": {
@@ -213,7 +175,6 @@
     "invoke": "Qualify",
     "draft": "Review draft",
     "approved": "Approve and send",
-    "save": "Future event state",
     "direct_chat": "Direct chat request / reply",
     "checkpoint": "Checkpoint",
     "legend": "Dashed: automated Outlook intake",

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1264" height="483" viewBox="0 0 1264 483" role="img" aria-labelledby="pilot-title pilot-desc" lang="fr" font-family="Arial, Helvetica, sans-serif">
-  <title id="pilot-title">Pilote de messagerie Outlook</title>
+  <title id="pilot-title">Architecture de messagerie Outlook</title>
   <desc id="pilot-desc">Un événement Outlook validé réveille le dossier LangGraph. Réponses factuelles et brouillons approuvés passent par le même registre d’envoi. La relance à 48 h revérifie le dossier.</desc>
   <defs>
     <marker id="pilot-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" viewBox="0 0 6 6" orient="auto-start-reverse">
@@ -7,7 +7,7 @@
     </marker>
   </defs>
   <rect width="1264" height="483" fill="white" />
-  <text x="16" y="43" fill="#17283c" font-size="29" font-weight="650">Pilote de messagerie Outlook</text>
+  <text x="16" y="43" fill="#17283c" font-size="29" font-weight="650">Architecture de messagerie Outlook</text>
   <path d="M16 62 H1247" stroke="#ccd4df" />
   <rect x="235" y="75" width="734" height="368" fill="#f3f6fa" stroke="#8797a9" rx="9" />
   <text x="16" y="102" fill="#26364a" font-size="17" font-weight="650">Microsoft Graph</text>
@@ -31,20 +31,20 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Notification Outlook</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Référence du message</text>
   </g>
-  <g class="node" data-node="ingress" transform="translate(258 120)" aria-label="API Gateway + Lambda">
-    <title>API Gateway + Lambda</title>
+  <g class="node" data-node="ingress" transform="translate(258 120)" aria-label="Lambda web">
+    <title>Lambda web</title>
     <rect class="box" width="211" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
-    <text x="12" y="23" fill="#18283c" font-size="17" font-weight="650">API Gateway + Lambda</text>
+    <text x="12" y="23" fill="#18283c" font-size="17" font-weight="650">Lambda web</text>
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Valider l’abonnement</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Transmettre la référence</text>
   </g>
-  <g class="node" data-node="queue" transform="translate(501 120)" aria-label="Amazon SQS">
-    <title>Amazon SQS</title>
+  <g class="node" data-node="queue" transform="translate(501 120)" aria-label="Amazon SQS FIFO">
+    <title>Amazon SQS FIFO</title>
     <rect class="box" width="210" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
-    <text x="12" y="23" fill="#18283c" font-size="17" font-weight="650">Amazon SQS</text>
-    <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Lambda → Express</text>
+    <text x="12" y="23" fill="#18283c" font-size="17" font-weight="650">Amazon SQS FIFO</text>
+    <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Pipes → Express</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Charger courriel et dossier</text>
   </g>
   <g class="node" data-node="runtime" transform="translate(744 120)" aria-label="AgentCore Runtime">
@@ -71,12 +71,12 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Relance après 48 h</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Revérifier l’éligibilité</text>
   </g>
-  <g class="node" data-node="checkpoint" transform="translate(744 234)" aria-label="AgentCore Memory">
-    <title>AgentCore Memory</title>
+  <g class="node" data-node="checkpoint" transform="translate(744 234)" aria-label="Checkpoint DynamoDB">
+    <title>Checkpoint DynamoDB</title>
     <rect class="box" width="202" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
-    <text x="12" y="23" fill="#18283c" font-size="17" font-weight="650">AgentCore Memory</text>
-    <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">AgentCoreMemorySaver</text>
+    <text x="12" y="23" fill="#18283c" font-size="17" font-weight="650">Checkpoint DynamoDB</text>
+    <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Instantané LangGraph</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Reprendre le fil</text>
   </g>
   <g class="node" data-node="sales" transform="translate(1005 234)" aria-label="Équipe commerciale">

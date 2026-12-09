@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1480" height="867" viewBox="0 0 1480 867" role="img" aria-labelledby="aws-title aws-desc" lang="fr" font-family="Arial, Helvetica, sans-serif">
   <title id="aws-title">Architecture AWS</title>
-  <desc id="aws-desc">Le chat direct et la qualification ponctuelle partagent la logique métier. Le chemin de réception Outlook FIFO/Pipes en pointillés est reporté ; l’état du déploiement et les preuves figurent dans le guide.</desc>
+  <desc id="aws-desc">Le chat direct et la qualification ponctuelle partagent la logique métier. Les pointillés identifient le parcours asynchrone de réception Outlook.</desc>
   <defs>
     <marker id="aws-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
       <path d="M0 0 7 3.5 0 7Z" fill="#54647b" />

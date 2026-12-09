@@ -1,6 +1,6 @@
 {
   "id": "pilot",
-  "title": "Pilote de messagerie Outlook",
+  "title": "Architecture de messagerie Outlook",
   "summary": "Un événement Outlook validé réveille le dossier LangGraph. Réponses factuelles et brouillons approuvés passent par le même registre d’envoi. La relance à 48 h revérifie le dossier.",
   "nodes": [
     {
@@ -9,35 +9,31 @@
       "line1": "Notification Outlook",
       "line2": "Référence du message",
       "detail": "Graph notifie un changement dans une boîte abonnée. La même notification peut arriver plusieurs fois.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "source": "docs/conception/PLATEFORME.md"
     },
     {
       "id": "ingress",
-      "name": "API Gateway + Lambda",
+      "name": "Lambda web",
       "line1": "Valider l’abonnement",
       "line2": "Transmettre la référence",
-      "detail": "API Gateway expose le point d’entrée HTTPS. La Lambda répond au défi de validation Graph, vérifie l’abonnement, la boîte et le clientState, puis place la référence en file avant d’accuser réception.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "detail": "La Lambda répond au défi de validation Graph, vérifie abonnement, boîte et clientState, puis place la référence en file avant d’accuser réception.",
+      "source": "docs/conception/PLATEFORME.md"
     },
     {
       "id": "queue",
-      "name": "Amazon SQS",
-      "line1": "Lambda → Express",
+      "name": "Amazon SQS FIFO",
+      "line1": "Pipes → Express",
       "line2": "Charger courriel et dossier",
-      "detail": "Une Lambda déclenchée par SQS démarre le workflow Express de réception. Celui-ci vérifie le reçu, lit le courriel autorisé si nécessaire et appelle le dossier avec un identifiant de fil stable.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "detail": "SQS FIFO conserve l’ordre par groupe de dossier ; Pipes invoque Express de façon synchrone. Le workflow vérifie le reçu, lit le courriel autorisé et appelle le dossier avec un identifiant stable.",
+      "source": "docs/conception/PLATEFORME.md"
     },
     {
       "id": "runtime",
       "name": "AgentCore Runtime",
       "line1": "Dossier LangGraph",
       "line2": "Faits → réponse auto.",
-      "detail": "LangGraph intègre les corrections et demande les précisions manquantes. Avant de proposer une salle, il vérifie le planning. Une option, une réservation ou un tarif négocié suspend la révision pour validation.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "detail": "LangGraph intègre les corrections et demande les précisions manquantes. Avant une offre, il vérifie les disponibilités. Une option, réservation ou remise suspend la révision pour validation.",
+      "source": "docs/conception/PLATEFORME.md"
     },
     {
       "id": "inventory",
@@ -45,8 +41,7 @@
       "line1": "Système hôtelier · lecture",
       "line2": "Disponibilité horodatée",
       "detail": "Le système hôtelier renvoie les disponibilités pour l’établissement autorisé, la date et les critères. Un résultat périmé ou absent empêche de proposer une salle.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "source": "docs/conception/PLATEFORME.md"
     },
     {
       "id": "scheduler",
@@ -54,17 +49,15 @@
       "line1": "Relance après 48 h",
       "line2": "Revérifier l’éligibilité",
       "detail": "L’échéance contient la référence du dossier et la révision attendue. Le dossier vérifie l’heure, la dernière réponse, les validations et les relances déjà effectuées avant toute intention d’envoi.",
-      "source": "docs/conception/PLATEFORME.md · demo/local_flow.py",
-      "status": "Conception du pilote"
+      "source": "docs/conception/PLATEFORME.md · demo/local_flow.py"
     },
     {
       "id": "checkpoint",
-      "name": "AgentCore Memory",
-      "line1": "AgentCoreMemorySaver",
+      "name": "Checkpoint DynamoDB",
+      "line1": "Instantané LangGraph",
       "line2": "Reprendre le fil",
       "detail": "Le mécanisme de sauvegarde LangGraph conserve l’état d’exécution et la pause pour l’acteur et le fil autorisés. Une reprise rapproche le point de sauvegarde de la révision métier persistée.",
-      "source": "docs/conception/MEMOIRE.md",
-      "status": "Conception du pilote"
+      "source": "src/meetings_agent/case_state.py"
     },
     {
       "id": "sales",
@@ -72,8 +65,7 @@
       "line1": "Validation authentifiée",
       "line2": "Modifier, valider, refuser",
       "detail": "Le commercial authentifié peut modifier, valider ou refuser le brouillon en cours. L’interface vérifie ses droits sur le dossier et la révision avant de reprendre le graphe.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "source": "docs/conception/PLATEFORME.md"
     },
     {
       "id": "outbox",
@@ -81,8 +73,7 @@
       "line1": "Révision + intention unique",
       "line2": "Écriture atomique",
       "detail": "Une transaction conditionnelle enregistre le reçu et la révision attendue. Si la réponse est autorisée, elle crée aussi une intention d’envoi unique portant le texte et le destinataire retenus.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "source": "docs/conception/PLATEFORME.md"
     },
     {
       "id": "sender",
@@ -90,8 +81,7 @@
       "line1": "DynamoDB Streams",
       "line2": "Rapprocher en cas de doute",
       "detail": "DynamoDB Streams déclenche une Lambda pour chaque nouvelle intention d’envoi. Elle réserve cette intention, vérifie le destinataire, la révision et le texte autorisés, puis répond via la boîte habilitée. Un envoi incertain exige un rapprochement avant toute reprise.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "source": "docs/conception/PLATEFORME.md"
     },
     {
       "id": "delivery",
@@ -99,8 +89,7 @@
       "line1": "Envoi Outlook",
       "line2": "Répondre dans le fil",
       "detail": "Le service répond depuis la boîte autorisée dans la conversation d’origine. L’acceptation par l’API et la remise effective au destinataire constituent deux étapes distinctes.",
-      "source": "docs/conception/PLATEFORME.md",
-      "status": "Conception du pilote"
+      "source": "docs/conception/PLATEFORME.md"
     }
   ],
   "notes": [
@@ -111,12 +100,6 @@
     [
       "Reprise d’envoi",
       "Le registre garantit une intention par action. Un résultat Graph incertain nécessite un rapprochement avant toute reprise."
-    ]
-  ],
-  "legend": [
-    [
-      "Conception du pilote",
-      "Conception du pilote à intégrer et à valider"
     ]
   ],
   "captions": {
