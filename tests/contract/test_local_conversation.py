@@ -91,6 +91,16 @@ def test_refusal_produces_no_outbound_message_or_reminder(tmp_path):
     assert kinds(run(db, THREAD, "status")) == kinds(held)
 
 
+def test_bare_number_only_answers_a_headcount_question(tmp_path):
+    db = tmp_path / "count.sqlite"
+    send(db, "m1", OPENING)
+    matched = send(db, "m2", "45")
+    assert matched["facts"]["effectif"] == 45 and matched["status"] == "indicative_sent"
+    send(db, "m1", "Séminaire à Lyon.", thread="incomplete")
+    ambiguous = send(db, "m2", "45", thread="incomplete")
+    assert "effectif" not in ambiguous["facts"] and ambiguous["pending"]
+
+
 def test_stale_review_and_separate_dossiers(tmp_path):
     db = tmp_path / "stale.sqlite"
     held = pending(db)
@@ -121,10 +131,11 @@ def test_followup_due_once_on_unanswered_revision(tmp_path):
     assert kinds(run(db, THREAD, "status")) == kinds(sent)
 
 
-def test_language_switch_preserves_facts_and_checks_room(tmp_path):
+@pytest.mark.parametrize("headcount", ["We will be 45 attendees.", "There will be 45 participants."])
+def test_language_switch_preserves_facts_and_checks_room(tmp_path, headcount):
     db = tmp_path / "language.sqlite"
     send(db, "m1", OPENING)
-    result = send(db, "m2", "Please reply in English. We will be 45 attendees.")
+    result = send(db, "m2", "Please reply in English. " + headcount)
     assert result["status"] == "indicative_sent"
     last = result["mailbox"][-1]
     assert last["kind"] == "availability"
@@ -196,3 +207,28 @@ def test_direct_claude_turns_use_inventory_and_resume_without_another_model_call
     requests = [json.loads(call.kwargs["body"]) for call in transport.return_value.request.call_args_list]
     assert [request["messages"][0]["content"] for request in requests] == messages
     assert all(request["model"] == DEFAULT_ANTHROPIC_MODEL for request in requests)
+
+
+def test_concierge_uses_context_and_recovers_offline(tmp_path, monkeypatch):
+    from demo import concierge_model
+
+    monkeypatch.setenv("ENGINE", "concierge")
+    seen = []
+
+    def interpret(message, *, history, **kwargs):
+        seen.append(history)
+        if len(seen) == 2:
+            raise concierge_model.ConciergeUnavailable()
+        return "stay in Bordeaux for 2 guests for 2 nights on 2027-04-09"
+
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: ["What about dinner?"])
+    monkeypatch.setattr(concierge_model, "interpret", interpret)
+    monkeypatch.setattr(concierge_model, "reply", lambda *args, **kwargs: "Here are your Bordeaux options.")
+    db = tmp_path / "natural.sqlite"
+    first = run(db, "weekend", "send", text="A weekend away for the two of us?", event_id="one",
+                include_messages=True)
+    assert first["mode"] == "model" and first["concierge_context"]["city"] == "Bordeaux"
+    second = run(db, "weekend", "send", text="Actually 3 guests", event_id="two", include_messages=True)
+    assert seen[-1][-1]["content"] == first["draft"]
+    assert second["mode"] == "offline" and second["concierge_context"]["guests"] == 3
+    assert "Suite des Vignes" in second["draft"]

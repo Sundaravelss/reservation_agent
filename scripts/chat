@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ ! -x .venv/bin/python ]]; then
+  uv sync --locked --extra ci --python 3.12
+fi
+exec .venv/bin/python -m demo.serve_chat

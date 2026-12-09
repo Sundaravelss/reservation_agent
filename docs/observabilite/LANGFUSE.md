@@ -2,6 +2,10 @@
 
 Le tableau vit dans **Dashboards** du projet Langfuse. Les utilisateurs habilités peuvent déplacer les widgets, changer la période ou modifier les filtres dans l’application. La console AgentCore conserve ses vues intégrées pour diagnostiquer le runtime AWS. La documentation AWS décrit les onglets Overview, Sessions, Traces et Spans ; la composition d’un tableau d’indicateurs métier est une fonctionnalité documentée de Langfuse. [Langfuse Custom Dashboards](https://langfuse.com/docs/metrics/features/custom-dashboards) · [Vues AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-view.html)
 
+## Voir le chat en direct
+
+Lancer `./scripts/chat` avec les trois paramètres Langfuse du projet dans `.env` et le moteur Claude. Dans **Tracing**, actualiser puis ouvrir **concierge.send**. Un tour avec une recherche de salle contient **inventory.search** et **policy.decide**. Dans **Preview**, les entrées et sorties affichent les critères structurés, les salles et la décision. Les corps de courriels restent locaux pour la télémétrie. Les appels Claude sont chronométrés sous **anthropic.messages**. Une approbation produit **concierge.approve** dans la même session. Le moteur `ENGINE=simulation` conserve le fonctionnement hors ligne.
+
 ## Mettre en place le dashboard
 
 Utiliser un projet Langfuse de démonstration dédié. Les filtres de nom d’observation et de score s’appliquent à l’échelle du projet. Dans **Settings → API Keys**, créer ou sélectionner les clés du projet. Configurer localement `LANGFUSE_BASE_URL` (origine de l’instance, par exemple `https://cloud.langfuse.com` pour l’UE), `LANGFUSE_PUBLIC_KEY` et `LANGFUSE_SECRET_KEY`. Le fichier local `.env` est ignoré par Git. Depuis la racine du projet :

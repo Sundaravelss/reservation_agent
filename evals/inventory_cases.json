@@ -5,7 +5,7 @@
   {"case":"Hôtelier limité au site LY1","query":{},"scope":["LY1"],"rooms":[],"status":"aucune_salle_compatible","decision":"commercial"},
   {"case":"Paris, besoin de visio, salle en maintenance","query":{"ville":"Paris","equipements":["visio"]},"rooms":[],"status":"aucune_salle_compatible","decision":"commercial"},
   {"case":"Lille le lendemain, grande salle réservée","query":{"ville":"Lille","date":"2027-03-19"},"rooms":[],"status":"aucune_salle_compatible","decision":"commercial"},
-  {"case":"Calendrier hors couverture","query":{"date":"2027-03-20"},"rooms":[],"status":"inconnu","decision":"commercial"},
+  {"case":"Calendrier hors couverture","query":{"date":"2028-01-01"},"rooms":[],"status":"inconnu","decision":"commercial"},
   {"case":"Instantané âgé de six minutes","query":{},"age_minutes":6,"rooms":[],"status":"inconnu","decision":"commercial"},
   {"case":"Demande de réservation ferme","query":{},"action":"reserver","rooms":["LY2-A"],"status":"disponible","decision":"commercial"},
   {"case":"Destinataire différent","query":{},"recipient_ok":false,"rooms":["LY2-A"],"status":"disponible","decision":"bloquer"},

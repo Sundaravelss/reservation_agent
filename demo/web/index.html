@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14183c">
+  <title>Meetings &amp; Events · Accor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/chat.js"></script>
+</head>
+<body>
+  <a class="skip" href="#message">Skip to message</a>
+  <header class="masthead">
+    <div class="brand">ACCOR</div><span class="division">Meetings &amp; Events</span>
+  </header>
+  <main>
+    <aside class="sidebar" aria-label="Concierge enquiry details">
+      <div class="cover">
+        <img src="/static/gathering.jpg" width="1100" height="749" alt="">
+        <div class="cover-title"><p>Meetings<br><i>&amp; Events</i></p></div>
+      </div>
+      <details class="brief" open>
+        <summary>Your enquiry <span aria-hidden="true">⌄</span></summary>
+        <p id="brief-empty">Details from your conversation will appear here.</p>
+        <dl id="facts"></dl>
+      </details>
+    </aside>
+    <section class="chat" aria-labelledby="chat-title">
+      <header class="chat-header">
+        <div class="emblem" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 22h22M7 19a9 9 0 0 1 18 0H7zm9-11V6m-2 0h4M9 25h14"/></svg></div>
+        <div><h1 id="chat-title">Meetings &amp; Events Concierge</h1><p>Event enquiries and group bookings</p></div>
+        <button id="restart" class="restart" type="button" aria-label="Start a new chat" title="Start a new chat"><span aria-hidden="true">＋</span> <b>New chat</b></button>
+      </header>
+      <div class="scroll" id="scroll">
+        <div id="welcome" class="welcome">
+          <div class="welcome-rule" aria-hidden="true"></div>
+          <h2>How can I<br><i>help you?</i></h2>
+          <p>Tell me about your event. I can check meeting spaces, plan rooms for your group and prepare a booking request for the sales team.</p>
+        </div>
+        <div id="history" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"></div>
+        <section id="offers" aria-labelledby="offers-title" hidden>
+          <h2 id="offers-title">Group stay options</h2>
+          <div id="offer-list"></div>
+        </section>
+        <div id="review" hidden>
+          <h2 id="review-title">Sales review required</h2>
+          <label for="draft">Draft reply for approval</label>
+          <textarea id="draft" rows="3" maxlength="8000"></textarea>
+          <div><button id="approve" type="button">Approve reply</button><button id="refuse" type="button">Decline</button></div>
+        </div>
+        <div id="suggestions" role="group" aria-label="Suggested messages from the concierge"></div>
+      </div>
+      <div class="composer">
+        <p id="feedback" role="status"></p>
+        <form id="form">
+          <label class="sr" for="message">Your message</label>
+          <textarea id="message" rows="2" placeholder="Message the concierge…" maxlength="8000" required></textarea>
+          <div class="composer-tools">
+            <label class="language" title="Reply language"><span aria-hidden="true">◎</span>
+              <select id="language" aria-label="Reply language"><option value="auto">Auto language</option><option value="en">English</option><option value="fr">Français</option></select>
+            </label>
+            <button type="submit" class="send" id="send" aria-label="Send message" title="Send message"><span>Send</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7m-7-7v14"/></svg></button>
+          </div>
+        </form>
+        <p class="note" id="mode">Demo inventory · No real bookings</p>
+      </div>
+    </section>
+  </main>
+</body></html>

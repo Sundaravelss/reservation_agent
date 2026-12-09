@@ -1,0 +1,60 @@
+{
+  "source": "fictional-interview-catalogue-v2",
+  "properties": [
+    {"name": "Hôtel des Deux Rives", "city": "Lyon", "rooms": [["Chambre Rhône", 2, 145], ["Suite Confluence", 4, 245]], "restaurant": ["Table des Rives", 8, "12:00", "22:00", 38], "spa": ["Bains des Rives", 2, "09:00", "19:00", 90], "room_stock": {"Chambre Rhône": 64, "Suite Confluence": 16}, "group_facilities": {"meeting": {"name": "Salon Confluence", "capacity": 55}, "dining": {"name": "Salle des Rives", "capacity": 100}}},
+    {"name": "Hôtel des Canuts", "city": "Lyon", "rooms": [["Chambre Soie", 2, 125], ["Suite Jacquard", 3, 195]], "restaurant": ["Le Comptoir des Canuts", 6, "12:00", "21:00", 32], "room_stock": {"Chambre Soie": 120, "Suite Jacquard": 12}, "group_facilities": {"meeting": {"name": "Salon Jacquard", "capacity": 60}, "dining": {"name": "Salon des Canuts", "capacity": 80}}},
+    {"name": "Hôtel des Ateliers", "city": "Paris", "rooms": [["Chambre Verrière", 2, 185], ["Suite Atelier", 4, 295]], "restaurant": ["La Verrière", 10, "12:00", "23:00", 48], "spa": ["Atelier Bien-être", 3, "09:00", "20:00", 110], "room_stock": {"Chambre Verrière": 102, "Suite Atelier": 18}, "group_facilities": {"meeting": {"name": "Salon Verrière", "capacity": 95}, "dining": {"name": "Galerie des Ateliers", "capacity": 120}}},
+    {"name": "Hôtel des Tisserands", "city": "Lille", "rooms": [["Chambre Lin", 2, 110], ["Suite Flandre", 4, 175]], "restaurant": ["La Table du Lin", 8, "12:00", "21:30", 30], "spa": ["Espace Lin", 2, "10:00", "18:00", 75], "room_stock": {"Chambre Lin": 62, "Suite Flandre": 8}, "group_facilities": {"meeting": {"name": "Salon Flandre", "capacity": 65}, "dining": {"name": "Salon des Tisserands", "capacity": 65}}},
+    {"name": "Hôtel des Oliviers", "city": "Nice", "rooms": [["Chambre Azur", 2, 165], ["Suite Riviera", 4, 270], ["Appartement des Oliviers", 6, 345]], "restaurant": ["Jardin des Oliviers", 12, "12:00", "22:30", 42], "spa": ["Cabine Azur", 2, "10:00", "19:00", 95], "room_stock": {"Chambre Azur": 70, "Suite Riviera": 12, "Appartement des Oliviers": 4}, "group_facilities": {"meeting": {"name": "Salon Baie", "capacity": 75}, "dining": {"name": "Terrasse Azur", "capacity": 85}}},
+    {"name": "Hôtel des Quais", "city": "Bordeaux", "rooms": [["Chambre Garonne", 2, 135], ["Suite des Vignes", 4, 225]], "restaurant": ["Bistrot des Quais", 14, "12:00", "22:00", 39], "room_stock": {"Chambre Garonne": 86, "Suite des Vignes": 15}, "group_facilities": {"meeting": {"name": "Salon Garonne", "capacity": 105}, "dining": {"name": "Chai des Quais", "capacity": 110}}},
+    {"name": "Hôtel des Calanques", "city": "Marseille", "rooms": [["Chambre Corail", 2, 132], ["Appartement Calanque", 6, 255]], "restaurant": ["Terrasse Corail", 16, "12:00", "22:00", 34], "spa": ["Les Bains du Port", 4, "09:30", "19:30", 85], "room_stock": {"Chambre Corail": 125, "Appartement Calanque": 10}, "group_facilities": {"meeting": {"name": "Salon Calanques", "capacity": 160}, "dining": {"name": "Galerie Corail", "capacity": 140}}},
+    {"name": "Maison des Écluses", "city": "Strasbourg", "rooms": [["Chambre Écluse", 2, 115], ["Suite des Ponts", 3, 180]], "room_stock": {"Chambre Écluse": 40, "Suite des Ponts": 4}, "group_facilities": {"meeting": {"name": "Salon Orangerie", "capacity": 85}}},
+    {"name": "Hôtel des Briques Roses", "city": "Toulouse", "rooms": [["Chambre Pastel", 2, 120], ["Suite Garonne", 5, 210]], "restaurant": ["La Cour Rose", 10, "12:00", "21:30", 31], "room_stock": {"Chambre Pastel": 72, "Suite Garonne": 8}, "group_facilities": {"meeting": {"name": "Salon Capitole", "capacity": 90}, "dining": {"name": "Salle Pastel", "capacity": 95}}},
+    {"name": "Hôtel du Parc Lumière", "city": "Lyon", "rooms": [["Chambre Parc", 2, 155], ["Chambre Jardin", 2, 170], ["Suite Lumière", 4, 255]], "restaurant": ["La Serre", 12, "12:00", "22:00", 42], "room_stock": {"Chambre Parc": 115, "Chambre Jardin": 45, "Suite Lumière": 12}, "group_facilities": {"meeting": {"name": "Auditorium Lumière", "capacity": 220}, "dining": {"name": "Orangerie du Parc", "capacity": 180}}},
+    {"name": "Hôtel de la Presqu’île", "city": "Lyon", "rooms": [["Chambre Saône", 2, 140], ["Chambre Bellecour", 2, 155], ["Suite Célestins", 4, 275]], "restaurant": ["La Place", 10, "12:00", "22:00", 38], "room_stock": {"Chambre Saône": 98, "Chambre Bellecour": 40, "Suite Célestins": 9}, "group_facilities": {"meeting": {"name": "Grand Salon Bellecour", "capacity": 140}, "dining": {"name": "Galerie Saône", "capacity": 125}}},
+    {"name": "Maison des Brotteaux", "city": "Lyon", "rooms": [["Chambre Brotteaux", 2, 175], ["Suite des Belges", 3, 245]], "room_stock": {"Chambre Brotteaux": 35, "Suite des Belges": 5}, "group_facilities": {}},
+    {"name": "Hôtel du Canal Saint-Martin", "city": "Paris", "rooms": [["Chambre Canal", 2, 165], ["Suite Écluse", 3, 280]], "restaurant": ["La Passerelle", 12, "12:00", "22:30", 40], "room_stock": {"Chambre Canal": 135, "Suite Écluse": 15}, "group_facilities": {"meeting": {"name": "Grand Salon du Canal", "capacity": 150}, "dining": {"name": "Galerie Saint-Martin", "capacity": 140}}},
+    {"name": "Maison du Port Lympia", "city": "Nice", "rooms": [["Chambre Lympia", 2, 168], ["Suite du Port", 3, 220]], "restaurant": ["La Darse", 6, "12:00", "21:30", 35], "room_stock": {"Chambre Lympia": 44, "Suite du Port": 5}, "group_facilities": {"meeting": {"name": "Salon Lympia", "capacity": 45}}}
+  ],
+  "blackouts": [
+    {"name": "Suite Atelier", "from": "2027-03-19", "until": "2027-03-21", "reason": "sold_out"},
+    {"name": "Chambre Rhône", "from": "2027-03-17", "until": "2027-03-19", "reason": "maintenance"},
+    {"name": "Appartement Calanque", "from": "2027-07-12", "until": "2027-07-15", "reason": "sold_out"},
+    {"name": "La Cour Rose", "date": "2027-03-19", "start": "18:00", "end": "21:30", "reason": "private_dinner"},
+    {"name": "Table des Rives", "date": "2027-03-18", "start": "12:00", "end": "14:00", "reason": "private_lunch"},
+    {"name": "Atelier Bien-être", "date": "2027-03-19", "start": "12:30", "end": "14:00", "reason": "fully_booked"},
+    {"name": "Cabine Azur", "date": "2027-03-18", "start": "15:00", "end": "16:30", "reason": "fully_booked"}
+  ],
+  "faq": [
+    {"terms": "check[ -]?in|heure d.arrivee|early arrival", "en": "Standard check-in at our demo hotels starts at 15:00. Early arrivals depend on the front desk.", "fr": "L’arrivée dans nos hôtels de démonstration est prévue à partir de 15 h. Pour arriver plus tôt, il faut vérifier auprès de la réception."},
+    {"terms": "check[ -]?out|heure de depart|late departure", "en": "Standard check-out at our demo hotels is by 11:00. Ask reception about a late departure.", "fr": "Le départ dans nos hôtels de démonstration est prévu avant 11 h. La réception peut étudier un départ tardif."},
+    {"terms": "breakfast|petit[- ]dejeuner", "en": "The demo hotels serve breakfast from 07:00 to 10:00. The sample breakfast supplement is €18 per person.", "fr": "Nos hôtels de démonstration servent le petit-déjeuner de 7 h à 10 h. Le supplément indicatif est de 18 € par personne."},
+    {"terms": "parking|park my car|stationnement|garer", "en": "The demo hotels have limited parking at a sample rate of €15 per night. Reception checks space before arrival.", "fr": "Les hôtels du catalogue disposent d’un parking en nombre limité, au tarif indicatif de 15 € par nuit. La réception vérifie les places."},
+    {"terms": "wi[ -]?fi|internet", "en": "Guest Wi-Fi is included in the demo hotels. Reception provides the connection details at arrival.", "fr": "Le Wi-Fi est inclus dans nos hôtels de démonstration. La réception remet les informations de connexion à l’arrivée."},
+    {"terms": "wheelchair|accessible|accessibility|mobilite reduite|fauteuil roulant", "en": "Step-free access is listed for the demo hotels. A team member must check the specific room, bathroom and access needs before booking.", "fr": "Les hôtels du catalogue indiquent un accès de plain-pied. Un conseiller doit vérifier la chambre, la salle de bains et les besoins spécifiques avant réservation."},
+    {"terms": "pets?\\b|dog\\b|cat\\b|animaux|chien|chat admis", "en": "The sample pet supplement is €20 per night. The hotel team checks the requested room and pet arrangements.", "fr": "Le supplément indicatif pour un animal est de 20 € par nuit. L’équipe vérifie la chambre et les conditions d’accueil."},
+    {"terms": "allerg|vegan|vegetari|sans gluten|gluten.free", "en": "The demo restaurants can take dietary requests. For allergies, the chef must check ingredients and cross-contact before your visit.", "fr": "Les restaurants du catalogue peuvent prendre en compte vos préférences alimentaires. En cas d’allergie, le chef doit vérifier les ingrédients et les risques de contact."},
+    {"terms": "luggage|baggage storage|bagagerie|consigne", "en": "The demo hotels offer luggage storage on arrival and departure days. Ask reception about oversized items.", "fr": "Les hôtels de démonstration proposent une bagagerie les jours d’arrivée et de départ. La réception vérifie les objets encombrants."}
+  ],
+  "remaining_by_night": {
+    "2027-03-17": {
+      "Chambre Soie": 70,
+      "Chambre Parc": 80,
+      "Chambre Saône": 72,
+      "Chambre Bellecour": 30,
+      "Suite Confluence": 10
+    },
+    "2027-03-18": {
+      "Chambre Soie": 46,
+      "Chambre Parc": 93,
+      "Chambre Saône": 38,
+      "Chambre Bellecour": 34,
+      "Suite Confluence": 12
+    },
+    "2027-03-19": {
+      "Chambre Parc": 0,
+      "Chambre Saône": 68,
+      "Chambre Bellecour": 0
+    }
+  }
+}

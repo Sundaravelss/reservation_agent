@@ -1,10 +1,25 @@
-# Simuler une demande événementielle
+# Du courriel événementiel à la revue commerciale centrale
 
-Un client cherche une salle pour 45 personnes à Lyon le 18 mars 2027, de 9 h à midi, en théâtre avec projection. Le graphe Python local consulte un planning fictif, puis applique la politique commerciale. Sur ce créneau, il trouve le salon Confluence. Pour une consultation indicative, il peut proposer une réponse automatique. Une demande de réservation du même salon revient au commercial.
+Une entreprise organise un séminaire. L’équipe de l’hôtel qualifie le courriel entrant et vérifie une salle. Lorsque le client élargit la recherche à deux villes et demande un devis, l’équipe commerciale centrale reprend le même dossier. Le commercial approuve la réponse destinée au client. Les tarifs et la réservation restent à confirmer.
+
+## Parcours à jouer dans le chat
+
+| Tour | Message de l’organisateur | Ce que l’on doit observer |
+|---|---|---|
+| 1 | Bonjour, nous organisons un séminaire à Lyon le 18 mars 2027 de 09:00 à 12:00. Nous souhaitons une salle en théâtre avec projection. | L’assistant retient les critères et demande combien de personnes viendront. |
+| 2 | Nous serons 45 participants. | Le planning fictif permet de proposer le salon Confluence pour ce créneau, à titre indicatif. |
+| 3 | Pour ce même séminaire, pouvez-vous comparer Lyon et Paris et préparer un devis groupe avant de réserver ? | Le dossier passe en **Central sales review**. Un brouillon est visible et aucun nouveau message ne part avant la décision. |
+| 4 | Dans la vue commerciale, préciser les deux villes et la prochaine étape, puis choisir **Approve reply**. | Une seule réponse approuvée apparaît dans la conversation et dans la boîte de sortie simulée. |
+
+Le chat joue le rôle du fil de courriels. Localement, LangGraph conserve les tours et l’interruption de validation dans SQLite. Microsoft Graph représente l’intégration courriel cible. Les composants AWS et les preuves de déploiement sont décrits dans le [guide d’architecture](../conception/PLATEFORME.md).
 
 ## Essayer la conversation sur le Mac
 
-Depuis la racine du projet, installer l’environnement verrouillé, puis jouer les trois messages synthétiques. Le scénario imprime son identifiant de dossier et s’arrête lorsque la demande de remise atteint le commercial.
+Pour présenter le chat, lancer `./scripts/chat` depuis la racine du projet et ouvrir [le chat local](http://127.0.0.1:8095/). Pendant la conversation, montrer comment le dossier se complète, puis demander une comparaison multi-sites et un devis pour faire apparaître la revue commerciale. Le calendrier fictif des salles couvre la période du 9 décembre 2026 au 31 décembre 2027. Le 9 décembre 2026 est la date de référence des expressions comme « demain ».
+
+La présentation s’inspire du site de réservation Accor. La photographie « Rustic conference room », prise par Rose Abrams à l’hôtel Nynäs Havsbad en Suède, est reproduite sous licence CC BY 4.0. Pour la démo, elle a été recadrée, redimensionnée à 1 100 × 749 pixels et compressée en JPEG. Les choix de mise en page et d’interaction s’appuient sur les deux guides de conception. [Photographie originale sur Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Rustic_conference_room.jpg) · [Licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Site Accor](https://all.accor.com/a/en.html) · [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) · [Impeccable](https://github.com/pbakaus/impeccable)
+
+Depuis la racine du projet, installer l’environnement verrouillé, puis jouer les trois messages synthétiques. Le scénario imprime son identifiant de dossier et s’arrête lorsque le dossier atteint le commercial central. Ajouter `--approve` pour jouer aussi sa relecture et vérifier le dernier message de la boîte de sortie.
 
 ```sh
 uv sync --locked --extra ci --python 3.12
@@ -20,7 +35,7 @@ Pour examiner les douze cas d’inventaire et leurs réponses attendues, exécut
 
 | Composant | État vérifiable |
 |---|---|
-| [Inventaire](../../src/meetings_agent/data/inventaire.json) | 4 hôtels fictifs, 8 salles de réunion, capacités pour 3 dispositions. Calendrier complet des créneaux d’ouverture les 18 et 19 mars 2027, en heure de Paris. Réservations, option et maintenance représentées. Les autres dates donnent « inconnu ». |
+| [Inventaire](../../src/meetings_agent/data/inventaire.json) | 9 hôtels fictifs, 18 salles de réunion, capacités pour 3 dispositions. Créneaux de 8 h à 20 h en heure de Paris, du 9 décembre 2026 au 31 décembre 2027. Réservations, option et maintenance représentées. Les autres dates donnent « inconnu ». |
 | [Graphe](../../src/meetings_agent/availability_graph.py) et [politique](../../src/meetings_agent/policy.py) | Lecture seule, recherche par ville et périmètre, réponse avec modèle de texte, revue ou blocage. La fenêtre de fraîcheur de cinq minutes est une hypothèse testable. |
 | [Douze cas exécutables](../../evals/inventory_cases.json) | Disposition, capacité, chevauchement, périmètre, fraîcheur et décision. Les tests unitaires couvrent aussi clarification, relance et escalade. |
 | [Runtime](../../demo/runtime.py) | La qualification utilise le moteur sélectionné. En activant `ENABLE_CASE_SIMULATOR=1`, le même point d’entrée peut appeler le graphe conversationnel et son inventaire fictif. Le pilote Outlook nécessite encore une identité commerciale vérifiée, une persistance partagée et l’écriture via Graph. |

@@ -1,5 +1,6 @@
 """Application spans shared by the demo and the runtime. Never attach message bodies."""
 from contextlib import contextmanager
+import json
 import os
 
 from opentelemetry import trace
@@ -72,9 +73,14 @@ def model_call(model_id, converse, *, provider="aws.bedrock"):
         return response
 
 
-def configure_runtime_export():
+def preview(span, direction, values):
+    """Callers supply structured demo facts, never guest message bodies."""
+    span.set_attribute("langfuse.observation." + direction, json.dumps(values, ensure_ascii=False))
+
+
+def configure_runtime_export(*, endpoint=None, headers=None):
     """An externally installed ADOT provider owns its export and lifecycle."""
-    if not os.getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"):
+    if not endpoint and not os.getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"):
         return
     if not isinstance(trace.get_tracer_provider(), trace.ProxyTracerProvider):
         return
@@ -85,5 +91,5 @@ def configure_runtime_export():
 
     provider = TracerProvider(resource=Resource.create({
         "service.name": os.getenv("OTEL_SERVICE_NAME", "meetings-events-agent")}))
-    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint, headers=headers)))
     trace.set_tracer_provider(provider)

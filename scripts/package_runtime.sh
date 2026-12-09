@@ -9,8 +9,8 @@ uv pip install --target "$build/package" --python-version 3.12 \
   -r "$build/requirements.txt"
 mkdir -p "$build/package/meetings_agent/data" "$build/package/demo"
 cp src/meetings_agent/*.py "$build/package/meetings_agent/"
-cp src/meetings_agent/data/inventaire.json "$build/package/meetings_agent/data/"
-cp demo/agent.py demo/local_graph.py demo/local_flow.py "$build/package/demo/"
+cp src/meetings_agent/data/*.json "$build/package/meetings_agent/data/"
+cp demo/concierge_model.py demo/agent.py demo/local_graph.py demo/local_flow.py "$build/package/demo/"
 cp demo/agent.py demo/runtime.py "$build/package/"
 mkdir -p dist
 python3 - "$build/package" <<'PY'

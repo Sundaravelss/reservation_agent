@@ -6,7 +6,7 @@ from langgraph.graph import END, START, StateGraph
 from .inventory import search_rooms
 from .language import ambiguous_numeric_date
 from .policy import decide
-from .telemetry import operation
+from .telemetry import operation, preview
 
 
 class Enquiry(TypedDict, total=False):
@@ -23,16 +23,21 @@ def build_availability_graph(*, allowed_hotels, clock, authorization):
 
     def lookup(state):
         with operation("inventory.search") as span:
+            query = state["request"]["query"]
+            preview(span, "input", {k: query[k] for k in ("ville", "date", "debut", "fin", "effectif", "disposition") if k in query})
             result = search_rooms(state["request"]["query"], now=clock(), allowed_hotels=allowed_hotels)
             span.set_attribute("accor.inventory.status", result["status"])
             span.set_attribute("accor.inventory.matches", len(result["rooms"]))
+            preview(span, "output", {"status": result["status"], "rooms": [room["name"] for room in result["rooms"]]})
             return {"availability": result}
 
     def route(state):
         with operation("policy.decide") as span:
+            preview(span, "input", {"action": state["request"]["action"], "availability": state.get("availability", {}).get("status")})
             decision = decide(state["request"]["action"], availability=state.get("availability"),
                               now=clock(), **(authorization | {"date_ambiguous": needs_date(state)}))
             span.set_attribute("accor.route", decision["decision"])
+            preview(span, "output", {"decision": decision["decision"], "reason": decision.get("reason")})
             return {"outcome": decision}
 
     graph = StateGraph(Enquiry)

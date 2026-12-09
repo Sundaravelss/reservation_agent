@@ -3,6 +3,7 @@ import argparse
 from contextlib import closing
 from datetime import datetime, timedelta
 import fcntl
+import re
 import json
 from pathlib import Path
 import sqlite3
@@ -16,12 +17,17 @@ from meetings_agent.policy import decide
 DEMO_CLOCK = datetime.fromisoformat("2026-12-09T12:01:00+01:00")
 
 
-def run(db, thread, action, *, event_id=None, text=None, language=None, revision=None, now=None):
+def suggestion_label(text):
+    return re.sub(r"\s+", " ", re.sub(r"&(?:amp;)?(?:#x20|#32|nbsp);", " ", text, flags=re.I)).strip()
+
+
+def run(db, thread, action, *, event_id=None, text=None, language=None, revision=None, now=None, suggestion=None,
+        include_messages=False):
     """Single-machine demo, with local operator access and one writer across processes."""
     path = Path(db)
     if not thread or not isinstance(thread, str) or len(thread) > 160:
         raise ValueError("Identifiant de dossier invalide.")
-    if action not in {"send", "approve", "refuse", "followup", "status"}:
+    if action not in {"send", "approve", "refuse", "followup", "status", "suggestions"}:
         raise ValueError("Action inconnue.")
     if language not in (None, "en", "fr"):
         raise ValueError("Sélectionnez le français ou l’anglais.")
@@ -66,16 +72,39 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
             snapshot = graph.get_state(config)
             s = snapshot.values
             mail = conn.execute("SELECT revision,kind,text FROM demo_outbox WHERE thread=? ORDER BY rowid", (thread,))
-            return {"thread": thread, "revision": s.get("revision", 0), "status": s.get("status", "empty"),
-                    "facts": s.get("facts", {}), "availability": s.get("availability", {}),
-                    "pending": bool(snapshot.interrupts), "draft": s.get("draft", ""),
-                    "language": s.get("language"), "mailbox": [dict(zip(("revision", "kind", "text"), m)) for m in mail]}
+            result = {"thread": thread, "revision": s.get("revision", 0), "status": s.get("status", "empty"),
+                      "facts": s.get("facts", {}), "availability": s.get("availability", {}),
+                      "pending": bool(snapshot.interrupts), "draft": s.get("draft", ""),
+                      "language": s.get("language"), "mailbox": [dict(zip(("revision", "kind", "text"), m)) for m in mail]}
+            if include_messages:
+                result["review_team"] = s.get("review_team") if snapshot.interrupts else None
+                result["offers"] = s.get("offers", [])
+                result["selected_offer"] = s.get("selected_offer")
+                result["suggestions"] = [] if snapshot.interrupts else [suggestion_label(item) for item in s.get("suggestions", [])]
+                result["suggestions_language"] = s.get("suggestions_language") if "offers" in s else None
+                result["mode"] = s.get("mode")
+                result["concierge_context"] = s.get("concierge_context", {})
+                events = conn.execute("SELECT event,revision,payload FROM demo_events "
+                                      "WHERE thread=? AND done=1 ORDER BY revision,rowid", (thread,))
+                result["messages"] = []
+                for event_id, revision, payload in events:
+                    action, text = json.loads(payload)[:2]
+                    if action == "send":
+                        result["messages"].append({"event_id": event_id, "revision": revision, "text": text})
+            return result
 
         if action == "status":
             return view()
         snap = graph.get_state(config)
         state = snap.values
         current = state.get("revision", 0)
+
+        if action == "suggestions":
+            lang = language or state.get("language") or "en"
+            # Preserve interruptions and unfinished writes; suggestions never resume a review.
+            if not snap.next and (state.get("suggestions_language") != lang or "offers" not in state):
+                graph.invoke({"entry": "suggest", "suggestions_language": lang}, config)
+            return view()
 
         if action == "followup":
             if conn.execute("SELECT 1 FROM demo_events WHERE thread=? AND done=0", (thread,)).fetchone():
@@ -96,7 +125,10 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
             if type(revision) is not int or revision != current:
                 raise ValueError("Cette révision n’est plus celle du dossier.")
             event_id = event_id or f"{action}-{revision}"
-        payload = json.dumps([action, text, language, revision], ensure_ascii=False)
+        fields = [action, text, language, revision]
+        if suggestion is not None:
+            fields.append(suggestion)
+        payload = json.dumps(fields, ensure_ascii=False)
         row = conn.execute("SELECT payload,revision,recorded_at,done FROM demo_events WHERE thread=? AND event=?",
                            (thread, event_id)).fetchone()
         if row and row[0] != payload:
@@ -108,6 +140,11 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
             raise ValueError(f"Reprendre d’abord l’événement {pending[0]}.")
         if action in {"approve", "refuse"} and not snap.interrupts and not row:
             raise ValueError("Aucune révision en attente de validation.")
+        if not row and suggestion is not None:
+            choices = [suggestion_label(item) for item in state.get("suggestions", [])]
+            if (action != "send" or snap.interrupts or suggestion.get("revision") != current
+                    or suggestion.get("text") not in choices or text != suggestion["text"]):
+                raise ValueError("This suggestion has changed. Refresh the enquiry and choose again.")
         if not row:
             target = current + 1 if action == "send" else current
             at = now.isoformat()
@@ -116,6 +153,8 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
         else:
             _, target, at, _ = row
         event = {"id": event_id, "text": text, "language": language, "revision": target, "at": at}
+        if suggestion is not None:
+            event["selected_suggestion"] = suggestion["text"]
         # A previous process may have stopped after a checkpoint or a simulated delivery.
         in_progress = state.get("event", {}).get("id") == event_id if action == "send" else (
             not snap.interrupts and state.get("status") in {"approved", "refused"})

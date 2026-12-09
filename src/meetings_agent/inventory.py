@@ -23,7 +23,8 @@ def search_rooms(query, *, allowed_hotels, now):
     if not timedelta(0) <= now - observed <= timedelta(minutes=5):
         return {**result, "reason": "source_perimee"}
     opening, closing = map(time.fromisoformat, catalog["ouverture"])
-    if day not in catalog["couverture"] or not opening <= start < end <= closing:
+    coverage = catalog["couverture"]
+    if not coverage["debut"] <= day <= coverage["fin"] or not opening <= start < end <= closing:
         return {**result, "reason": "hors_couverture"}
     hotels = {h["id"]: h for h in catalog["hotels"]
               if h["id"] in allowed_hotels and h["ville"].casefold() == query["ville"].casefold()}
