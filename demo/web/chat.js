@@ -186,8 +186,11 @@ function renderSuggestions() {
 }
 let reviewKey = "";
 function renderReview() {
+  const dialog = byId("review");
+  const openButton = byId("open-review");
   if (state.reviewer_enabled === false) {
-    byId("review").hidden = true;
+    dialog.close();
+    openButton.hidden = true;
     return;
   }
   const delivery = state.email_delivery;
@@ -196,10 +199,11 @@ function renderReview() {
     (!delivery || delivery.status === "rejected");
   const eligible = Array.isArray(state.email_recipients) ? state.email_recipients : [];
   const recipients = delivery?.recipient ? eligible.filter(address => address === delivery.recipient) : eligible;
-  byId("review").hidden = !state.pending && !(approved && canEmail) && !delivery;
+  openButton.hidden = !state.pending && !(approved && canEmail) && !delivery;
+  if (openButton.hidden) dialog.close();
   byId("approval-actions").hidden = !state.pending;
   byId("review-title").textContent = state.pending ?
-    (state.review_team === "central" ? "Central sales review" : "Hotel sales review") : "Approved reply";
+    (state.review_team === "central" ? "Commercial approval · Central sales" : "Commercial approval · Hotel sales") : "Approved reply";
   const draft = byId("draft");
   const recipient = byId("recipient");
   const key = JSON.stringify([session.thread, state.revision, state.status, delivery?.status, state.draft, recipients]);
@@ -208,8 +212,8 @@ function renderReview() {
     const list = byId("allowed-recipients");
     list.replaceChildren(...recipients.map(address => new Option(address, address)));
     recipient.value = delivery?.recipient || "";
-    byId("confirm-email").checked = false;
     reviewKey = key;
+    if (state.pending && !dialog.open) dialog.showModal();
   }
   draft.readOnly = !state.pending;
   byId("email-actions").hidden = !canEmail || !recipients.length;
@@ -229,13 +233,14 @@ function render() {
     ...(state.mailbox || []).map(m => ({...m, guest:false}))
   ];
   turns.sort((a,b) => a.revision - b.revision || Number(b.guest) - Number(a.guest));
-  const entries = turns.map(item => [item.guest ? "You" : "Hotel Concierge", item.text, item.guest]);
+  const entries = turns.map(item => [item.guest ? "You" : item.kind === "approved" ? "Commercial team · Approved email" : "Hotel Concierge", item.text, item.guest]);
   if (session.outgoing && !state.messages?.some(m => m.event_id === session.outgoing.event_id)) {
     entries.push(["You · awaiting reply", session.outgoing.text, true]);
   }
-  if (state.pending && state.reviewer_enabled === false) entries.push(["Hotel Concierge",
+  if (state.pending) entries.push(["Commercial review",
     state.language === "fr" ? "Votre demande est en attente de vérification par l’équipe de l’hôtel." :
       "Your request is waiting for hotel staff review.", false]);
+  if (state.email_delivery) entries.push(["Email delivery", state.email_delivery.status + " · " + state.email_delivery.recipient, false]);
   if (state.status === "refused") entries.push(["Sales review", "Draft declined. No reply was sent.", false]);
   // Preserve previous turns so the live region only announces new or changed messages.
   entries.forEach(([speaker, text, guest], index) => {
@@ -269,9 +274,10 @@ function controls() {
   const address = byId("recipient").value.trim();
   const allowed = state.email_recipients?.includes(address) && (!state.email_delivery?.recipient || state.email_delivery.recipient === address);
   const canConfirm = !!allowed && !!byId("draft").value.trim() && !busy;
-  byId("confirm-email").disabled = !canConfirm;
-  byId("confirm-label").textContent = allowed ? "Send the reply shown above to " + address + "." : "Enter an allowed test email address to confirm sending.";
-  byId("send-email").disabled = busy || !canConfirm || !byId("confirm-email").checked;
+  byId("approve").hidden = !!address;
+  byId("send-email").hidden = !address && state.pending;
+  byId("confirm-label").textContent = allowed ? "Send the reply shown above to " + address + "." : address ? "Choose an allowed demo address." : "Leave blank to show the approved email in chat.";
+  byId("send-email").disabled = busy || !canConfirm;
   byId("recipient").disabled = busy;
   byId("draft").disabled = busy;
   renderSuggestions();
@@ -366,15 +372,15 @@ async function review(action, sendEmail = false) {
   if (action === "approve") body.text = byId("draft").value.trim();
   if (sendEmail) {
     const recipient = byId("recipient").value.trim();
-    if (byId("email-actions").hidden || !byId("confirm-email").checked || !state.email_recipients?.includes(recipient)) return;
+    if (byId("email-actions").hidden || !state.email_recipients?.includes(recipient)) return;
     body.recipient = recipient;
     body.confirm_send = true;
-    byId("confirm-email").checked = false;
   }
   busy = true;
   controls();
   try {
     state = await request("/" + action, body);
+    byId("review").close();
     notify(sendEmail ? "" : action === "approve" ? "Reply approved. No email was sent." : "Draft declined.");
     render();
   } catch (error) { notify(error.message + " Reload to see the latest case status."); }
@@ -382,13 +388,10 @@ async function review(action, sendEmail = false) {
 }
 byId("approve").addEventListener("click", () => review("approve"));
 byId("refuse").addEventListener("click", () => review("refuse"));
-function resetConfirmation() {
-  byId("confirm-email").checked = false;
-  controls();
-}
-byId("draft").addEventListener("input", resetConfirmation);
-byId("recipient").addEventListener("input", resetConfirmation);
-byId("confirm-email").addEventListener("change", controls);
+byId("open-review").addEventListener("click", () => byId("review").showModal());
+byId("close-review").addEventListener("click", () => byId("review").close());
+byId("draft").addEventListener("input", controls);
+byId("recipient").addEventListener("input", controls);
 byId("send-email").addEventListener("click", () => review("approve", true));
 byId("restart").addEventListener("click", () => {
   session = {...newSession(), language:language.value};

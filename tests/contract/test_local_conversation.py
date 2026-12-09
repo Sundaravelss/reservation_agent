@@ -381,3 +381,28 @@ def test_unvalidated_guest_count_does_not_get_reparsed_as_positive(tmp_path, mon
     state = send(db, "m1", "Hotel stay in Lyon March 18 2027 for two nights for -3 people")
     assert state["status"] == "awaiting_details"
     assert "guests" not in run(db, THREAD, "status", include_messages=True)["concierge_context"]
+
+
+def test_review_draft_survives_yes_and_adds_requested_discount(tmp_path):
+    db = tmp_path / "commercial.sqlite"
+    send(db, "1", OPENING)
+    send(db, "2", HEADCOUNT)
+    booking = send(db, "3", "Please book the meeting room.")
+    assert booking["pending"] and "45" in booking["draft"] and "09:00" in booking["draft"]
+    consent = send(db, "4", "Yeah.")
+    assert consent["pending"] and consent["draft"] == booking["draft"]
+    revised = send(db, "5", "Could you confirm with the hotel and ask for a 10% discount?")
+    assert revised["pending"] and "10%" in revised["draft"] and "Lyon" in revised["draft"]
+    assert revised["mailbox"] == booking["mailbox"]
+    accepted = run(db, THREAD, "approve", revision=revised["revision"])
+    assert accepted["mailbox"][-1]["text"] == revised["draft"]
+
+
+def test_model_handoff_interrupts_even_if_qualifier_did_not_detect_booking(tmp_path, monkeypatch):
+    from demo import concierge_model
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setattr(concierge_model, "interpret", lambda text, **kw: text)
+    monkeypatch.setattr(concierge_model, "reply", lambda *args, **kw: concierge_model.StaffReview("Staff review required."))
+    state = send(tmp_path / "model.sqlite", "1", "A hotel stay in Lyon for 2 guests for one night on 18 March 2027.")
+    assert state["pending"] and state["mailbox"] == []
+    assert "Lyon" in state["draft"] and "€" in state["draft"]

@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from demo import agent, concierge_model
+from meetings_agent.commercial_draft import booking_email
 from meetings_agent.concierge import answer as concierge_answer, MONTHS as CONCIERGE_MONTHS, dates_in
 from meetings_agent.inventory import search_rooms
 from meetings_agent import guardrails
@@ -69,6 +70,8 @@ class Case(TypedDict, total=False):
     entry: str
     mode: str
     review_team: str
+    commercial_request: str
+    discount_request: str
     unresolved_review: bool
     guardrail_scope: str
     moderation_status: str
@@ -163,6 +166,27 @@ def build_case(saver, deliver):
                 "availability": {}, "offers": [], "selected_offer": None, "kind": "", "draft": "", "guardrail_scope": "in_scope", "moderation_status": "pending",
                 "suggestions": [], "suggestions_language": None}
         context = s.get("concierge_context", {})
+        previous_draft = s.get("draft", "")
+        affirmative = re.fullmatch(r"(?:yes|yeah|yep|sure|ok(?:ay)?|oui|d’accord|d'accord)[.! ]*", original.strip(), re.I)
+        legacy_handoff = previous_draft in concierge_model.HANDOFF.values() or previous_draft.endswith((
+            "Would you like help preparing the details?", "Souhaitez-vous préparer les détails ensemble ?"))
+        commitment = re.search(
+            r"\b(?:book it|book (?:the|this|that|my|our)|please book|go ahead and book|reserve (?:it|the)|"
+            r"confirm with the hotel|réservez|veuillez réserver|discount|remise|réduction)\b", original, re.I)
+        if re.search(r"\b(?:do not|don't|don’t|how (?:can|do) I) book\b|sans réserver", original, re.I):
+            commitment = None
+        prior_request = s.get("commercial_request", "") if s.get("unresolved_review") else ""
+        turn["commercial_request"] = original if commitment else prior_request
+        turn["discount_request"] = s.get("discount_request", "") if s.get("unresolved_review") else ""
+        if re.search(r"discount|remise|réduction", original, re.I):
+            rate = re.search(r"\b\d+(?:[.,]\d+)?\s*%", original)
+            turn["discount_request"] = rate[0] if rate else ("à étudier" if lang == "fr" else "for consideration")
+        if affirmative and (s.get("unresolved_review") or legacy_handoff):
+            if legacy_handoff:
+                turn["commercial_request"] = prior_request or ("Préparer la demande" if lang == "fr" else "Prepare the booking enquiry")
+            return {**turn, "review_team": s.get("review_team", "hotel"), "status": "awaiting_approval",
+                    "kind": "approved", "offers": s.get("offers", []), "availability": s.get("availability", {}),
+                    "selected_offer": s.get("selected_offer"), "draft": previous_draft}
         if (normalized or {}).get("scope") == "off_topic":
             redirect = ("I can help with hotel stays, dining, spa services, meetings and events. What would you like to arrange?"
                         if lang == "en" else
@@ -234,7 +258,7 @@ def build_case(saver, deliver):
             direct_action = re.search(
                 r"\b(book it|reserve it|go ahead and book|book (?:me|us|that|the)|reserve (?:me|us|that|the)|"
                 r"réservez|confirmez la réservation|je confirme|annulez)\b", original, re.I)
-            held = (s.get("unresolved_review") or service["status"] == "awaiting_approval"
+            held = (s.get("unresolved_review") or commitment or service["status"] == "awaiting_approval"
                     or direct_action and service["context"].get("offered")
                     and service["status"] != "awaiting_details")
             status = "awaiting_approval" if held else service["status"]
@@ -262,10 +286,15 @@ def build_case(saver, deliver):
                         named = [o for o in named if o.get("occupancy") == "double"]
                 if len(named) == 1 and named[0] in offers:
                     selected = named[0]
+            if held and not turn["commercial_request"] and service["context"].get("service") not in {"modify", "cancel"} and (direct_action or service["status"] == "awaiting_approval"):
+                turn["commercial_request"] = original
             return {**turn, "offers": offers, "selected_offer": selected,
                     "facts": {}, "concierge_context": service["context"],
                     "status": status, "kind": "approved" if held else "concierge",
                     "draft": service["reply"]}
+        if commitment and context and not service:
+            return {**turn, "kind": "approved", "status": "awaiting_approval", "offers": s.get("offers", []),
+                    "selected_offer": s.get("selected_offer"), "draft": ""}
         previous = s.get("facts", {})
         extracted = (agent.simulate(text) if engine == "concierge"
                      else agent.handle({"message": text})["facts"])
@@ -305,6 +334,8 @@ def build_case(saver, deliver):
         if off_topic and mode == "model" and not sensitive:
             return {**turn, "facts": previous, "concierge_context": context, "status": "answered",
                     "kind": "concierge", "draft": ""}
+        if (commitment or s.get("unresolved_review")) and interpreted == previous:
+            turn["availability"] = s.get("availability", {})
         return {**turn, "facts": interpreted, "concierge_context": {},
                 "status": "needs_review" if (sensitive or interpreted.get("effectif") == 0
                       or off_topic) else "qualified"}
@@ -343,7 +374,7 @@ def build_case(saver, deliver):
                         "kind": "availability", "draft": result["outcome"]["text"]}
             availability = result.get("availability", {})
         else:
-            availability = {}
+            availability = s.get("availability", {})
         draft = ("Our sales team will review your request. No booking or price has been confirmed."
                  if lang == "en" else "Notre équipe commerciale étudiera votre demande. "
                  "Le tarif et la réservation restent à confirmer.")
@@ -370,6 +401,8 @@ def build_case(saver, deliver):
                 "availability": availability}
 
     def compose(s):
+        if s["status"] == "awaiting_approval" and s.get("commercial_request"):
+            return {"draft": booking_email(s), "kind": "approved"}
         if s.get("mode") != "model" or s.get("guardrail_scope") == "off_topic":
             # The bilingual redirect is already composed by the scope classifier branch.
             return {}
@@ -380,6 +413,9 @@ def build_case(saver, deliver):
             for attempt in range(2):
                 draft = concierge_model.reply(message, history=history,
                     language=s["language"], facts=facts)
+                if isinstance(draft, concierge_model.StaffReview) or draft in concierge_model.HANDOFF.values():
+                    return {"draft": booking_email(dict(s, commercial_request=message)), "kind": "approved",
+                            "status": "awaiting_approval", "commercial_request": message}
                 if not concierge_model.repeats_known_date(draft, facts, message=s["event"]["text"]):
                     return {"draft": draft}
                 facts = dict(facts, correction="The date is already known. Answer the actual question using the saved dates; do not ask for them again.")

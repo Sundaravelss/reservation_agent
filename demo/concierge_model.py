@@ -231,9 +231,13 @@ def supported_rates(facts):
     return rates
 
 HANDOFF = {
-    "en": "The hotel team needs to review this request before it can be confirmed. Would you like help preparing the details?",
-    "fr": "L’équipe de l’hôtel doit vérifier votre demande avant de pouvoir la confirmer. Souhaitez-vous préparer les détails ensemble ?",
+    "en": "The hotel team needs to review this request before it can be confirmed.",
+    "fr": "L’équipe de l’hôtel doit vérifier votre demande avant de pouvoir la confirmer.",
 }
+
+
+class StaffReview(str):
+    """Validated response text whose structured kind asks the graph for review."""
 
 
 class ConciergeUnavailable(RuntimeError):
@@ -270,7 +274,8 @@ def _call(prompt, field, message, history, language, facts, today=None):
             raise ValueError("Invalid concierge output")
         if field == "text" and result.get("kind") not in {"answer", "handoff"}:
             raise ValueError("Invalid concierge response kind")
-        return unescape(value.strip()), result.get("asked_fields", [])
+        text = unescape(value.strip())
+        return StaffReview(text) if result.get("kind") == "handoff" else text, result.get("asked_fields", [])
     except (RuntimeError, ValueError, KeyError, TypeError, OSError):
         raise ConciergeUnavailable("Claude could not complete this turn.") from None
 

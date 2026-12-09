@@ -56,7 +56,8 @@ button:hover:not(:disabled), select:hover {background:#f2f1ec}
 .speaker {font-size:12px;color:var(--muted);margin:0 4px 5px}
 .bubble {border-radius:12px 12px 12px 2px;background:#f2f2ef;padding:12px 16px;max-width:94%;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .guest .bubble {background:var(--navy);color:white;border-radius:12px 12px 2px 12px}
-#review {background:#faf6ec;border:1px solid #d6c499;border-radius:10px;padding:16px;margin:4px 0 14px}
+#review {background:#faf6ec;border:1px solid #d6c499;border-radius:10px;padding:20px;margin:auto;width:min(36rem,94vw);max-height:88dvh;overflow:auto}
+#review::backdrop {background:#15182a70}
 #review h2 {font:22px "PT Serif",Georgia,serif;margin:0 0 12px}
 #review label {font-size:13px;display:block;margin-bottom:6px}
 #review textarea {width:100%;font-size:15px;line-height:1.45;resize:vertical;border:1px solid #bcb7aa;border-radius:6px;padding:9px;background:white;color:var(--navy)}

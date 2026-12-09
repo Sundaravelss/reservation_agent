@@ -448,6 +448,8 @@ def answer(text: str, language: str, context: dict | None = None, *, today: date
         return reply(f"The team can review the {requested} request for {ctx['reference']}{detail}. The booking remains unchanged.",
                      f"L’équipe peut étudier la demande {demande} du dossier {ctx['reference']}{detail}. La réservation reste inchangée.", "awaiting_approval")
 
+    previous_options = ctx.pop("price_options", [])
+    previous_choice = ctx.pop("chosen_price_option", None)
     previous = ctx.get("service")
     if explicit and explicit != previous:
         ctx = {"service": explicit}
@@ -627,6 +629,17 @@ def answer(text: str, language: str, context: dict | None = None, *, today: date
                 break
         return reply(en + " Would you like to change the date, time, party size or city?",
                      french + " Souhaitez-vous changer de date, d’horaire, d’effectif ou de ville ?")
+    ctx["price_options"] = options
+    if previous_choice in options:
+        ctx["chosen_price_option"] = previous_choice
+    if len(options) == 1:
+        ctx["chosen_price_option"] = options[0]
+    elif previous_options and re.search(r"\b(book|choose|take|select|reserve|réservez|choisis|prends)\b", guest_text or text, re.I):
+        for i, ordinal in enumerate((r"first|premi[eè]re?", r"second|deuxième", r"third|troisième")):
+            if re.search(rf"\b(?:{ordinal})\b", guest_text or text, re.I) and i < len(previous_options):
+                if previous_options[i] in options:
+                    ctx["chosen_price_option"] = previous_options[i]
+                break
     if ctx.pop("requested", False):
         ctx["offered"] = True
         return reply(f"The team can review your {service} request for {ctx['guests']} in {ctx['city']} on {ctx['date']}. No reservation has been made.",

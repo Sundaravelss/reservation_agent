@@ -43,20 +43,23 @@
           <h2 id="offers-title">Group stay options</h2>
           <div id="offer-list"></div>
         </section>
-        <div id="review" hidden>
-          <h2 id="review-title">Sales review required</h2>
-          <label for="draft">Draft reply for approval</label>
-          <textarea id="draft" rows="3" maxlength="8000"></textarea>
-          <div id="approval-actions"><button id="approve" type="button">Approve only</button><button id="refuse" type="button">Decline</button></div>
+        <button id="open-review" type="button" hidden>Open commercial review</button>
+        <dialog id="review" aria-labelledby="review-title">
+          <h2 id="review-title">Commercial approval required</h2>
+          <p>Review the details and price before approving the email. Leave the address blank to keep it in chat.</p>
+          <label for="draft">Email draft for the commercial reviewer</label>
+          <textarea id="draft" rows="10" maxlength="8000"></textarea>
           <div id="email-actions" hidden>
-            <label for="recipient">Email recipient</label>
+            <label for="recipient">Email recipient (optional)</label>
             <input id="recipient" type="email" list="allowed-recipients" maxlength="254" placeholder="Enter an allowed email address" autocomplete="email" spellcheck="false">
             <datalist id="allowed-recipients"></datalist>
-            <label class="send-consent"><input id="confirm-email" type="checkbox" disabled> <span id="confirm-label">Confirm the recipient and reply before sending.</span></label>
+            <p id="confirm-label"></p>
             <button id="send-email" type="button" disabled>Approve and send email</button>
           </div>
+          <div id="approval-actions"><button id="approve" type="button">Approve in chat</button><button id="refuse" type="button">Decline</button></div>
+          <button id="close-review" type="button">Return to chat</button>
           <p id="delivery-status" role="status" hidden></p>
-        </div>
+        </dialog>
         <div id="suggestions" role="group" aria-label="Suggested messages from the concierge"></div>
       </div>
       <div class="composer">
