@@ -1,49 +1,62 @@
-# Hotel meetings and events enquiry agent
+# Meetings & Events Concierge
 
-The agent qualifies hotel event enquiries, checks meeting-room availability and answers routine questions in English or French. A booking, hold or discount pauses the case for a sales representative. The local walkthrough records replies in a simulated mailbox.
+A bilingual LangGraph agent for hotel meeting enquiries. It asks an organiser for missing details, checks which rooms fit, and gives an indicative answer in French or English. A request to hold a room, negotiate a rate or compare several properties goes to the appropriate sales team with the conversation and draft attached.
 
-**English** · [Engineering guide and architecture diagrams](https://sundaravelss.github.io/reservation_agent/) · [Setup, simulation and interview handbook](docs/preparation/ENGINEERING-GUIDE.en.md)
+An independent engineering prototype for the Accor Meetings & Events use case. The local demo uses fictional hotel inventory and a simulated mailbox.
 
-**Français** · [Fonctionnement et schémas d’architecture](https://sundaravelss.github.io/reservation_agent/fr.html) · [Configuration, simulation et préparation à l’entretien](docs/preparation/ENGINEERING-GUIDE.fr.md)
+[Lire en français](docs/README.fr.md) · [Interactive engineering guide](https://sundaravelss.github.io/reservation_agent/) · [AWS architecture](https://sundaravelss.github.io/reservation_agent/#aws-architecture) · [CI results](https://github.com/Sundaravelss/reservation_agent/actions/workflows/ci.yml)
 
-## Déploiement AWS
+![The concierge finds Salon Confluence for 45 guests in Lyon and holds a Lyon–Paris group quote for central sales approval](docs/assets/concierge-demo.png)
 
-[Amorcer Terraform et déployer par GitHub Actions](infra/README.md). Le parcours de vérification envoie une demande de réunion à Step Functions, puis contrôle la réponse de Lambda et du point de terminaison AgentCore LIVE.
+*Local simulation. Meeting-room photograph by Rose Abrams, cropped for the interface.* [Original photograph](https://commons.wikimedia.org/wiki/File:Rustic_conference_room.jpg) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-## Architecture à présenter en entretien
+## Run the demo
 
-Le premier schéma suit la qualification sur AWS à Stockholm. Le second présente le pilote Outlook proposé, de la réception d’un message à la relance, avec validation des engagements par le commercial. Les vues du dossier, du parcours client et des évaluations figurent dans le même guide. [AWS architecture (EN)](https://sundaravelss.github.io/reservation_agent/#aws-architecture) · [Architecture AWS (FR)](https://sundaravelss.github.io/reservation_agent/fr.html#aws-architecture) · [Pilote Outlook](https://sundaravelss.github.io/reservation_agent/fr.html#aws-pilot) · [PDF parcours, dossier et évaluations](docs/architecture/architecture-agent.pdf)
-
-## Démarrer la démonstration
-
-Depuis la racine du dépôt, ces commandes préparent l’environnement et jouent la demande de séminaire jusqu’à la revue commerciale.
+From a fresh checkout, use Python 3.12 and `uv`. The launcher installs the locked dependencies on first use. Simulation runs without provider credentials.
 
 ```sh
-uv sync --locked --extra ci --python 3.12
-ENGINE=simulation .venv/bin/python -m demo.scenario
+git clone https://github.com/Sundaravelss/reservation_agent.git
+cd reservation_agent
+ENGINE=simulation ./scripts/chat
 ```
 
-Ouvrir le guide pour reprendre la conversation, approuver ou refuser la réponse et consulter la boîte de sortie simulée. [Scénario de démonstration](docs/simulation/DEMONSTRATION.md)
+Open [the local chat](http://127.0.0.1:8095/). Keep the same conversation for all three messages. The French walkthrough uses the same inventory and decisions. [Déroulé en français](docs/simulation/DEMONSTRATION.md)
 
-## Observabilité du produit dans Langfuse
+| Send this as the organiser | What to look for |
+| --- | --- |
+| “We need a meeting room in Lyon on 18 March 2027 from 09:00 to 12:00, in theatre layout with a projector.” | The agent asks how many people will attend. |
+| “There will be 45 participants.” | It names Salon Confluence and qualifies the availability. The organiser can continue without sales approval. |
+| “Could you compare Lyon and Paris and prepare a group quote for the same meeting?” | The case pauses for central sales. Edit and approve the draft or decline it. Only approval adds the commercial reply to the simulated outbox. |
 
-Le [dashboard natif Langfuse](observability/langfuse-dashboard.json) est modifiable dans **Dashboards**. Une commande installe les widgets dans le projet choisi. Un essai synthétique alimente les traces OpenTelemetry et les scores métier. [Configuration Langfuse](docs/observabilite/LANGFUSE.md)
+The concierge can also compare group stays by room occupancy and answer dining or spa enquiries from its catalogue. To try the model-backed chat, set `ANTHROPIC_API_KEY` in the local, Git-ignored `.env` and run `./scripts/chat`. This mode sends conversation context to Anthropic. Model selection lives in [project configuration](src/meetings_agent/config.py).
 
-## Diagnostic du runtime dans la console AWS
+## Architecture and delivery status
 
-Dans la région Stockholm (`eu-north-1`), ouvrir **AgentCore → Observability → Overview**, choisir le runtime, puis ouvrir **Traces** pour examiner une invocation. Les vues **Sessions** et **Spans** permettent de retrouver les tours liés et les opérations individuelles. [Console AgentCore](https://console.aws.amazon.com/bedrock-agentcore/observability?region=eu-north-1) · [Configuration et vérification](docs/observabilite/AWS.md)
+| Path | What the repository provides |
+| --- | --- |
+| Local multi-turn chat | FastAPI serves the browser interface. LangGraph checkpoints each case in SQLite and resumes the reviewed revision. Replaying a completed approval produces one simulated reply. An eligible unanswered case can receive one reminder after 48 simulated hours. |
+| AWS qualification | Terraform defines a short Step Functions Express workflow in Stockholm. A Lambda accepts text or optionally reads an Outlook message through Microsoft Graph, then invokes the AgentCore `LIVE` endpoint. The runtime returns extracted facts, a route and a draft. The stack supports direct Claude inference or Bedrock Converse. [Deployment runbook](infra/README.md) · [Infrastructure runs](https://github.com/Sundaravelss/reservation_agent/actions/workflows/infrastructure.yml) |
+| Proposed Outlook pilot | A Graph subscription starts intake. A shared checkpoint and case ledger preserve work across instances. A mailbox-scoped sender checks the authorised revision and recipient. EventBridge Scheduler wakes the case for a follow-up check. Live sending and shared persistence remain pilot integrations. [Pilot diagram and component choices](https://sundaravelss.github.io/reservation_agent/#aws-pilot) |
 
-Les essais locaux et la CI conservent les preuves dans `spans.jsonl` et `metrics.csv`. Pour les régénérer, lancer `.venv/bin/python -m observability.capture`. [Catalogue des indicateurs](observability/metrics_catalog.csv) · [Formules et sources](docs/observabilite/METRIQUES.md)
+[![AWS qualification architecture in Stockholm, showing Express, Lambda, AgentCore, model providers and the optional Graph reader](docs/architecture/aws-en.svg)](https://sundaravelss.github.io/reservation_agent/#aws-architecture)
 
-## Vérifier un changement avant livraison
+## Evaluate a change
 
-Depuis la racine du dépôt, exécuter `./scripts/check` avec uv installé. Cette commande prépare Python 3.12 et l’environnement verrouillé, puis lance pytest comme dans GitHub Actions. Le rapport par scénario est disponible dans `reports/offline.xml`. Une publication manuelle depuis `main` ajoute la comparaison réelle de prompts auprès du fournisseur sélectionné avant de déposer la version dans AgentCore. [Guide CI/CD, choix des frameworks et configuration](docs/exploitation/CI_CD.md) · [CI de pull request](.github/workflows/ci.yml) · [Publication](.github/workflows/release.yml)
+```sh
+./scripts/check
+ENGINE=simulation .venv/bin/python -m demo.scenario --approve
+.venv/bin/python -m evals.review_turn --case en-mixed-failure
+```
 
-## Guides
+- **Behaviour.** Pytest covers inventory constraints, language changes, stale approvals, duplicate events and follow-up eligibility. The scripted scenario takes a Lyon enquiry through central sales approval. [Contract tests](tests/contract/) · [Inventory cases](evals/inventory_cases.json)
+- **Prompt regression.** The release workflow compares a candidate prompt with a frozen baseline on the same labelled cases. It checks the source evidence, route and draft before staging a runtime version. [Evaluation gate](evals/qualification_gate.py) · [Release workflow](.github/workflows/release.yml)
+- **Feedback and traces.** A second LangGraph agent inspects redacted traces for tool order, memory use and sales handoff. Its output proposes a change and a regression case for human review. OpenTelemetry captures execution spans. Langfuse provides a native dashboard for behaviour and scores, while AgentCore Observability supports runtime diagnosis when configured. [Reviewer](src/meetings_agent/reviewer.py) · [Langfuse dashboard setup](docs/observabilite/LANGFUSE.md) · [AWS tracing](docs/observabilite/AWS.md)
 
-| Objectif | Documents |
-|---|---|
-| Préparer l’entretien en français | [Plan, déroulé et questions](docs/preparation/PLAN.md) · [Langue du client](docs/conception/LANGUES.md) |
-| Expliquer l’architecture | [Services AWS](docs/conception/PLATEFORME.md) · [Mémoire et identité](docs/conception/MEMOIRE.md) |
-| Évaluer l’agent | [Non-régression des instructions](docs/evaluation/QUALITE.md) · [Revue des trajectoires et feedback](docs/evaluation/AMELIORATION.md) |
-| Configurer le bac à sable | [AgentCore, Claude et Microsoft Graph](docs/exploitation/CONFIGURATION.md) |
+## Explore the repository
+
+| Area | Start here |
+| --- | --- |
+| Conversation, decisions and inventory | [Case graph](demo/local_graph.py) · [Commercial policy](src/meetings_agent/policy.py) · [Hotel fixtures](src/meetings_agent/data/) |
+| API and connectors | [Local case API](demo/local_api.py) · [AgentCore entry point](demo/runtime.py) · [Microsoft Graph reader](demo/worker.py) |
+| Evaluations and operations | [Evaluation datasets](evals/) · [Metrics catalogue](observability/metrics_catalog.csv) · [CI and release workflows](.github/workflows/) |
+| Setup and interview preparation | [English handbook](docs/preparation/ENGINEERING-GUIDE.en.md) · [Manuel français](docs/preparation/ENGINEERING-GUIDE.fr.md) |
