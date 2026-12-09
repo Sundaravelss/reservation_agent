@@ -21,7 +21,7 @@
         "text": "Send one reminder on an eligible enquiry after 48 hours without a reply. A new customer message cancels the earlier reminder."
       }
     ],
-    "scope": "The prototype uses fictional availability and not live PMS bookings. The chat, approval and Outlook sender are implemented and locally tested; actual delivery requires an authorised mailbox and recipient. A replacement AWS chat runtime is being created; its hosted acceptance tests are still pending. Automated incoming-mail integration (Phase 5) remains planned."
+    "scope": "The prototype uses fictional availability, not live PMS bookings. Two fresh ECR-backed AgentCore runtimes are deployed. Express qualification and concurrent chat case isolation passed live synthetic tests. The image-based browser Lambda release is awaiting production approval. Personal Outlook authorization is verified; real sending is disabled until a recipient is explicitly authorised. Automated Outlook intake (Phase 5) remains planned."
   },
   "workflow": {
     "title": "How it works",
@@ -44,7 +44,7 @@
   },
   "runtime": {
     "title": "System architecture",
-    "intro": "Two paths, one domain design: authenticated interactive chat goes directly from Lambda to AgentCore, while short qualification runs through Express and a Lambda worker. Both versioned guardrails are provisioned, both ARM64 images are pushed to ECR, and the DynamoDB case table and CloudWatch alarms are provisioned in Stockholm. A fresh chat runtime is being created; its cloud acceptance is pending. Automatic Outlook intake via FIFO and Pipes remains planned.",
+    "intro": "Two paths, one domain design: authenticated interactive chat goes directly from Lambda to AgentCore, while short qualification runs through Express and a Lambda worker. Both fresh AgentCore container runtimes are READY in Stockholm and their ECR digests have been verified. The Express path passed a live smoke. Two live guarded chat sessions independently preserved Paris/50 and Rome/80 across fresh runtime sessions and rejected cross-case access and duplicate replays. The image web Lambda deployment awaits production approval; automated Outlook FIFO/Pipes intake remains planned.",
     "points": [
       {
         "label": "Interactive chat — what works",
@@ -52,15 +52,15 @@
       },
       {
         "label": "Qualification path — what works",
-        "text": "Express accepts text or an authorised Graph message ID, invokes its Lambda worker, and calls the AgentCore qualification endpoint. It is intentionally separate from the interactive conversation and its approval screen. The old optional mail-only Lambda/SQS route must not be confused with the target Pipes workflow."
+        "text": "Express accepts text or an authorised Graph message ID, invokes its Lambda worker, and calls the AgentCore qualification endpoint. It is intentionally separate from the interactive conversation and its approval screen. The old optional mail-only Lambda/SQS route must not be confused with the target Pipes workflow. A deployed qualification smoke passed through Express, Lambda and the fresh ECR runtime."
       },
       {
         "label": "Durable chat and approved email — implemented",
-        "text": "DynamoDB stores compressed per-case SQLite checkpoint snapshots, ownership and conditional writer leases. Independent cases may overlap; a stale writer or approval cannot overwrite the current revision. The approval screen accepts an allowed recipient address, confirms the exact draft, commits approval, and submits through Microsoft Graph with a separate delivery ledger. UI and send tests use mocked Graph; live acceptance requires a configured mailbox and test recipient. An HTTP 202 is submission acceptance, not proof of mailbox delivery."
+        "text": "DynamoDB stores compressed per-case SQLite checkpoint snapshots, ownership and conditional writer leases. Independent cases may overlap; a stale writer or approval cannot overwrite the current revision. The approval screen accepts an allowed recipient address, confirms the exact draft, commits approval, and submits through Microsoft Graph with a separate delivery ledger. UI and send tests use mocked Graph; live acceptance requires a configured mailbox and test recipient. An HTTP 202 is submission acceptance, not proof of mailbox delivery. Live case persistence and isolation are verified. The connected personal Outlook mailbox passed an identity and silent-refresh check; the recipient allowlist is empty, so no real mail was submitted."
       },
       {
         "label": "Container release — what changes",
-        "text": "Python 3.12 AgentCore and Python 3.13 web Lambda are built as Linux ARM64 images from locked dependencies. Private ECR repositories use immutable tags and scanning; release workflows pin the image digest. Qualification uses STAGING then LIVE and rollback; the new image Lambda is created in parallel because an existing ZIP Lambda cannot change package type. The worker retains ZIP packaging; S3 remains for Terraform state and legacy artifacts. Both images passed local smoke tests. Both private repositories are provisioned and images pushed in Stockholm; verify the deployed runtime and Lambda digests separately. Retaining an old artifact does not by itself guarantee recovery of a removed runtime."
+        "text": "Python 3.12 AgentCore and Python 3.13 web Lambda are built as Linux ARM64 images from locked dependencies. Private ECR repositories use immutable tags and scanning; release workflows pin the image digest. Qualification uses STAGING then LIVE and rollback; the new image Lambda is created in parallel because an existing ZIP Lambda cannot change package type. The worker retains ZIP packaging; S3 remains for Terraform state and legacy artifacts. Both images passed local smoke tests. Both private repositories are provisioned and images pushed in Stockholm; both fresh AgentCore runtime image digests are verified; the web Lambda image awaits production approval. Retaining an old artifact does not by itself guarantee recovery of a removed runtime."
       },
       {
         "label": "Provider selection and response cost",

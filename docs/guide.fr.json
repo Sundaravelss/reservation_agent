@@ -21,7 +21,7 @@
         "text": "Prévoir une seule relance après 48 heures sans réponse si le dossier y est éligible. Un nouveau message du client annule la relance précédente."
       }
     ],
-    "scope": "Le prototype utilise des disponibilités fictives, sans réservation réelle dans un PMS. Le chat, la validation et l’envoi Outlook sont implémentés et testés localement ; l’envoi réel requiert une boîte et un destinataire autorisés. La création d’un nouveau runtime chat est en cours ; sa recette hébergée reste à réaliser. La réception automatisée (phase 5) reste prévue."
+    "scope": "Le prototype utilise un inventaire fictif, sans réservation PMS réelle. Deux runtimes AgentCore conteneurisés sont créés dans ECR. La qualification Express et l’isolation de dossiers chat concurrents ont passé des tests synthétiques réels. La Lambda web image attend la validation de production. L’autorisation Outlook personnelle est vérifiée ; aucun envoi réel tant qu’un destinataire n’est pas explicitement autorisé. La réception Outlook automatisée (phase 5) reste prévue."
   },
   "workflow": {
     "title": "Fonctionnement de l’agent",
@@ -48,7 +48,7 @@
   },
   "runtime": {
     "title": "Architecture du système",
-    "intro": "Deux parcours, une même logique métier : le chat authentifié appelle AgentCore directement depuis Lambda, tandis que la qualification courte passe par Express et un worker Lambda. Les deux garde-fous versionnés sont créés, les deux images ARM64 sont poussées dans ECR, et la table de dossiers DynamoDB et les alarmes CloudWatch sont créées dans le compte Stockholm. La création d’un nouveau runtime chat et sa recette cloud restent en cours. La réception Outlook FIFO/Pipes reste prévue.",
+    "intro": "Deux parcours, une même logique métier : le chat authentifié appelle AgentCore directement depuis Lambda, tandis que la qualification courte passe par Express et un worker Lambda. Les deux nouveaux runtimes AgentCore conteneurisés sont READY à Stockholm et leurs digests ECR sont vérifiés. Le test Express réel est passé. Deux sessions chat avec garde-fous ont conservé Paris/50 et Rome/80 après renouvellement des sessions runtime, refusé l’accès croisé et évité le rejeu en double. La Lambda web image attend la validation de production ; la réception Outlook FIFO/Pipes reste prévue.",
     "points": [
       {
         "label": "Chat interactif — fonctionnement",
@@ -56,15 +56,15 @@
       },
       {
         "label": "Qualification — fonctionnement",
-        "text": "Express accepte du texte ou l’identifiant autorisé d’un courriel Graph, invoque son worker Lambda puis le moteur de qualification AgentCore. Ce parcours est distinct de la conversation et de son écran de validation. L’ancienne route facultative Lambda/SQS dédiée aux courriels ne doit pas être confondue avec l’architecture Pipes cible."
+        "text": "Express accepte du texte ou l’identifiant autorisé d’un courriel Graph, invoque son worker Lambda puis le moteur de qualification AgentCore. Ce parcours est distinct de la conversation et de son écran de validation. L’ancienne route facultative Lambda/SQS dédiée aux courriels ne doit pas être confondue avec l’architecture Pipes cible. Le test de qualification réel via Express, Lambda et le nouveau runtime ECR est passé."
       },
       {
         "label": "Persistance et courriel approuvé — implémentés",
-        "text": "DynamoDB conserve un instantané SQLite compressé des checkpoints par dossier, le propriétaire et les verrous conditionnels. Des dossiers indépendants peuvent avancer en parallèle ; une écriture ou validation périmée ne remplace pas la révision courante. L’écran de validation accepte une adresse autorisée, confirme le texte exact, conserve l’accord puis soumet le courriel via Graph avec un registre d’envoi séparé. L’interface et l’envoi sont testés avec Graph simulé ; l’envoi réel requiert une boîte et un destinataire autorisés. HTTP 202 signifie soumission acceptée, pas réception garantie."
+        "text": "DynamoDB conserve un instantané SQLite compressé des checkpoints par dossier, le propriétaire et les verrous conditionnels. Des dossiers indépendants peuvent avancer en parallèle ; une écriture ou validation périmée ne remplace pas la révision courante. L’écran de validation accepte une adresse autorisée, confirme le texte exact, conserve l’accord puis soumet le courriel via Graph avec un registre d’envoi séparé. L’interface et l’envoi sont testés avec Graph simulé ; l’envoi réel requiert une boîte et un destinataire autorisés. HTTP 202 signifie soumission acceptée, pas réception garantie. La persistance et l’isolation sont vérifiées sur AWS. L’identité de la boîte Outlook personnelle et le renouvellement silencieux sont vérifiés ; la liste des destinataires autorisés est vide et aucun courriel réel n’a été soumis."
       },
       {
         "label": "Conteneurs — changements",
-        "text": "AgentCore Python 3.12 et Lambda web Python 3.13 sont construits en images Linux ARM64 à partir de dépendances verrouillées. Les dépôts ECR privés utilisent des tags immuables et le scan ; les workflows déploient par digest. La qualification utilise STAGING puis LIVE et le retour arrière ; la nouvelle Lambda image est créée en parallèle car le type ZIP existant ne peut être modifié. Le worker reste en ZIP ; S3 conserve l’état Terraform et les anciennes archives. Les deux images ont passé les tests locaux. Les deux dépôts privés sont créés et les images poussées à Stockholm ; il reste à vérifier leurs digests au runtime et à la Lambda déployés. Un ancien artefact conservé ne garantit pas à lui seul le retour vers un runtime supprimé."
+        "text": "AgentCore Python 3.12 et Lambda web Python 3.13 sont construits en images Linux ARM64 à partir de dépendances verrouillées. Les dépôts ECR privés utilisent des tags immuables et le scan ; les workflows déploient par digest. La qualification utilise STAGING puis LIVE et le retour arrière ; la nouvelle Lambda image est créée en parallèle car le type ZIP existant ne peut être modifié. Le worker reste en ZIP ; S3 conserve l’état Terraform et les anciennes archives. Les deux images ont passé les tests locaux. Les deux dépôts privés sont créés et les images poussées à Stockholm ; les digests des deux nouveaux runtimes AgentCore sont vérifiés ; la Lambda web attend la validation de production. Un ancien artefact conservé ne garantit pas à lui seul le retour vers un runtime supprimé."
       },
       {
         "label": "Modèle et coût de réponse",
