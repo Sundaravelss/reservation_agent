@@ -44,20 +44,22 @@ resource "aws_sfn_state_machine" "meetings" {
         Type = "Choice"
         Choices = [
           { Variable = "$.message_id", IsPresent = true, Next = var.graph_secret_arn == "" ? "GraphUnavailable" : "ReadGraph" },
-          { Variable = "$.message", IsString = true, Next = "Qualify" }
+          { And = [{ Variable = "$.message", IsPresent = true }, { Variable = "$.message", IsString = true }], Next = "Qualify" }
         ]
         Default = "InvalidInput"
       }
       InvalidInput = { Type = "Fail", Error = "InvalidInput", Cause = "Provide a text message or Graph message_id." }
       Qualify = {
-        Type       = "Task", Resource = aws_lambda_function.worker.arn,
-        Parameters = { action = "qualify", "input.$" = "$" }, End = true
+        Type       = "Task", Resource = "arn:${local.partition}:states:::lambda:invoke",
+        OutputPath = "$.Payload",
+        Parameters = { FunctionName = aws_lambda_function.worker.arn, Payload = { action = "qualify", "input.$" = "$" } }, End = true
       }
       }, var.graph_secret_arn == "" ? { GraphUnavailable = {
         Type = "Fail", Error = "GraphUnavailable", Cause = "The Graph mailbox has not been configured."
         } } : {}, var.graph_secret_arn != "" ? { ReadGraph = {
-        Type       = "Task", Resource = aws_lambda_function.worker.arn,
-        Parameters = { action = "read", "input.$" = "$" }, Next = "Qualify"
+        Type       = "Task", Resource = "arn:${local.partition}:states:::lambda:invoke",
+        OutputPath = "$.Payload",
+        Parameters = { FunctionName = aws_lambda_function.worker.arn, Payload = { action = "read", "input.$" = "$" } }, Next = "Qualify"
     } } : {})
   })
   depends_on = [aws_iam_role_policy.flow]
