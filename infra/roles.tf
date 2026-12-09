@@ -77,7 +77,11 @@ resource "aws_iam_role" "flow" {
       Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "states.amazonaws.com" }
       Condition = {
         StringEquals = { "aws:SourceAccount" = local.account }
-        ArnEquals    = { "aws:SourceArn" = "arn:${local.partition}:states:${local.region}:${local.account}:stateMachine:${local.name}" }
+        ArnLike = { "aws:SourceArn" = [
+          "arn:${local.partition}:states:${local.region}:${local.account}:stateMachine:${local.name}",
+          "arn:${local.partition}:states:${local.region}:${local.account}:express:${local.name}:*",
+          "arn:${local.partition}:states:${local.region}:${local.account}:execution:${local.name}:*",
+        ] }
       }
     }]
   })
