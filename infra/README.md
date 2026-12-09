@@ -19,6 +19,8 @@ export TF_VAR_bedrock_model_arns="$(aws bedrock get-inference-profile \
 Configurer `TF_VAR_github_oidc_repo_subject` avec le préfixe exact du sujet OIDC du dépôt. GitHub utilise notamment le format `repo:OWNER@OWNER_ID/REPO@REPO_ID` pour les nouveaux dépôts à identifiants immuables. Si le fournisseur OIDC GitHub existe déjà dans le compte, fournir son ARN dans `TF_VAR_existing_oidc_provider_arn`. [Sujets OIDC GitHub](https://docs.github.com/en/actions/reference/security/oidc)
 
 ```bash
+export TF_VAR_github_oidc_repo_subject="$(gh api repos/Sundaravelss/reservation_agent/actions/oidc/customization/sub --jq .sub_claim_prefix)"
+test -n "$TF_VAR_github_oidc_repo_subject"
 terraform -chdir=infra/bootstrap init -lockfile=readonly
 terraform -chdir=infra/bootstrap plan -out=bootstrap.tfplan
 terraform -chdir=infra/bootstrap apply bootstrap.tfplan
