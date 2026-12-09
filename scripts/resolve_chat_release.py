@@ -36,7 +36,7 @@ def resolve(cfn, lambda_client, account, region, env):
         raise RuntimeError("Wait until the existing stack is stable.")
     parameters = {item["ParameterKey"]: item["ParameterValue"] for item in stack.get("Parameters", [])}
     runtime = parameters.get("RuntimeArn", "")
-    match = re.fullmatch(r"arn:aws:bedrock-agentcore:" + re.escape(region) + ":" + account + r":runtime/(accor_meetings_chat-[A-Za-z0-9]{10})", runtime)
+    match = re.fullmatch(r"arn:aws:bedrock-agentcore:" + re.escape(region) + ":" + account + r":runtime/(accor_meetings_chat_image-[A-Za-z0-9]{10})", runtime)
     if not env.get("CHAT_RUNTIME_ID"):
         if not match:
             raise RuntimeError("Cannot verify the chat runtime from the existing stack.")

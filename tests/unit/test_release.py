@@ -161,7 +161,7 @@ def test_chat_failed_image_smoke_restores_previous_zip(monkeypatch, tmp_path):
 
     monkeypatch.chdir(tmp_path)
     uri = "123456789012.dkr.ecr.eu-north-1.amazonaws.com/accor-meetings-runtime@sha256:" + "a" * 64
-    runtime_id = "accor_meetings_chat-test"
+    runtime_id = "accor_meetings_chat_image-test"
     prior = {
         "status": "READY", "agentRuntimeArn": "arn:fixture", "agentRuntimeId": runtime_id,
         "agentRuntimeVersion": "1", "agentRuntimeArtifact": {"codeConfiguration": {"code": {"s3": {

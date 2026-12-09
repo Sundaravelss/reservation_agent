@@ -14,7 +14,7 @@ locals {
   chat_ledger         = "arn:${local.partition}:dynamodb:${local.region}:${local.account}:table/accor-meetings-chat-delivery"
   chat_name           = "accor-meetings-chat-web"
   chat_stack          = "arn:${local.partition}:cloudformation:${local.region}:${local.account}:stack/${local.chat_name}/*"
-  chat_runtime        = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account}:runtime/accor_meetings_chat-??????????"
+  chat_runtime        = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account}:runtime/accor_meetings_chat_image-??????????"
   chat_endpoint       = "${local.chat_runtime}/runtime-endpoint/DEFAULT"
   chat_function       = "arn:${local.partition}:lambda:${local.region}:${local.account}:function:${local.chat_name}"
   chat_image_function = "${local.chat_function}-image"

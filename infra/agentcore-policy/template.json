@@ -4,7 +4,7 @@
   "Parameters": {
     "RuntimeArn": {
       "Type": "String",
-      "AllowedPattern": "arn:aws(?:-[a-z-]+)?:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/accor_meetings_chat-[A-Za-z0-9]{10}",
+      "AllowedPattern": "arn:aws(?:-[a-z-]+)?:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/accor_meetings_chat_image-[A-Za-z0-9]{10}",
       "Description": "Dedicated chat runtime ARN only (not the qualification runtime)."
     },
     "GatewayName": {

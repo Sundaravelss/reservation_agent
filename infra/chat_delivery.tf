@@ -29,7 +29,7 @@ resource "aws_iam_role" "chat_sender" {
     Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "bedrock-agentcore.amazonaws.com" }
     Condition = {
       StringEquals = { "aws:SourceAccount" = local.account }
-      ArnLike      = { "aws:SourceArn" = "${local.runtime_arn_prefix}:runtime/${local.agent}_chat-*" }
+      ArnLike      = { "aws:SourceArn" = "${local.runtime_arn_prefix}:runtime/${local.agent}_chat_image-*" }
     }
   }] })
 }

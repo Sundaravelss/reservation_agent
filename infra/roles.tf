@@ -22,8 +22,8 @@ locals {
       { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
       { Effect = "Allow", Action = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"], Resource = "arn:${local.partition}:ecr:${local.region}:${local.account}:repository/accor-meetings-runtime" },
       { Effect = "Allow", Action = ["logs:DescribeLogGroups"], Resource = "${local.logs}:*" },
-      { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:DescribeLogStreams", "logs:PutResourcePolicy"], Resource = [local.agent_log, "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_chat-*"] },
-      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = ["${local.agent_log}:log-stream:*", "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_chat-*:log-stream:*"] },
+      { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:DescribeLogStreams", "logs:PutResourcePolicy"], Resource = [local.agent_log, "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_chat_image-*"] },
+      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = ["${local.agent_log}:log-stream:*", "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_chat_image-*:log-stream:*"] },
       { Effect = "Allow", Action = ["xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets"], Resource = "*" },
       {
         Effect    = "Allow", Action = "cloudwatch:PutMetricData", Resource = "*"

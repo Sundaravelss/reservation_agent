@@ -61,7 +61,7 @@ jobs:
       - name: Release dedicated chat runtime and deploy authenticated web proxy
         run: |
           account="$(aws sts get-caller-identity --query Account --output text)"
-          [[ "$CHAT_RUNTIME_ID" == accor_meetings_chat-* ]]
+          [[ "$CHAT_RUNTIME_ID" == accor_meetings_chat_image-* ]]
           [[ -n "$CHAT_GATEWAY_ARN" && -n "$ACCOR_GATEWAY_ENDPOINT" || -z "$CHAT_GATEWAY_ARN" && -z "$ACCOR_GATEWAY_ENDPOINT" ]]
           # Retiring an existing ZIP function/URL is an operator-controlled action,
           # not a side effect of introducing the image deployment.

@@ -68,7 +68,7 @@ def verify(arn, qualifier):
 def publish(runtime_id, image_uri):
     artifact = image_artifact(image_uri)
     control = boto3.client("bedrock-agentcore-control")
-    if not runtime_id.startswith("accor_meetings_chat-"):
+    if not runtime_id.startswith("accor_meetings_chat_image-"):
         raise ValueError("Select the dedicated chat runtime.")
     live = endpoint(control, runtime_id, "DEFAULT")
     base = control.get_agent_runtime(agentRuntimeId=runtime_id, agentRuntimeVersion=live["liveVersion"])
