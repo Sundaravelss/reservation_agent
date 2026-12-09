@@ -30,6 +30,15 @@ def test_gateway_web_template_uses_exact_gateway_permission_not_direct_access():
     assert web["Parameters"]["GatewayArn"]["Default"] == ""
     assert web["Parameters"]["GatewayEndpoint"]["Default"] == ""
     assert "GatewayConfiguration" in web["Rules"]
+    # CloudFormation Rules' Fn::Equals accepts strings, not Boolean results.
+    gateway_empty = {"Fn::Equals": [{"Ref": "GatewayArn"}, ""]}
+    endpoint_empty = {"Fn::Equals": [{"Ref": "GatewayEndpoint"}, ""]}
+    assert web["Rules"]["GatewayConfiguration"]["Assertions"][0]["Assert"] == {
+        "Fn::Or": [
+            {"Fn::And": [gateway_empty, endpoint_empty]},
+            {"Fn::And": [{"Fn::Not": [gateway_empty]}, {"Fn::Not": [endpoint_empty]}]},
+        ]
+    }
     resources = web["Resources"]
     statements = resources["Role"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]
     conditional = next(item["Fn::If"] for item in statements if item.get("Fn::If", [None])[0] == "GatewayEnabled")
