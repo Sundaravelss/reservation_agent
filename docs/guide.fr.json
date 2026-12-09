@@ -1,21 +1,27 @@
 {
   "overview": {
-    "title": "Un assistant pour les demandes de séminaire",
-    "intro": "Les hôtels et les équipes commerciales centrales reçoivent des demandes de salles parfois incomplètes. L’assistant rassemble les critères du client, vérifie la disponibilité et transmet au commercial les décisions qui engagent l’établissement.",
+    "title": "L’agent de gestion des demandes événementielles",
+    "intro": "L’agent aide les équipes événementielles des hôtels à proposer une salle adaptée à la demande d’un organisateur. Il précise le besoin, vérifie les disponibilités et répond en français ou en anglais. Le commercial décide de poser une option, de confirmer une réservation ou d’accorder une remise.",
+    "mission": "La mission part du travail des équipes qui traitent les demandes dans chaque hôtel. Leurs retours guideront l’extension aux équipes commerciales centrales, qui coordonnent les demandes portant sur plusieurs établissements.",
     "points": [
       {
-        "label": "Service rendu",
-        "text": "Le client reçoit une question ciblée ou une disponibilité indicative. Le commercial retrouve les critères déjà recueillis, le résultat de la recherche et le brouillon à valider."
+        "label": "Qualifier la demande",
+        "text": "Recueillir la ville, la date, les horaires, l’effectif, la disposition de la salle et les équipements souhaités. Demander les précisions manquantes et tenir compte des corrections de l’organisateur."
       },
       {
-        "label": "Ce que montre le prototype",
-        "text": "Un dossier conserve plusieurs échanges en français ou en anglais. Le catalogue contient quatre hôtels fictifs et huit salles. Une boîte de sortie locale permet de vérifier chaque réponse."
+        "label": "Vérifier les disponibilités",
+        "text": "Comparer les besoins au planning de l’hôtel, à la capacité des salles et aux équipements. Proposer une salle adaptée en précisant que sa disponibilité reste à confirmer."
       },
       {
-        "label": "Indicateur métier",
-        "text": "Pour un pilote, mesurer le délai entre la réception du courriel et la première réponse utile, puis examiner avec les hôteliers les transferts évitables et les engagements pris sans autorisation."
+        "label": "Orienter les décisions commerciales",
+        "text": "Signaler les demandes multi-établissements à l’équipe commerciale centrale. Une option, une réservation ou un tarif négocié déclenche une pause. Le commercial peut modifier, approuver ou refuser le brouillon."
+      },
+      {
+        "label": "Relancer une fois",
+        "text": "Après 48 heures sans réponse, une demande éligible peut faire l’objet d’une seule relance. Un nouveau message du client annule la relance prévue pour la version précédente du dossier."
       }
-    ]
+    ],
+    "scope": "Le prototype consulte huit salles dans quatre hôtels fictifs et conserve ses réponses dans une boîte de sortie simulée. Le connecteur Microsoft Graph peut lire un courriel Outlook. L’envoi réel depuis Outlook reste à intégrer."
   },
   "workflow": {
     "title": "Du courriel entrant à la relance",
