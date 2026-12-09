@@ -13,7 +13,7 @@ def test_contextual_query_keeps_reference_date_and_recent_conversation():
                                     facts={"city": "Lyon"}, today="2026-12-09")
     payload = json.loads(provider.call_args.kwargs["message"])
     assert payload["history"] == history and payload["today"] == "2026-12-09"
-    assert payload["message"] == "Tomorrow instead." and query.endswith("2026-12-10")
+    assert payload["message"] == "Tomorrow instead." and query["query"].endswith("2026-12-10")
 
 
 def test_reply_includes_catalog_and_trusted_grounding():
@@ -87,13 +87,13 @@ def test_group_total_and_explicit_correction():
         assert concierge.reply("And the total?", history=[], language="en", facts=facts) == text
     with patch.object(concierge, "structured_message", return_value={"query": "Group stay for 110 guests in Lyon"}):
         assert "110 guests" in concierge.interpret("Actually 110 guests", history=[], language="en",
-                                                  facts=facts, today="2026-12-09")
+                                                  facts=facts, today="2026-12-09")["query"]
 
 
 def test_gather_requirements_does_not_turn_into_search_for_two():
     message = "I'm organizing a large group of 100 and need help gathering requirements for the team."
     with patch.object(concierge, "structured_message", return_value={"query": "Stay for two."}):
-        assert concierge.interpret(message, history=[], language="en", facts=group_enquiry(), today="2026-12-09") == message
+        assert concierge.interpret(message, history=[], language="en", facts=group_enquiry(), today="2026-12-09")["query"] == message
 
 
 def test_group_chips_keep_card_and_decode_entities():
@@ -101,3 +101,27 @@ def test_group_chips_keep_card_and_decode_entities():
     with patch.object(concierge, "structured_message", return_value={"suggestions": choices}):
         assert concierge.suggest(history=[], language="en", facts=group_enquiry()) == [
             "What's included in the group offer?", "Which room layouts suit us?"]
+
+
+def test_known_date_question_is_invalid_but_confirmation_is_allowed():
+    facts = group_enquiry()
+    assert concierge.repeats_known_date("Which date do you have in mind?", facts)
+    assert concierge.repeats_known_date("Quelle date avez-vous en tête ?", facts)
+    assert not concierge.repeats_known_date("I remember your arrival on March 17, 2027.", facts)
+
+
+def test_model_retries_when_function_reports_question_for_confirmed_field():
+    facts = group_enquiry()
+    bad = {"kind":"answer","text":"How many people will attend?","asked_fields":["guests"]}
+    good = {"kind":"answer","text":"I have 100 guests saved. Which hotel do you prefer?","asked_fields":[]}
+    with patch.object(concierge, "structured_message", side_effect=[bad,good]) as provider:
+        assert concierge.reply("Do you remember the details?", history=[], language="en", facts=facts) == good["text"]
+    assert provider.call_count == 2
+    assert "correction" in json.loads(provider.call_args.kwargs["message"])["facts"]
+
+
+def test_invalid_typed_values_are_marked_for_clarification():
+    result = concierge.validated_updates({"guests": -3, "nights": 0, "time": "25:00"},
+        message="negative values", history=[], today="2026-12-09")
+    assert set(result["invalid_fields"]) == {"guests", "nights", "time"}
+    assert "guests" not in result and "nights" not in result and "time" not in result

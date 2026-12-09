@@ -67,9 +67,13 @@ def test_suggestions_checkpointed_and_known_to_next_turn(tmp_path, monkeypatch):
         assert len(calls) == 1
         msg = {"text": "Your second suggestion please", "event_id": "m1", "language": "en"}
         state = client.post(url + "/messages", json=msg).raise_for_status().json()
-        assert seen == [initial["suggestions"]] and calls[-1]["history"][-1]["content"] == state["draft"]
-        assert state["suggestions"] == ["Compare the rates"] and state["concierge_context"]["city"] == "Nice"
-        assert client.post(url + "/messages", json=msg).json()["suggestions"] == state["suggestions"]
+        assert seen == [initial["suggestions"]] and len(calls) == 1
+        assert state["suggestions"] == [] and state["suggestions_language"] is None
+        assert state["concierge_context"]["city"] == "Nice"
+        refreshed = client.post(url + "/suggestions", json={"language": "en"}).raise_for_status().json()
+        assert calls[-1]["history"][-1]["content"] == state["draft"]
+        assert refreshed["suggestions"] == ["Compare the rates"] and refreshed["revision"] == state["revision"]
+        assert client.post(url + "/messages", json=msg).json()["suggestions"] == refreshed["suggestions"]
         assert len(calls) == 2
 
 
@@ -89,6 +93,7 @@ def test_selected_suggestion_requires_current_card_and_retries_once(tmp_path, mo
         url = "/cases/group"
         first = client.post(url + "/messages", json={"event_id": "m1", "text":
             "Hotel stay in Lyon from 2027-03-17 for 2 nights for 100 guests.", "language": "en"}).raise_for_status().json()
+        first = client.post(url + "/suggestions", json={"language": "en"}).raise_for_status().json()
         label = first["suggestions"][0]
         pick = {"event_id": "m2", "language": "en", "text": label,
                 "suggestion": {"revision": first["revision"], "text": label}}
@@ -139,3 +144,100 @@ def test_multisite_event_quote_routes_to_central_sales(tmp_path, monkeypatch):
         assert state["pending"] and state["review_team"] == "central" and not state["mailbox"]
         reply = client.post("/cases/event/approve", json={"revision": state["revision"]}).raise_for_status().json()
         assert reply["status"] == "approved" and len(reply["mailbox"]) == 1
+
+
+def test_moderation_blocks_input_before_persisting_and_screens_output(tmp_path, monkeypatch):
+    from meetings_agent import guardrails
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "guarded.sqlite"))
+    monkeypatch.setenv("ENGINE", "simulation")
+    monkeypatch.setattr(guardrails, "allows", lambda text, *, source: source == "INPUT" and text != "blocked fixture")
+    with TestClient(app) as client:
+        base = "/cases/moderation"
+        blocked = client.post(base + "/messages", json={"event_id":"bad","text":"blocked fixture"})
+        assert blocked.status_code == 403
+        assert client.get(base).json()["messages"] == []
+        accepted = client.post(base + "/messages", json={"event_id":"good","text":"Hotel in Lyon"})
+        assert accepted.status_code == 200
+        result = accepted.json()
+        assert "cannot share that response" in result["draft"]
+        assert result["mailbox"][-1]["text"] == result["draft"]
+
+
+def test_required_moderation_misconfiguration_blocks_api_before_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "required.sqlite"))
+    monkeypatch.setenv("ACCOR_GUARDRAIL_REQUIRED", "1")
+    monkeypatch.delenv("ACCOR_GUARDRAIL_ID", raising=False)
+    monkeypatch.delenv("ACCOR_GUARDRAIL_VERSION", raising=False)
+    with TestClient(app) as client:
+        blocked = client.post("/cases/required/messages", json={"event_id":"m1","text":"Hotel in Lyon"})
+        assert blocked.status_code == 503
+    assert not (tmp_path / "required.sqlite").exists()
+
+
+def test_required_grounding_misconfiguration_blocks_api_before_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "required-grounding.sqlite"))
+    monkeypatch.setenv("ACCOR_GROUNDING_REQUIRED", "1")
+    monkeypatch.delenv("ACCOR_GROUNDING_GUARDRAIL_ID", raising=False)
+    monkeypatch.delenv("ACCOR_GROUNDING_GUARDRAIL_VERSION", raising=False)
+    with TestClient(app) as client:
+        blocked = client.post("/cases/required/messages", json={"event_id":"m1","text":"Hotel in Lyon"})
+        assert blocked.status_code == 503
+    assert not (tmp_path / "required-grounding.sqlite").exists()
+
+
+def test_unedited_prior_draft_is_checked_before_approval(tmp_path, monkeypatch):
+    from meetings_agent import guardrails
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "approved.sqlite"))
+    monkeypatch.setenv("ENGINE", "simulation")
+    with TestClient(app) as client:
+        base = "/cases/review-moderation"
+        pending = client.post(base + "/messages", json={"event_id":"m1","text":"Séminaire à Lyon. Pouvez-vous accorder une remise ?"}).raise_for_status().json()
+        assert pending["pending"]
+        monkeypatch.setenv("ACCOR_GUARDRAIL_ID", "example")
+        monkeypatch.setenv("ACCOR_GUARDRAIL_VERSION", "1")
+        monkeypatch.setattr(guardrails, "allows", lambda text, *, source: False)
+        response = client.post(base + "/approve", json={"revision":pending["revision"]})
+        assert response.status_code == 403
+        assert client.get(base).json()["pending"]
+
+
+def test_hosted_safety_layers_apply_in_one_conversation(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from demo import concierge_model
+
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "guarded-hosted.sqlite"))
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setenv("ACCOR_GUARDRAIL_REQUIRED", "1")
+    monkeypatch.setenv("ACCOR_GUARDRAIL_ID", "moderationfixture")
+    monkeypatch.setenv("ACCOR_GUARDRAIL_VERSION", "3")
+    monkeypatch.setenv("ACCOR_GROUNDING_REQUIRED", "1")
+    monkeypatch.setenv("ACCOR_GROUNDING_GUARDRAIL_ID", "groundingfixture")
+    monkeypatch.setenv("ACCOR_GROUNDING_GUARDRAIL_VERSION", "4")
+    monkeypatch.setattr(concierge_model, "interpret", lambda *args, **kwargs: {
+        "query":"Stay in Lyon for 2 guests for one night",
+        "updates":{"service":"stay","city":"Lyon","guests":2,"nights":1,
+                   "date_status":"set","date":"2027-04-09"},
+    })
+    monkeypatch.setattr(concierge_model, "_call", lambda *args, **kwargs: (
+        "I have indicative accommodation options for two guests in Lyon on April 9, 2027.", []))
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
+    client = Mock()
+    def decision(**kwargs):
+        if kwargs["guardrailIdentifier"] == "groundingfixture":
+            return {"action":"NONE","assessments":[{"contextualGroundingPolicy":{"filters":[
+                {"type":"GROUNDING","score":0.9,"threshold":0.7,"action":"NONE"},
+                {"type":"RELEVANCE","score":0.9,"threshold":0.7,"action":"NONE"}]}}]}
+        return {"action":"NONE"}
+    client.apply_guardrail.side_effect = decision
+    monkeypatch.setattr("boto3.client", lambda *args, **kwargs: client)
+    with TestClient(app) as http:
+        result = http.post("/cases/guarded/messages",
+            json={"event_id":"m1","text":"Stay in Lyon for 2 guests for one night on April 9 2027"}).raise_for_status().json()
+        assert result["guardrails"] == {"enabled":True,"required":True}
+        assert result["grounding"]["grounding_required"] and result["grounding"]["grounding_configured"]
+        assert result["moderation_status"] == "allowed" and result["status"] == "indicative_sent"
+    calls = [call.kwargs for call in client.apply_guardrail.call_args_list]
+    assert [(c["guardrailIdentifier"], c["guardrailVersion"], c["source"]) for c in calls] == [
+        ("moderationfixture","3","INPUT"), ("groundingfixture","4","OUTPUT"),
+        ("moderationfixture","3","OUTPUT")]
+    assert [item["text"]["qualifiers"] for item in calls[1]["content"]] == [["grounding_source"],["query"],["guard_content"]]

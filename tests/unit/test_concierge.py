@@ -226,3 +226,48 @@ def test_compare_two_named_group_cards_prices_the_exact_gap():
     compared = turn("Can you compare Hôtel des Canuts and Hôtel de la Presqu’île?", group)
     assert "1300 € more than Hôtel des Canuts" in compared["reply"]
     assert compared["offers"] == group["offers"]
+
+
+@pytest.mark.parametrize("dates", ["dec 25 2026 - dec 27 2026", "25–27 déc. 2026",
+    "2026-12-25 to 2026-12-27", "25/12/2026 - 27/12/2026"])
+def test_residential_date_followup(dates):
+    first = turn("Un événement résidentiel pour 30 personnes à Lyon avec une salle de réunion", lang="fr")
+    assert first["context"]["asked"] == "date"
+    result = turn(dates, first, "fr")
+    assert result["status"] == "indicative_sent"
+    assert result["offers"]
+    assert all((o["arrival"], o["departure"], o["guests"]) == ("2026-12-25", "2026-12-27", 30)
+               for o in result["offers"])
+
+
+@pytest.mark.parametrize("dates", ["02/03/2027", "Feb 30 2027", "Dec 27 2026 - Dec 25 2026"])
+def test_invalid_date_correction_clears_old_range(dates):
+    first = turn("Group stay in Lyon Dec 25–27 2026 for 30 guests")
+    result = turn(dates, first)
+    assert result["context"]["asked"] == "date"
+    assert "date" not in result["context"] and "nights" not in result["context"]
+
+
+def test_conflict_suggests_actual_available_future_date_without_changing_request():
+    result = turn("Spa in Nice March 18 2027 at 15:00 for two guests")
+    assert "Indicative alternative: 2027-03-19" in result["reply"]
+    assert result["context"]["date"] == "2027-03-18"
+    assert not result["context"].get("offered")
+
+
+def test_invalid_typed_correction_does_not_reuse_previous_count():
+    prior = answer("Group stay in Lyon Dec 25–27 2026 for 30 guests", "en", today=TODAY)
+    result = answer("Actually -3 guests", "en", prior["context"], today=TODAY,
+                    normalized={"invalid_fields": ["guests"]})
+    assert result["status"] == "awaiting_details"
+    assert result["context"]["asked"] == "guests"
+    assert "guests" not in result["context"]
+
+
+def test_residential_event_preserves_lodging_if_tool_selects_meeting():
+    result = answer("Recherche d'un événement résidentiel pour 30 personnes à Lyon avec une salle de réunion",
+        "fr", today=TODAY, normalized={"service":"meeting", "city":"Lyon", "guests":30})
+    assert result["context"]["service"] == "stay"
+    assert result["context"]["guests"] == 30
+    assert result["context"]["requirements"]["meeting"] is True
+    assert result["context"]["asked"] == "date"

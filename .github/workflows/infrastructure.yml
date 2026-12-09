@@ -16,7 +16,7 @@ jobs:
 
   deploy:
     needs: checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 50
     permissions:
       contents: read
@@ -34,6 +34,14 @@ jobs:
       TF_VAR_graph_send_secret_arn: ${{ vars.GRAPH_SEND_SECRET_ARN }}
       TF_VAR_graph_allowed_recipients: ${{ vars.GRAPH_ALLOWED_RECIPIENTS || '[]' }}
       TF_VAR_graph_secret_arn: ${{ vars.GRAPH_SECRET_ARN }}
+      TF_VAR_moderation_guardrail_arn: ${{ vars.MODERATION_GUARDRAIL_ARN }}
+      TF_VAR_moderation_guardrail_version: ${{ vars.MODERATION_GUARDRAIL_VERSION }}
+      TF_VAR_grounding_guardrail_arn: ${{ vars.GROUNDING_GUARDRAIL_ARN }}
+      TF_VAR_grounding_guardrail_version: ${{ vars.GROUNDING_GUARDRAIL_VERSION }}
+      TF_VAR_reasoning_guardrail_arn: ${{ vars.REASONING_GUARDRAIL_ARN }}
+      TF_VAR_reasoning_guardrail_version: ${{ vars.REASONING_GUARDRAIL_VERSION }}
+      TF_VAR_reasoning_policy_arn: ${{ vars.REASONING_POLICY_ARN }}
+      TF_VAR_langfuse_secret_arn: ${{ vars.LANGFUSE_SECRET_ARN }}
       TF_VAR_enable_case_simulator: ${{ vars.ENABLE_CASE_SIMULATOR == '1' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -46,11 +54,12 @@ jobs:
         with:
           terraform_version: 1.14.8
           terraform_wrapper: false
-      - name: Build deployment archives
+      - name: Build locked ARM64 images and worker archive
         run: |
           python -m pip install uv==0.13.13
           uv sync --locked --extra runtime
-          bash scripts/package_runtime.sh
+          bash scripts/build_images.sh runtime
+          bash scripts/smoke_images.sh runtime
           bash scripts/package_worker.sh
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
@@ -58,6 +67,10 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: meetings-infra-${{ github.run_id }}
           unset-current-credentials: true
+      - name: Publish bootstrap runtime image
+        run: |
+          uri="$(bash scripts/publish_image.sh runtime)"
+          echo "TF_VAR_runtime_image_uri=$uri" >> "$GITHUB_ENV"
       - name: Plan and apply application infrastructure
         run: |
           terraform -chdir=infra init -lockfile=readonly \

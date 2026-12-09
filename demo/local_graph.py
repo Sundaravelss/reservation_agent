@@ -1,5 +1,5 @@
 """One local meetings case with typed state, real inventory and a commercial interrupt."""
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import os
 import re
 from typing import TypedDict
@@ -8,7 +8,10 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from demo import agent, concierge_model
-from meetings_agent.concierge import answer as concierge_answer
+from meetings_agent.concierge import answer as concierge_answer, MONTHS as CONCIERGE_MONTHS, dates_in
+from meetings_agent.inventory import search_rooms
+from meetings_agent import guardrails
+from meetings_agent.property_directory import find_property
 from meetings_agent.availability_graph import build_availability_graph
 from meetings_agent.language import ambiguous_numeric_date
 from meetings_agent.policy import decide
@@ -20,7 +23,7 @@ MONTHS = (
     "novembre november", "décembre december",
 )
 MONTH_NUM = {word: i for i, names in enumerate(MONTHS, 1) for word in names.split()}
-MONTH_PATTERN = "|".join(MONTH_NUM)
+MONTH_PATTERN = "|".join(MONTH_NUM | CONCIERGE_MONTHS)
 RISK = re.compile(r"réserv|\bbook(?:ing)?\b|\breserv|remise|discount|négoci|negotiat|devis|quote|confirm|prix|price|tarif|acompte|deposit|annul|cancel|bloqu|\bblocage\b|\boption\b|\bblock\b|\bhold\b", re.I)
 
 
@@ -33,7 +36,7 @@ please change to now it there will be we are expect expecting total personnes pe
 invités invité attendees attendee guests guest people pax on from until between and at the sur avec with
 horaires heures heure h noon midi théâtre theatre theater classroom classe disposition layout u shape shaped
 projection projector visio video conferencing lyon paris lille nice bordeaux marseille strasbourg toulouse ou et mars le prochain next
-""".split()) | set(MONTH_NUM)
+""".split()) | set(MONTH_NUM | CONCIERGE_MONTHS)
 
 
 def is_fact_fragment(text, changes):
@@ -62,11 +65,13 @@ class Case(TypedDict, total=False):
     selected_offer: dict | None
     history: list
     suggestions: list[str]
-    suggestions_language: str
+    suggestions_language: str | None
     entry: str
     mode: str
     review_team: str
     unresolved_review: bool
+    guardrail_scope: str
+    moderation_status: str
 
 
 def normalize(text, extracted, old):
@@ -92,7 +97,7 @@ def normalize(text, extracted, old):
             elif dm or md:
                 m = dm or md
                 day, month = (m[1], m[2]) if dm else (m[2], m[1])
-                facts["date"] = date(int(m[3]), MONTH_NUM[month.lower()], int(day)).isoformat()
+                facts["date"] = date(int(m[3]), (MONTH_NUM | CONCIERGE_MONTHS)[month.lower()], int(day)).isoformat()
             elif raw and not ambiguous_numeric_date(raw[0]):
                 a, b, year = map(int, re.split(r"[/.-]", raw[0]))
                 month, day = (b, a) if a > 12 else (a, b)
@@ -142,23 +147,86 @@ def build_case(saver, deliver):
             lang = "fr"
         mode = "model" if engine == "concierge" else "offline"
         now = datetime.fromisoformat(event["at"]).date()
+        normalized = None
         if mode == "model":
             try:
-                text = concierge_model.interpret(
+                interpretation = concierge_model.interpret(
                     text, history=s.get("history", []), language=lang,
                     facts={**card_data(s), "selected_suggestion": event.get("selected_suggestion")}, today=now.isoformat())
+                if isinstance(interpretation, dict):
+                    text, normalized = interpretation["query"], interpretation["updates"]
+                else:
+                    text = interpretation
             except concierge_model.ConciergeUnavailable:
                 mode = "offline"
         turn = {"review_team": "hotel", "revision": event["revision"], "language": lang, "mode": mode,
-                "availability": {}, "offers": [], "selected_offer": None, "kind": "", "draft": ""}
+                "availability": {}, "offers": [], "selected_offer": None, "kind": "", "draft": "", "guardrail_scope": "in_scope", "moderation_status": "pending",
+                "suggestions": [], "suggestions_language": None}
         context = s.get("concierge_context", {})
+        if (normalized or {}).get("scope") == "off_topic":
+            redirect = ("I can help with hotel stays, dining, spa services, meetings and events. What would you like to arrange?"
+                        if lang == "en" else
+                        "Je peux vous aider pour un séjour, un restaurant, un spa, une réunion ou un événement. Que souhaitez-vous organiser ?")
+            return {**turn, "guardrail_scope": "off_topic", "facts": s.get("facts", {}),
+                    "concierge_context": context, "availability": s.get("availability", {}),
+                    "offers": s.get("offers", []), "selected_offer": s.get("selected_offer"),
+                    "status": "awaiting_approval" if s.get("unresolved_review") else "answered",
+                    "kind": "concierge", "draft": redirect}
         # Keep a meeting-room follow-up on the meeting workflow. A new named
         # service (for example dinner after a meeting) can still switch topics.
         # A suggestion was generated against this precise card, and its revision
         # was validated before the turn. Apply its wording to the saved group
         # enquiry, so model paraphrasing cannot silently replace the party or dates.
         query = original if event.get("selected_suggestion") and s.get("offers") else text
-        service = concierge_answer(query, lang, context, today=now, guest_text=original)
+        if normalized is None and context.get("asked") == "date" and dates_in(original, now):
+            query = original
+        date_reference = re.search(r"\b(?:date[s]?|dates?)\b", original, re.I) and re.search(
+            r"\b(?:gave|given|sent|previous|already|above|donne|donné|envoyé|précédent|déjà)\b", original, re.I)
+        memory_question = re.search(r"\b(?:memory|remember|mémoire|souviens|souvenez)\b", original, re.I)
+        if date_reference:
+            # A reference to supplied facts is not a new booking instruction.
+            query = original
+        if normalized is None and (date_reference or memory_question) and context.get("asked") == "date" and not dates_in(original, now):
+            for message in reversed(s.get("history", [])):
+                if message["role"] != "user":
+                    continue
+                prior_dates = dates_in(message["content"], now)
+                if prior_dates:
+                    query = " to ".join(d.isoformat() for d in prior_dates)
+                    break
+        if memory_question and not context.get("date") and ((normalized or {}).get("date_status") == "set"
+                or query != original and dates_in(query, now)):
+            recovered = concierge_answer(query, lang, context, today=now, normalized=normalized)
+            if recovered:
+                context = recovered["context"]
+                s = dict(s, offers=recovered.get("offers", []), status=recovered["status"])
+        if memory_question and not dates_in(original, now) and not RISK.search(original):
+            # A meta-question is not a new search. Preserve the card and let the model explain it.
+            draft = ("I remember the details in this conversation." if lang == "en"
+                     else "Je conserve les informations de cette conversation.")
+            if context.get("date"):
+                draft += (f" Your saved arrival date is {context['date']}." if lang == "en"
+                          else f" Votre date d’arrivée enregistrée est le {context['date']}.")
+            elif context.get("asked") == "date":
+                draft += (" I have not yet validated the dates you supplied." if lang == "en"
+                          else " Je n’ai pas encore validé les dates que vous avez indiquées.")
+            if context.get("city") and context.get("guests"):
+                draft += (f" I have saved {context['guests']} guests in {context['city']}." if lang == "en"
+                          else f" J’ai enregistré {context['guests']} personnes à {context['city']}.")
+            return {**turn, "facts": s.get("facts", {}), "concierge_context": context,
+                    "offers": s.get("offers", []), "selected_offer": s.get("selected_offer"),
+                    "status": "awaiting_approval" if s.get("unresolved_review") else s.get("status", "answered"),
+                    "kind": "concierge", "draft": draft}
+        if property_ref := find_property(original):
+            draft = (f"Official Accor property {property_ref['id']}: {property_ref['url']}. "
+                     "Live availability, rates and capacity are not connected." if lang == "en" else
+                     f"Établissement Accor {property_ref['id']} : {property_ref['url']}. "
+                     "Les disponibilités, tarifs et capacités réels ne sont pas connectés.")
+            return {**turn, "facts": s.get("facts", {}), "concierge_context": context,
+                    "offers": s.get("offers", []), "selected_offer": s.get("selected_offer"),
+                    "status": "awaiting_approval" if s.get("unresolved_review") or RISK.search(original) else "answered",
+                    "kind": "concierge", "draft": draft}
+        service = concierge_answer(query, lang, context, today=now, guest_text=original, normalized=normalized)
         meeting_followup = (s.get("facts") and not context and
                             not re.search(r"bedroom|guest room|overnight|stay|night|chambre|nuit|dinner|dîner|spa|table", original, re.I)
                             and RISK.search(original))
@@ -207,7 +275,24 @@ def build_case(saver, deliver):
         # A new turn must establish its own relation to the case. Inherited facts
         # can complete a valid fragment but cannot turn unrelated mail into a lookup.
         updates = normalize(text, extracted, {})
-        if count_reply:
+        if normalized is not None:
+            # Core meeting fields come from the typed tool, not query reparsing.
+            # Equipment extraction remains a separate legacy field until migrated.
+            interpreted = dict(previous)
+            updates = {k: v for k, v in updates.items() if k == "equipements"}
+            if "equipements" in updates:
+                interpreted["equipements"] = sorted(set(previous.get("equipements", [])) | set(updates["equipements"]))
+            for target, key in (("ville", "city"), ("effectif", "guests"), ("debut", "start"), ("fin", "end"), ("disposition", "layout")):
+                if key in normalized:
+                    interpreted[target] = updates[target] = normalized[key]
+                elif key in normalized.get("invalid_fields", []):
+                    interpreted.pop(target, None)
+            if normalized.get("date_status") == "set":
+                interpreted["date"] = updates["date"] = normalized["date"]
+            elif normalized.get("date_status") == "uncertain":
+                interpreted.pop("date", None)
+                updates.pop("date", None)
+        if count_reply and normalized is None:
             updates["effectif"] = interpreted["effectif"] = int(text)
         changes = any(previous.get(k) != v for k, v in updates.items())
         domain = re.search(r"\b(séminaire|réunion|conférence|événement|congrès|salle|meeting|seminar|conference|event)\b", text, re.I)
@@ -230,6 +315,12 @@ def build_case(saver, deliver):
         if s["kind"]:
             return {}
         if s["status"] == "qualified":
+            # Tool fields are individually typed, but the complete interval must
+            # be valid before it reaches the inventory service.
+            if facts.get("debut") and facts.get("fin") and not facts["debut"] < facts["fin"]:
+                facts = {k: v for k, v in facts.items() if k not in {"debut", "fin"}}
+            if facts.get("date") and date.fromisoformat(facts["date"]) < now.date():
+                facts = {k: v for k, v in facts.items() if k != "date"}
             missing = missing_details(facts)
             if missing:
                 if "ville" in missing:
@@ -237,14 +328,14 @@ def build_case(saver, deliver):
                              else "Bonjour, dans quelle ville souhaitez-vous organiser cet événement ?")
                 else:
                     draft = decide("clarifier", **AUTH, language={"explicit": lang}, missing=missing)["text"]
-                return {"status": "awaiting_details", "kind": "clarification", "draft": draft}
+                return {"status": "awaiting_details", "kind": "clarification", "draft": draft, "facts": facts}
             graph = build_availability_graph(allowed_hotels=["LY1", "LY2", "PA1", "LI1", "NI1", "BO1", "MA1", "ST1", "TO1"], clock=lambda: now,
-                                             authorization=AUTH | {"language": {"explicit": lang}})
+                                             authorization=AUTH | {"language": {"explicit": lang}}, synthetic_calendar=True)
             result = graph.invoke({"request": {"query": facts, "action": "disponibilite"}})
             if result["outcome"]["decision"] == "automatique":
                 return {"status": "indicative_sent", "availability": result["availability"],
                         "kind": "availability", "draft": result["outcome"]["text"]}
-            availability = result["availability"]
+            availability = result.get("availability", {})
         else:
             availability = {}
         draft = ("Our sales team will review your request. No booking or price has been confirmed."
@@ -256,6 +347,16 @@ def build_case(saver, deliver):
         if availability.get("status") == "aucune_salle_compatible":
             draft = ("I couldn’t find a meeting room matching that combination. Could you change the time or layout?"
                      if lang == "en" else "Aucune salle ne correspond à ces critères. Pourriez-vous ajuster l’horaire ou la disposition ?")
+            for offset in range(1, 15):
+                alternate = dict(facts, date=(date.fromisoformat(facts["date"]) + timedelta(days=offset)).isoformat())
+                candidate = search_rooms(alternate, allowed_hotels=["LY1", "LY2", "PA1", "LI1", "NI1", "BO1", "MA1", "ST1", "TO1"],
+                                         now=now, synthetic_calendar=True)
+                if candidate["rooms"]:
+                    availability = dict(availability, alternatives=[{"date": alternate["date"], "rooms": candidate["rooms"]}])
+                    names = ", ".join(room["name"] for room in candidate["rooms"])
+                    draft += (f" Alternative indicative : {alternate['date']} — {names}." if lang == "fr"
+                              else f" Indicative alternative: {alternate['date']} — {names}.")
+                    break
         elif availability.get("reason") in {"hors_couverture", "hors_perimetre"}:
             draft = ("That search falls outside the demo calendar or locations. Which other city or date would work?"
                      if lang == "en" else "Cette recherche dépasse les dates ou les villes du catalogue. Quelle autre ville ou date vous conviendrait ?")
@@ -263,16 +364,32 @@ def build_case(saver, deliver):
                 "availability": availability}
 
     def compose(s):
-        if s.get("mode") != "model":
+        if s.get("mode") != "model" or s.get("guardrail_scope") == "off_topic":
+            # The bilingual redirect is already composed by the scope classifier branch.
             return {}
         try:
-            draft = concierge_model.reply(s["event"]["text"], history=s.get("history", []),
-                language=s["language"], facts=card_data(s))
-            return {"draft": draft}
+            facts = card_data(s)
+            message = s["event"]["text"]
+            history = s.get("history", [])
+            for attempt in range(2):
+                draft = concierge_model.reply(message, history=history,
+                    language=s["language"], facts=facts)
+                if not concierge_model.repeats_known_date(draft, facts, message=s["event"]["text"]):
+                    return {"draft": draft}
+                facts = dict(facts, correction="The date is already known. Answer the actual question using the saved dates; do not ask for them again.")
+            return {"draft": s["draft"]}
         except concierge_model.ConciergeUnavailable:
             fallback = ("What would you like to arrange, and in which city?" if s["language"] == "en"
                         else "Que souhaitez-vous organiser et dans quelle ville ?")
             return {"draft": s["draft"] or fallback, "mode": "offline"}
+
+    def moderate(s):
+        if guardrails.allows(s["draft"], source="OUTPUT"):
+            return {"moderation_status": "allowed" if guardrails.status()["enabled"] else "not_configured"}
+        return {"draft": ("I cannot share that response. Please rephrase your hotel enquiry."
+                          if s["language"] == "en" else
+                          "Je ne peux pas transmettre cette réponse. Veuillez reformuler votre demande hôtelière."),
+                "suggestions": [], "moderation_status": "blocked"}
 
     def review(s):
         response = interrupt({"revision": s["revision"], "draft": s["draft"], "kind": "commercial_review"})
@@ -306,27 +423,29 @@ def build_case(saver, deliver):
                 refreshed = {"offers": result.get("offers", []), "concierge_context": result["context"]}
                 facts.update(offers=refreshed["offers"], context=result["context"], grounding=result["reply"])
         suggestions = []
-        if os.getenv("ENGINE") == "concierge" and s.get("mode") != "offline":
+        if os.getenv("ENGINE") == "concierge" and s.get("mode") != "offline" and s.get("moderation_status") != "blocked":
             try:
                 suggestions = concierge_model.suggest(history=s.get("history", []), language=language,
                     facts=facts)
             except concierge_model.ConciergeUnavailable:
                 pass
+        suggestions = [item for item in suggestions if guardrails.allows(item, source="OUTPUT")]
         return {"offers": s.get("offers", []), **refreshed, "suggestions": suggestions,
                 "suggestions_language": language, "entry": "message"}
 
     g = StateGraph(Case)
-    for name, fn in (("qualify", qualify), ("assess", assess), ("compose", compose), ("review", review), ("dispatch", dispatch), ("suggest", suggest)):
+    for name, fn in (("qualify", qualify), ("assess", assess), ("compose", compose), ("moderate", moderate), ("review", review), ("dispatch", dispatch), ("suggest", suggest)):
         g.add_node(name, fn)
     g.add_conditional_edges(START, lambda s: "suggest" if s.get("entry") == "suggest" else "qualify",
                             ["suggest", "qualify"])
     g.add_edge("qualify", "assess")
     g.add_edge("assess", "compose")
-    g.add_conditional_edges("compose", lambda s: "review" if s["status"] == "awaiting_approval" else "dispatch",
+    g.add_edge("compose", "moderate")
+    g.add_conditional_edges("moderate", lambda s: "review" if s["status"] == "awaiting_approval" else "dispatch",
                             ["review", "dispatch"])
     g.add_conditional_edges("review", lambda s: {"new_message": "qualify", "approved": "dispatch",
                                                  "refused": END}[s["status"]], ["qualify", "dispatch", END])
-    g.add_conditional_edges("dispatch", lambda s: END if s["status"] == "approved" else "suggest",
-                            [END, "suggest"])
+    # The optional suggestions are requested separately after the main answer.
+    g.add_edge("dispatch", END)
     g.add_edge("suggest", END)
     return g.compile(checkpointer=saver)

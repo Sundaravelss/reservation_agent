@@ -9,7 +9,8 @@ from fastapi import HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from demo.local_flow import run
-from meetings_agent import email_delivery
+from meetings_agent import email_delivery, guardrails, grounding
+from meetings_agent.case_state import CaseForbidden, case_db
 from meetings_agent.config import DEFAULT_ANTHROPIC_MODEL
 from meetings_agent.telemetry import operation, preview
 
@@ -54,8 +55,32 @@ class Timer(Decision):
     now: AwareDatetime = Field(examples=["2026-12-11T12:02:00+01:00"], description="Heure simulée avec fuseau, par exemple 2026-12-11T12:02:00+01:00.")
 
 
-def apply(thread, action, *, default_db="reports/demo.sqlite", **payload):
+def apply(thread, action, *, default_db="reports/demo.sqlite", owner=None, **payload):
     db = Path(os.environ.get("ACCOR_LOCAL_DB", default_db))
+    if owner is not None and not os.getenv("ACCOR_CASE_TABLE"):
+        raise HTTPException(503, "Hosted case storage is not configured.")
+    session_id = "accor-" + sha256(thread.encode()).hexdigest()[:20]
+    event_id = payload.get("event_id") or f"{action}-{payload.get('revision', '')}"
+    correlation = sha256(f"{thread}:{event_id}".encode()).hexdigest()[:20]
+    try:
+        with operation("concierge.request", {"session.id": session_id, "accor.event_id": correlation,
+                       "accor.action": action}) as span:
+            with case_db(thread, db, owner=owner, write=action != "status",
+                         optimistic=action == "suggestions") as (path, persist):
+                state = _apply(path, thread, action, persist, **payload)
+            span.set_attribute("accor.revision", state["revision"])
+            if span.get_span_context().is_valid and action != "status":
+                state["trace_id"] = format(span.get_span_context().trace_id, "032x")
+            return state
+    except CaseForbidden:
+        raise HTTPException(403, "This case belongs to a different session.") from None
+    except (ClientError, BotoCoreError):
+        raise HTTPException(503, "Case storage is temporarily unavailable. Refresh before retrying.") from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+def _apply(db, thread, action, persist, **payload):
     destinations = email_delivery.recipients()
     recipient = payload.pop("recipient", None)
     confirm_send = payload.pop("confirm_send", False)
@@ -64,6 +89,20 @@ def apply(thread, action, *, default_db="reports/demo.sqlite", **payload):
                 or not payload.get("text")):
             raise HTTPException(409, "Confirm the reviewed reply and an allowed email recipient.")
     try:
+        guardrail_config = guardrails.status()
+        grounding_config = grounding.configuration_status()
+        if action == "send" and not guardrails.allows(payload["text"], source="INPUT"):
+            raise HTTPException(403, "This message cannot be processed. Please rephrase it without sensitive or unsafe content.")
+        if action == "approve":
+            # Unedited drafts may predate activation; recheck them before approval.
+            candidate = payload.get("text")
+            if candidate is None and guardrail_config["enabled"]:
+                prior = run(db, thread, "status", include_messages=True)
+                if prior["revision"] != payload["revision"]:
+                    raise HTTPException(409, "This revision is no longer current.")
+                candidate = prior["draft"]
+            if candidate and not guardrails.allows(candidate, source="OUTPUT"):
+                raise HTTPException(403, "The response did not pass moderation.")
         if confirm_send:
             previous = run(db, thread, "status", include_messages=True)
             if previous["revision"] != payload["revision"]:
@@ -78,7 +117,11 @@ def apply(thread, action, *, default_db="reports/demo.sqlite", **payload):
                 state = run(db, thread, "approve", include_messages=True, **payload)
             if state["status"] != "approved" or state["draft"] != payload["text"]:
                 raise HTTPException(409, "An approved reply is required.")
-            delivery = email_delivery.submit(thread, state["revision"], recipient, state["draft"])
+            with operation("concierge.approval.persist", {"accor.revision": state["revision"]}):
+                persist()  # Freeze and durably commit the reviewed revision before any external side effect.
+            with operation("concierge.email_delivery", {"accor.revision": state["revision"]}) as span:
+                delivery = email_delivery.submit(thread, state["revision"], recipient, state["draft"])
+                span.set_attribute("accor.delivery_status", delivery["status"])
         elif action == "status":
             state = run(db, thread, action, include_messages=True, **payload)
         else:
@@ -90,6 +133,8 @@ def apply(thread, action, *, default_db="reports/demo.sqlite", **payload):
                 state = run(db, thread, action, include_messages=True, **payload)
                 preview(span, "output", {"status": state["status"], "revision": state["revision"],
                         "awaiting_review": state["pending"], "review_team": state.get("review_team"),
+                        "guardrail_scope": state.get("guardrail_scope"),
+                        "moderation_status": state.get("moderation_status"),
                         "offer_count": len(state.get("offers", [])), "outbox_count": len(state["mailbox"])})
                 if span.get_span_context().is_valid:
                     state["trace_id"] = format(span.get_span_context().trace_id, "032x")
@@ -97,8 +142,10 @@ def apply(thread, action, *, default_db="reports/demo.sqlite", **payload):
             delivery = email_delivery.lookup(thread, state["revision"]) if destinations and state["status"] == "approved" else None
         state.update(email_enabled=bool(destinations), email_recipients=destinations, email_delivery=delivery)
         selected = os.getenv("ENGINE", "simulation")
-        return {**state, "engine": selected, "mode": state["mode"] or ("model" if selected == "concierge" else "offline"),
+        return {**state, "guardrails": guardrail_config, "grounding": grounding_config, "engine": selected, "mode": state["mode"] or ("model" if selected == "concierge" else "offline"),
                 "model": DEFAULT_ANTHROPIC_MODEL if selected in {"concierge", "anthropic"} else None}
+    except guardrails.GuardrailUnavailable:
+        raise HTTPException(503, "Safety checks are temporarily unavailable. Please retry later.") from None
     except (ClientError, BotoCoreError):
         raise HTTPException(503, "Email delivery status is temporarily unavailable. Refresh before retrying.") from None
     except ValueError as exc:

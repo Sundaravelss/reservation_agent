@@ -5,21 +5,13 @@ resource "aws_bedrockagentcore_agent_runtime" "chat" {
   role_arn           = local.chat_mailbox ? aws_iam_role.chat_sender[0].arn : aws_iam_role.runtime.arn
   environment_variables = merge(local.model_environment, {
     ENGINE                = "concierge"
-    ACCOR_LOCAL_DB        = "/tmp/accor-agentcore-chat.sqlite"
+    ACCOR_CASE_TABLE      = aws_dynamodb_table.case_state.name
     ENABLE_CASE_SIMULATOR = "0"
-  }, local.chat_mail_environment)
+  }, local.chat_mail_environment, local.chat_guardrail_environment, local.runtime_telemetry_environment)
 
   agent_runtime_artifact {
-    code_configuration {
-      code {
-        s3 {
-          bucket     = aws_s3_object.bootstrap.bucket
-          prefix     = aws_s3_object.bootstrap.key
-          version_id = aws_s3_object.bootstrap.version_id
-        }
-      }
-      entry_point = ["runtime.py"]
-      runtime     = "PYTHON_3_12"
+    container_configuration {
+      container_uri = var.runtime_image_uri
     }
   }
   protocol_configuration {
@@ -32,6 +24,10 @@ resource "aws_bedrockagentcore_agent_runtime" "chat" {
   lifecycle {
     # Releases own the code artifact. Terraform owns the mailbox toggle and role.
     ignore_changes = [agent_runtime_artifact]
+    precondition {
+      condition     = local.chat_guardrails_valid && local.reasoning_guardrail_valid
+      error_message = "Supply versioned moderation and grounding configuration from bootstrap before hosting the chat."
+    }
   }
-  depends_on = [aws_iam_role_policy.runtime, aws_iam_role_policy.chat_sender]
+  depends_on = [aws_iam_role_policy.runtime, aws_iam_role_policy.chat_sender, aws_iam_role_policy.chat_guardrails, aws_iam_role_policy.case_state]
 }

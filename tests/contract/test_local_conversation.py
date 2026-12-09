@@ -232,3 +232,152 @@ def test_concierge_uses_context_and_recovers_offline(tmp_path, monkeypatch):
     assert seen[-1][-1]["content"] == first["draft"]
     assert second["mode"] == "offline" and second["concierge_context"]["guests"] == 3
     assert "Suite des Vignes" in second["draft"]
+
+
+def test_rolling_synthetic_calendar_and_conflict(tmp_path):
+    db = tmp_path / "rolling.sqlite"
+    result = send(db, "m1", "Meeting in Lille on Jan 3 2030 from 09:00 to 12:00, theatre, 45 people.")
+    assert result["status"] == "indicative_sent"
+    assert result["availability"]["rooms"][0]["id"] == "LI1-A"
+    result = send(db, "m2", "Meeting in Lille on March 19 2027 from 09:00 to 12:00, theatre, 45 people.")
+    assert "2027-03-20" in result["draft"]
+    assert not result["availability"]["rooms"]
+
+
+def test_model_cannot_repeat_date_question(tmp_path, monkeypatch):
+    from demo import concierge_model
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setattr(concierge_model, "interpret", lambda message, **kwargs: message)
+    monkeypatch.setattr(concierge_model, "reply", lambda *args, **kwargs: "Quelle date avez-vous en tête ?")
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
+    db = tmp_path / "residential.sqlite"
+    send(db, "m1", "Un événement résidentiel pour 30 personnes à Lyon avec une salle de réunion")
+    result = send(db, "m2", "dec 25 2026 - dec 27 2026")
+    assert result["status"] == "indicative_sent"
+    assert "2026-12-25" in result["draft"] and "2026-12-27" in result["draft"]
+
+
+def test_model_writes_response_and_recovers_previous_date_from_history(tmp_path, monkeypatch):
+    from demo import concierge_model
+    from langgraph.checkpoint.sqlite import SqliteSaver
+    from demo.local_graph import build_case
+
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setattr(concierge_model, "interpret", lambda message, **kwargs: message)
+    replies = []
+    def respond(message, *, facts, **kwargs):
+        replies.append((message, facts))
+        if "correction" not in facts:
+            return "Which date do you have in mind?"
+        if "memory" in message:
+            return "Yes, I remember your Lyon event and your December 25–27, 2026 dates."
+        return "I found indicative options for your group from December 25 to 27, 2026."
+    monkeypatch.setattr(concierge_model, "reply", respond)
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
+    db = tmp_path / "recovery.sqlite"
+    send(db, "m1", "Un événement résidentiel pour 30 personnes à Lyon avec une salle de réunion")
+    # Simulate the pre-fix checkpoint: raw user message exists but extraction failed.
+    with SqliteSaver.from_conn_string(str(db)) as saver:
+        graph = build_case(saver, lambda *args: None)
+        config = {"configurable": {"thread_id": THREAD}}
+        snap = graph.get_state(config).values
+        graph.update_state(config, {"history": snap["history"] + [
+            {"role": "user", "content": "dec 25 2026 - dec 27 2026"},
+            {"role": "assistant", "content": "Quelle date avez-vous en tête ?"}]})
+    recovered = send(db, "m2", "i just gave you the date in previous message")
+    assert recovered["status"] == "indicative_sent"
+    assert "indicative options" in recovered["draft"]
+    assert replies[-1][1]["context"]["date"] == "2026-12-25"
+    assert replies[-1][1]["context"]["nights"] == 2
+    remembered = send(db, "m3", "do you have the memory")
+    assert "I remember" in remembered["draft"]
+    assert replies[-1][1]["context"]["guests"] == 30
+
+
+def test_model_date_reference_does_not_create_booking_request(tmp_path, monkeypatch):
+    from demo import concierge_model
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setattr(concierge_model, "interpret", lambda message, **kwargs:
+        "Confirm booking" if "gave you" in message else message)
+    monkeypatch.setattr(concierge_model, "reply", lambda *args, facts, **kwargs: facts["grounding"])
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
+    db = tmp_path / "reference.sqlite"
+    send(db, "m1", "Group stay in Lyon for 30 guests with meeting room")
+    send(db, "m2", "dec 25 2026 - dec 27 2026")
+    result = send(db, "m3", "i gave you the date")
+    assert result["status"] == "indicative_sent" and not result["pending"]
+    assert "2026-12-25" in result["draft"]
+
+
+def test_tool_extracted_misspelling_is_stored_without_natural_language_parser(tmp_path, monkeypatch):
+    from demo import concierge_model
+    monkeypatch.setenv("ENGINE", "concierge")
+    def interpret(message, **kwargs):
+        if "decembr" in message:
+            return {"query": message, "updates": {"date_status":"set", "date":"2026-12-25",
+                    "departure":"2026-12-27","nights":2}}
+        return {"query": message, "updates": {"service":"stay","city":"Lyon","guests":30}}
+    monkeypatch.setattr(concierge_model, "interpret", interpret)
+    monkeypatch.setattr(concierge_model, "reply", lambda *args, facts, **kwargs: facts["grounding"])
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
+    db = tmp_path / "typed.sqlite"
+    send(db, "m1", "Group stay in Lyon for 30 guests")
+    result = send(db, "m2", "decembr 25-27 2026")
+    assert result["status"] == "indicative_sent"
+    assert "2026-12-25" in result["draft"] and "2026-12-27" in result["draft"]
+
+
+def test_semantic_off_topic_route_preserves_enquiry_and_does_not_pass_request_to_reply(tmp_path, monkeypatch):
+    from demo import concierge_model
+    monkeypatch.setenv("ENGINE", "concierge")
+    def interpret(message, **kwargs):
+        if message == "Explain algebra":
+            return {"query": message, "updates": {"scope": "off_topic"}}
+        return message
+    seen = []
+    def reply(message, *, facts, **kwargs):
+        seen.append(message)
+        return facts["grounding"]
+    monkeypatch.setattr(concierge_model, "interpret", interpret)
+    monkeypatch.setattr(concierge_model, "reply", reply)
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
+    db = tmp_path / "scope.sqlite"
+    send(db, "m1", "Group stay in Lyon Dec 25–27 2026 for 30 guests")
+    before = run(db, THREAD, "status", include_messages=True)
+    result = send(db, "m2", "Explain algebra")
+    after = run(db, THREAD, "status", include_messages=True)
+    assert result["status"] == "answered" and not result["pending"]
+    assert "hotel stays" in result["draft"]
+    assert after["guardrail_scope"] == "off_topic"
+    assert after["concierge_context"] == before["concierge_context"]
+    assert after["offers"] == before["offers"]
+    # The static bilingual redirect avoids a second model call for an unrelated enquiry.
+    assert seen == ["Group stay in Lyon Dec 25–27 2026 for 30 guests"]
+
+
+def test_typed_reversed_meeting_interval_clarifies_without_crashing(tmp_path, monkeypatch):
+    from demo import concierge_model
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setattr(concierge_model, "interpret", lambda message, **kwargs: {
+        "query": message, "updates": {"service":"meeting", "city":"Lyon", "guests":45,
+            "date_status":"set", "date":"2027-03-18", "start":"12:00", "end":"09:00", "layout":"theatre"}})
+    monkeypatch.setattr(concierge_model, "reply", lambda *args, facts, **kwargs: facts["grounding"])
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
+    state = send(tmp_path / "reversed.sqlite", "m1", "Meeting in Lyon March 18 2027 12:00 to 09:00 theatre 45 people.")
+    assert state["status"] == "awaiting_details"
+    assert "debut" not in state["facts"] and "fin" not in state["facts"]
+    assert state["availability"] == {}
+
+
+def test_unvalidated_guest_count_does_not_get_reparsed_as_positive(tmp_path, monkeypatch):
+    from demo import concierge_model
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setattr(concierge_model, "interpret", lambda message, **kwargs: {
+        "query": message, "updates": {"service":"stay", "city":"Lyon",
+            "date_status":"set", "date":"2027-03-18", "nights":2}})
+    monkeypatch.setattr(concierge_model, "reply", lambda *args, facts, **kwargs: facts["grounding"])
+    monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
+    db = tmp_path / "invalid-guest.sqlite"
+    state = send(db, "m1", "Hotel stay in Lyon March 18 2027 for two nights for -3 people")
+    assert state["status"] == "awaiting_details"
+    assert "guests" not in run(db, THREAD, "status", include_messages=True)["concierge_context"]

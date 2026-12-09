@@ -151,6 +151,8 @@ resource "aws_iam_role" "github" {
 resource "aws_iam_policy" "boundary" {
   name = "accor-meetings-execution-boundary"
   policy = jsonencode({ Version = "2012-10-17", Statement = concat([
+    local.ecr_auth,
+    { Effect = "Allow", Action = local.ecr_pull, Resource = [local.ecr_runtime_repo] },
     { Effect = "Allow", Action = ["lambda:InvokeFunction"], Resource = [local.lambda, "${local.lambda}:*"] },
     { Effect = "Allow", Action = ["bedrock-agentcore:InvokeAgentRuntime"], Resource = [local.runtime, "${local.runtime}/runtime-endpoint/LIVE"] },
     { Effect = "Allow", Action = ["s3:GetObject", "s3:GetObjectVersion"], Resource = ["${local.artifact}/meetings-agent/*"] },
@@ -159,7 +161,7 @@ resource "aws_iam_policy" "boundary" {
     { Effect = "Allow", Action = local.delivery, Resource = ["*"] },
     { Effect = "Allow", Action = ["xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets"], Resource = ["*"] },
     { Effect = "Allow", Action = ["cloudwatch:PutMetricData"], Resource = ["*"], Condition = { StringEquals = { "cloudwatch:namespace" = "bedrock-agentcore" } } }
-    ], local.model, local.anthropic, local.graph, var.graph_send_secret_arn == "" ? [] : [
+    ], local.model, local.anthropic, local.graph, local.guardrail_boundary, local.case_state_boundary, local.runtime_telemetry_permissions, var.graph_send_secret_arn == "" ? [] : [
     { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [var.graph_send_secret_arn], Condition = { ArnEquals = { "aws:PrincipalArn" = local.roles["chat-runtime"] } } },
     { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = [local.chat_ledger], Condition = { ArnEquals = { "aws:PrincipalArn" = local.roles["chat-runtime"] } } }
   ]) })

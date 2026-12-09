@@ -116,13 +116,14 @@ function suggestionLanguage() {
 }
 async function refreshSuggestions() {
   const preferred = suggestionLanguage();
-  if (!loaded || state.pending || session.outgoing || state.suggestions_language === preferred) return;
+  if (!loaded || busy || state.pending || session.outgoing || input.value.trim() || state.suggestions_language === preferred) return;
   const snapshot = state;
+  if (loadingSuggestionsFor === snapshot) return;
   loadingSuggestionsFor = snapshot;
   controls();
   try {
     const result = await request("/suggestions", {language:preferred});
-    if (state !== snapshot || busy || suggestionLanguage() !== preferred) return;
+    if (state !== snapshot || busy || result.revision !== snapshot.revision || suggestionLanguage() !== preferred) return;
     state.suggestions = result.suggestions;
     state.suggestions_language = result.suggestions_language;
     for (const field of ["offers", "selected_offer", "concierge_context"]) {
@@ -143,7 +144,16 @@ async function refreshSuggestions() {
 function renderSuggestions() {
   const container = byId("suggestions");
   container.replaceChildren();
-  if (!loaded || busy || session.outgoing || state.pending || input.value.trim() || state.suggestions_language !== suggestionLanguage()) return;
+  if (!loaded || busy || session.outgoing || state.pending || input.value.trim()) return;
+  if (state.suggestions_language !== suggestionLanguage()) {
+    const loading = loadingSuggestionsFor === state;
+    const button = element("button", loading ? "Loading suggestions…" : "Show suggested messages", "suggest");
+    button.type = "button";
+    button.disabled = loading;
+    button.addEventListener("click", refreshSuggestions);
+    container.append(button);
+    return;
+  }
   const snapshot = state;
   const suggestions = Array.isArray(state.suggestions) ? state.suggestions : [];
   for (const raw of suggestions) {
@@ -176,6 +186,10 @@ function renderSuggestions() {
 }
 let reviewKey = "";
 function renderReview() {
+  if (state.reviewer_enabled === false) {
+    byId("review").hidden = true;
+    return;
+  }
   const delivery = state.email_delivery;
   const approved = state.status === "approved";
   const canEmail = state.email_enabled && (state.pending || approved) &&
@@ -191,8 +205,8 @@ function renderReview() {
   const key = JSON.stringify([session.thread, state.revision, state.status, delivery?.status, state.draft, recipients]);
   if (key !== reviewKey) {
     draft.value = state.draft || "";
-    recipient.replaceChildren(new Option("Choose an allowed recipient", ""));
-    for (const address of recipients) recipient.add(new Option(address, address));
+    const list = byId("allowed-recipients");
+    list.replaceChildren(...recipients.map(address => new Option(address, address)));
     recipient.value = delivery?.recipient || "";
     byId("confirm-email").checked = false;
     reviewKey = key;
@@ -219,6 +233,9 @@ function render() {
   if (session.outgoing && !state.messages?.some(m => m.event_id === session.outgoing.event_id)) {
     entries.push(["You · awaiting reply", session.outgoing.text, true]);
   }
+  if (state.pending && state.reviewer_enabled === false) entries.push(["Hotel Concierge",
+    state.language === "fr" ? "Votre demande est en attente de vérification par l’équipe de l’hôtel." :
+      "Your request is waiting for hotel staff review.", false]);
   if (state.status === "refused") entries.push(["Sales review", "Draft declined. No reply was sent.", false]);
   // Preserve previous turns so the live region only announces new or changed messages.
   entries.forEach(([speaker, text, guest], index) => {
@@ -246,13 +263,14 @@ function controls() {
   byId("send").disabled = busy || !loaded || !!session.outgoing || !input.value.trim();
   byId("retry-message").hidden = !loaded || busy || !session.outgoing;
   byId("restart").disabled = busy;
-  language.disabled = busy || !!session.outgoing || loadingSuggestionsFor === state;
+  language.disabled = busy || !!session.outgoing;
   byId("approve").disabled = busy || !byId("draft").value.trim();
   byId("refuse").disabled = busy;
-  const address = byId("recipient").value;
-  const canConfirm = !!address && !!byId("draft").value.trim() && !busy;
+  const address = byId("recipient").value.trim();
+  const allowed = state.email_recipients?.includes(address) && (!state.email_delivery?.recipient || state.email_delivery.recipient === address);
+  const canConfirm = !!allowed && !!byId("draft").value.trim() && !busy;
   byId("confirm-email").disabled = !canConfirm;
-  byId("confirm-label").textContent = address ? "Send the reply shown above to " + address + "." : "Choose the recipient to confirm sending.";
+  byId("confirm-label").textContent = allowed ? "Send the reply shown above to " + address + "." : "Enter an allowed test email address to confirm sending.";
   byId("send-email").disabled = busy || !canConfirm || !byId("confirm-email").checked;
   byId("recipient").disabled = busy;
   byId("draft").disabled = busy;
@@ -286,10 +304,9 @@ async function load() {
     }
     save();
     notify(session.outgoing ? "Your previous message is ready to retry." : "");
-  } catch {
-    notify("Could not reach the local agent. Check the server and reload this page.");
+  } catch (error) {
+    notify(error.status === 403 ? "This conversation belongs to another sign-in session. Start a new chat." : "Could not reach the agent. Check the server and reload this page.");
   } finally { busy = false; render(); controls(); }
-  await refreshSuggestions();
 }
 byId("form").addEventListener("submit", event => {
   event.preventDefault();
@@ -344,11 +361,11 @@ async function sendOutgoing() {
   }
 }
 async function review(action, sendEmail = false) {
-  if (busy || (!state.pending && !(sendEmail && state.status === "approved"))) return;
+  if (state.reviewer_enabled === false || busy || (!state.pending && !(sendEmail && state.status === "approved"))) return;
   const body = {revision:state.revision};
   if (action === "approve") body.text = byId("draft").value.trim();
   if (sendEmail) {
-    const recipient = byId("recipient").value;
+    const recipient = byId("recipient").value.trim();
     if (byId("email-actions").hidden || !byId("confirm-email").checked || !state.email_recipients?.includes(recipient)) return;
     body.recipient = recipient;
     body.confirm_send = true;
@@ -370,7 +387,7 @@ function resetConfirmation() {
   controls();
 }
 byId("draft").addEventListener("input", resetConfirmation);
-byId("recipient").addEventListener("change", resetConfirmation);
+byId("recipient").addEventListener("input", resetConfirmation);
 byId("confirm-email").addEventListener("change", controls);
 byId("send-email").addEventListener("click", () => review("approve", true));
 byId("restart").addEventListener("click", () => {
@@ -398,7 +415,6 @@ language.addEventListener("change", () => {
   session.selected = null;
   save();
   renderSuggestions();
-  refreshSuggestions();
 });
 if (matchMedia("(max-width:760px)").matches) document.querySelector(".brief").open = false;
 save();

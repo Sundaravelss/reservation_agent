@@ -6,13 +6,13 @@ on: workflow_dispatch
 # AWS trust uses the repository's exact OIDC subject with :environment:staging or :environment:production,
 # with sts.amazonaws.com audience. Use distinct least-privilege AWS_ROLE_ARN values.
 # Configure AWS_REGION and AGENTCORE_RUNTIME_ID in both environments and FLOW_ARN in production.
-# Staging needs ARTIFACT_BUCKET and either BEDROCK_MODEL_ID, or ENGINE=anthropic
-# with ANTHROPIC_SECRET_ARN (AWS Secrets Manager). The direct Claude model ships in the artifact.
+# Staging needs the bootstrap ECR repository and either BEDROCK_MODEL_ID, or ENGINE=anthropic
+# with ANTHROPIC_SECRET_ARN (AWS Secrets Manager). The image is pinned by digest.
 # Bootstrap an IAM-authenticated HTTP Python 3.12/ARM64 demo runtime and named endpoints
 # STAGING and LIVE. Route all users/workers with qualifier=LIVE: DEFAULT follows latest.
 # Stage role: read runtime/endpoints, update runtime, pass its execution role, update
-# STAGING only, invoke STAGING, Bedrock InvokeModel for the test model, S3 GetBucketVersioning
-# and PutObject on meetings-agent/*. Runtime role: GetObjectVersion and model inference.
+# STAGING only, invoke STAGING, Bedrock InvokeModel and ECR push on the runtime repo.
+# Runtime role: ECR pull and model inference.
 # Production role: get runtime endpoints, update and invoke LIVE only. No package upload.
 # Packaging/promoting this runtime deploys neither the mailbox integration nor the UI.
 permissions:
@@ -29,7 +29,7 @@ jobs:
 
   candidate:
     needs: offline
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 55
     environment: staging
     permissions:
@@ -44,11 +44,11 @@ jobs:
       AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       AGENTCORE_RUNTIME_ID: ${{ vars.AGENTCORE_RUNTIME_ID }}
-      ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
       BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
       ENGINE: ${{ vars.ENGINE || 'bedrock' }}
       ANTHROPIC_SECRET_ARN: ${{ vars.ANTHROPIC_SECRET_ARN }}
       ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+      LANGFUSE_SECRET_ARN: ${{ vars.LANGFUSE_SECRET_ARN }}
       ENABLE_CASE_SIMULATOR: ${{ vars.ENABLE_CASE_SIMULATOR || '0' }}
       ACCOR_LIVE_REPORT: reports/live.json
     steps:
@@ -62,7 +62,8 @@ jobs:
           python -m pip install uv==0.13.13
           uv sync --locked --extra ci
           mkdir -p reports
-          bash scripts/package_runtime.sh
+          bash scripts/build_images.sh runtime
+          bash scripts/smoke_images.sh runtime
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
@@ -74,6 +75,10 @@ jobs:
           .venv/bin/python -m pytest -q tests/live --junitxml=reports/live.xml
           .venv/bin/python scripts/check_report.py reports/live.xml
           test -s reports/live.json
+      - name: Publish the runtime image
+        run: |
+          uri="$(bash scripts/publish_image.sh runtime)"
+          echo "RUNTIME_IMAGE_URI=$uri" >> "$GITHUB_ENV"
       - name: Stage an immutable version and invoke its STAGING endpoint
         id: stage
         run: .venv/bin/python scripts/release_runtime.py stage

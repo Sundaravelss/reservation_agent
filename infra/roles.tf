@@ -19,6 +19,8 @@ locals {
   runtime_execution = {
     Version = "2012-10-17"
     Statement = concat([
+      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
+      { Effect = "Allow", Action = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"], Resource = "arn:${local.partition}:ecr:${local.region}:${local.account}:repository/accor-meetings-runtime" },
       { Effect = "Allow", Action = ["logs:DescribeLogGroups"], Resource = "${local.logs}:*" },
       { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:DescribeLogStreams", "logs:PutResourcePolicy"], Resource = [local.agent_log, "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_chat-*"] },
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = ["${local.agent_log}:log-stream:*", "${local.logs}:/aws/bedrock-agentcore/runtimes/${local.agent}_chat-*:log-stream:*"] },
@@ -27,7 +29,7 @@ locals {
         Effect    = "Allow", Action = "cloudwatch:PutMetricData", Resource = "*"
         Condition = { StringEquals = { "cloudwatch:namespace" = "bedrock-agentcore" } }
       }
-      ], var.engine == "bedrock" ? [
+      ], local.runtime_telemetry_permissions, var.engine == "bedrock" ? [
       { Effect = "Allow", Action = "bedrock:InvokeModel", Resource = var.bedrock_model_arns }
       ] : [
       { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = [var.anthropic_secret_arn] }

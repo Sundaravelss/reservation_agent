@@ -83,6 +83,8 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
                 result["suggestions"] = [] if snapshot.interrupts else [suggestion_label(item) for item in s.get("suggestions", [])]
                 result["suggestions_language"] = s.get("suggestions_language") if "offers" in s else None
                 result["mode"] = s.get("mode")
+                result["guardrail_scope"] = s.get("guardrail_scope", "in_scope")
+                result["moderation_status"] = s.get("moderation_status", "not_checked")
                 result["concierge_context"] = s.get("concierge_context", {})
                 events = conn.execute("SELECT event,revision,payload FROM demo_events "
                                       "WHERE thread=? AND done=1 ORDER BY revision,rowid", (thread,))

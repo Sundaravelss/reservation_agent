@@ -30,7 +30,7 @@ with zipfile.ZipFile("dist/runtime.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
             bundle.write(path, path.relative_to(root))
     required = {
         "runtime.py", "agent.py", "demo/agent.py", "demo/local_flow.py", "demo/local_graph.py",
-        "demo/chat_actions.py", "demo/concierge_model.py", "meetings_agent/config.py", "meetings_agent/data/inventaire.json", "langgraph/checkpoint/sqlite/__init__.py",
+        "demo/chat_actions.py", "demo/concierge_model.py", "meetings_agent/config.py", "meetings_agent/guardrails.py", "meetings_agent/grounding.py", "meetings_agent/data/inventaire.json", "langgraph/checkpoint/sqlite/__init__.py",
         "sqlite_vec/vec0.so",
     }
     missing = required.difference(bundle.namelist())

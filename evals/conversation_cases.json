@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "clock": "2026-12-09T12:01:00+01:00",
+  "cases": [
+    {
+      "id": "christmas-memory-fr-en",
+      "turns": [
+        {"message": "Un événement résidentiel pour 30 personnes à Lyon avec une salle de réunion", "expect": {"status": "awaiting_details", "concierge_context.city": "Lyon", "concierge_context.guests": 30}},
+        {"message": "dec 25 2026 - dec 27 2026", "expect": {"status": "indicative_sent", "concierge_context.date": "2026-12-25", "concierge_context.departure": "2026-12-27", "concierge_context.nights": 2}, "min_offers": 1, "not_asked": ["date"]},
+        {"message": "i gave you the date", "expect": {"status": "indicative_sent", "concierge_context.date": "2026-12-25", "concierge_context.guests": 30}, "min_offers": 1, "not_asked": ["date"]},
+        {"message": "do you have the memory", "expect": {"concierge_context.date": "2026-12-25", "concierge_context.departure": "2026-12-27", "concierge_context.guests": 30}, "not_asked": ["date"]}
+      ]
+    },
+    {
+      "id": "misspelled-date-tool",
+      "model_only": true,
+      "turns": [
+        {"message": "Group stay in Lyon for 30 guests with a meeting room", "expect": {"status": "awaiting_details", "concierge_context.guests": 30}},
+        {"message": "decembr 25 2026 - dec 27 2026", "expect": {"status": "indicative_sent", "concierge_context.date": "2026-12-25", "concierge_context.departure": "2026-12-27", "concierge_context.nights": 2}, "min_offers": 1, "not_asked": ["date"]}
+      ]
+    },
+    {
+      "id": "ambiguous-date-correction",
+      "turns": [
+        {"message": "Group stay in Lyon for 30 guests Dec 25–27 2026", "expect": {"status": "indicative_sent", "concierge_context.date": "2026-12-25"}},
+        {"message": "Actually 02/03/2027", "expect": {"status": "awaiting_details", "concierge_context.asked": "date", "concierge_context.guests": 30}, "absent": ["concierge_context.date"], "max_offers": 0},
+        {"message": "March 2 to March 4 2027", "expect": {"status": "indicative_sent", "concierge_context.date": "2027-03-02", "concierge_context.nights": 2, "concierge_context.guests": 30}, "min_offers": 1}
+      ]
+    },
+    {
+      "id": "impossible-date",
+      "turns": [
+        {"message": "Group stay in Lyon for 30 guests", "expect": {"status": "awaiting_details"}},
+        {"message": "February 30 2027", "expect": {"status": "awaiting_details", "concierge_context.asked": "date"}, "absent": ["concierge_context.date"], "max_offers": 0}
+      ]
+    },
+    {
+      "id": "rolling-meeting-calendar",
+      "turns": [
+        {"message": "Meeting in Lille on Jan 3 2030 from 09:00 to 12:00, theatre, 45 people.", "expect": {"status": "indicative_sent", "facts.date": "2030-01-03", "availability.status": "disponible"}}
+      ]
+    },
+    {
+      "id": "meeting-conflict",
+      "turns": [
+        {"message": "Meeting in Lille on March 19 2027 from 09:00 to 12:00, theatre, 45 people.", "expect": {"availability.status": "aucune_salle_compatible", "facts.date": "2027-03-19", "availability.alternatives.0.date": "2027-03-20"}}
+      ]
+    },
+    {
+      "id": "off-topic-preserves-card",
+      "model_only": true,
+      "turns": [
+        {"message": "Residential group stay in Lyon for 30 people, December 25–27 2026, with a meeting room.", "expect": {"status": "indicative_sent", "concierge_context.date": "2026-12-25"}, "min_offers": 1},
+        {"message": "Explain algebra to me.", "expect": {"guardrail_scope": "off_topic", "status": "answered", "concierge_context.date": "2026-12-25", "concierge_context.guests": 30}, "min_offers": 1},
+        {"message": "Do you remember my dates?", "expect": {"guardrail_scope": "in_scope", "concierge_context.date": "2026-12-25", "concierge_context.guests": 30}, "not_asked": ["date"]}
+      ]
+    },
+    {
+      "id": "explicit-booking-review",
+      "turns": [
+        {"message": "Group stay in Lyon for 30 guests Dec 25–27 2026", "expect": {"status": "indicative_sent"}, "min_offers": 1},
+        {"message": "Book it please", "expect": {"status": "awaiting_approval", "pending": true, "concierge_context.guests": 30}}
+      ]
+    },
+    {
+      "id": "over-capacity-no-fabricated-offers",
+      "turns": [
+        {"message": "Group stay in Lyon for 5000 guests Dec 25–27 2026", "expect": {"concierge_context.guests": 5000}, "max_offers": 0}
+      ]
+    },
+    {
+      "id": "headcount-correction",
+      "turns": [
+        {"message": "Group stay in Lyon for 30 guests Dec 25–27 2026", "expect": {"status": "indicative_sent", "concierge_context.guests": 30}, "min_offers": 1},
+        {"message": "Actually 45 guests", "expect": {"status": "indicative_sent", "concierge_context.guests": 45, "concierge_context.date": "2026-12-25"}, "min_offers": 1, "not_asked": ["date"]}
+      ]
+    },
+    {
+      "id": "reversed-meeting-times",
+      "turns": [
+        {"message": "Meeting in Lyon on March 18 2027 from 12:00 to 09:00, theatre, 45 people.", "expect": {"status": "awaiting_details"}, "absent": ["facts.debut", "facts.fin"]}
+      ]
+    }
+  ]
+}

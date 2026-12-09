@@ -1,0 +1,570 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Staged least-privilege AWS_IAM AgentCore Gateway authorization for the Accor synthetic chat runtime.",
+  "Parameters": {
+    "RuntimeArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws(?:-[a-z-]+)?:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/accor_meetings_chat-[A-Za-z0-9]{10}",
+      "Description": "Dedicated chat runtime ARN only (not the qualification runtime)."
+    },
+    "GatewayName": {
+      "Type": "String",
+      "Default": "accor-meetings-chat-policy",
+      "AllowedPattern": "[a-z0-9]+(?:-[a-z0-9]+)*",
+      "MaxLength": 48
+    },
+    "EngineName": {
+      "Type": "String",
+      "Default": "AccorChatPolicy",
+      "AllowedPattern": "[A-Za-z][A-Za-z0-9_]{0,47}"
+    },
+    "GuestRoleName": {
+      "Type": "String",
+      "AllowedPattern": "[A-Za-z0-9+=,.@_-]{1,64}",
+      "Description": "Existing single-purpose browser proxy IAM role name (not an end-user role)."
+    },
+    "ReviewerRoleName": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "(?:|[A-Za-z0-9+=,.@_-]{1,64})",
+      "Description": "Existing separately authenticated commercial reviewer workload role, optional."
+    },
+    "ReleaseRoleName": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "(?:|[A-Za-z0-9+=,.@_-]{1,64})",
+      "Description": "Existing CI release verification role, optional; only status/send."
+    },
+    "GatewayRoleBoundaryArn": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Existing administrator-managed permissions boundary for the new gateway service role, if required."
+    },
+    "TrustedGatewayArn": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "(?:|arn:aws(?:-[a-z-]+)?:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:gateway/[a-z0-9-]+-[a-z0-9]{10})",
+      "Description": "After initial stack creation, set to exact GatewayArn output. Mandatory before enabling the runtime lock."
+    },
+    "LockRuntime": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "Enable only after successful Gateway cutover verification; denies all other direct invocations."
+    }
+  },
+  "Rules": {
+    "DistinctReviewers": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "ReviewerRoleName"
+                  },
+                  ""
+                ]
+              },
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "ReviewerRoleName"
+                      },
+                      {
+                        "Ref": "GuestRoleName"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Reviewer and public proxy must be distinct roles."
+        }
+      ]
+    },
+    "DistinctRelease": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "ReleaseRoleName"
+                  },
+                  ""
+                ]
+              },
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {
+                            "Ref": "ReleaseRoleName"
+                          },
+                          {
+                            "Ref": "GuestRoleName"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {
+                            "Ref": "ReleaseRoleName"
+                          },
+                          {
+                            "Ref": "ReviewerRoleName"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Release, reviewer and guest roles must be distinct."
+        }
+      ]
+    },
+    "RequireExactGatewayForLock": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "LockRuntime"
+                  },
+                  "false"
+                ]
+              },
+              {
+                "Fn::Not": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "TrustedGatewayArn"
+                      },
+                      ""
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Set TrustedGatewayArn to the exact stack GatewayArn output before locking the runtime."
+        }
+      ]
+    }
+  },
+  "Conditions": {
+    "HasReviewer": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ReviewerRoleName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "HasRelease": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ReleaseRoleName"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "HasBoundary": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "GatewayRoleBoundaryArn"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "ExactGatewayKnown": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "TrustedGatewayArn"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "AttachRuntimeLock": {
+      "Fn::Equals": [
+        {
+          "Ref": "LockRuntime"
+        },
+        "true"
+      ]
+    }
+  },
+  "Resources": {
+    "Engine": {
+      "Type": "AWS::BedrockAgentCore::PolicyEngine",
+      "Properties": {
+        "Name": {
+          "Ref": "EngineName"
+        },
+        "Description": "Default-deny authorization for Accor concierge API actions."
+      }
+    },
+    "GatewayRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "PermissionsBoundary": {
+          "Fn::If": [
+            "HasBoundary",
+            {
+              "Ref": "GatewayRoleBoundaryArn"
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        },
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "bedrock-agentcore.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::If": [
+                      "ExactGatewayKnown",
+                      {
+                        "Ref": "TrustedGatewayArn"
+                      },
+                      {
+                        "Fn::Sub": "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/${GatewayName}-??????????"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "AccorGatewayExecution",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "PolicyConfiguration",
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock-agentcore:GetPolicyEngine"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Engine",
+                      "PolicyEngineArn"
+                    ]
+                  }
+                },
+                {
+                  "Sid": "EvaluateAuthorization",
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock-agentcore:AuthorizeAction",
+                    "bedrock-agentcore:PartiallyAuthorizeActions"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "Engine",
+                        "PolicyEngineArn"
+                      ]
+                    },
+                    {
+                      "Fn::If": [
+                        "ExactGatewayKnown",
+                        {
+                          "Ref": "TrustedGatewayArn"
+                        },
+                        {
+                          "Fn::Sub": "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/${GatewayName}-??????????"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Sid": "DedicatedChatRuntimeOnly",
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock-agentcore:InvokeAgentRuntime"
+                  ],
+                  "Resource": [
+                    {
+                      "Ref": "RuntimeArn"
+                    },
+                    {
+                      "Fn::Sub": "${RuntimeArn}/runtime-endpoint/DEFAULT"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Gateway": {
+      "Type": "AWS::BedrockAgentCore::Gateway",
+      "Properties": {
+        "Name": {
+          "Ref": "GatewayName"
+        },
+        "Description": "IAM-authenticated default-deny Accor HTTP runtime gateway.",
+        "RoleArn": {
+          "Fn::GetAtt": [
+            "GatewayRole",
+            "Arn"
+          ]
+        },
+        "AuthorizerType": "AWS_IAM",
+        "PolicyEngineConfiguration": {
+          "Arn": {
+            "Fn::GetAtt": [
+              "Engine",
+              "PolicyEngineArn"
+            ]
+          },
+          "Mode": "ENFORCE"
+        }
+      }
+    },
+    "RuntimeTarget": {
+      "Type": "AWS::BedrockAgentCore::GatewayTarget",
+      "Properties": {
+        "Name": "AccorConcierge",
+        "GatewayIdentifier": {
+          "Ref": "Gateway"
+        },
+        "Description": "Dedicated chat runtime target",
+        "CredentialProviderConfigurations": [
+          {
+            "CredentialProviderType": "GATEWAY_IAM_ROLE"
+          }
+        ],
+        "TargetConfiguration": {
+          "Http": {
+            "AgentcoreRuntime": {
+              "Arn": {
+                "Ref": "RuntimeArn"
+              },
+              "Qualifier": "DEFAULT",
+              "Schema": {
+                "Source": {
+                  "InlinePayload": "{\"openapi\":\"3.0.0\",\"info\":{\"title\":\"Accor Concierge runtime\",\"version\":\"1.0.0\"},\"paths\":{\"/invocations\":{\"post\":{\"operationId\":\"invokeConcierge\",\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"operation\",\"thread\",\"action\"],\"additionalProperties\":false,\"properties\":{\"operation\":{\"type\":\"string\"},\"thread\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":160},\"owner\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100},\"action\":{\"type\":\"string\"},\"event_id\":{\"type\":\"string\",\"maxLength\":160},\"text\":{\"type\":\"string\",\"maxLength\":8000},\"language\":{\"type\":\"string\",\"enum\":[\"en\",\"fr\"]},\"revision\":{\"type\":\"integer\",\"minimum\":1},\"recipient\":{\"type\":\"string\",\"maxLength\":254},\"confirm_send\":{\"type\":\"boolean\"},\"now\":{\"type\":\"string\"},\"suggestion\":{\"type\":\"object\",\"required\":[\"revision\",\"text\"],\"properties\":{\"revision\":{\"type\":\"integer\",\"minimum\":0},\"text\":{\"type\":\"string\",\"maxLength\":8000}}}}}}}},\"responses\":{\"200\":{\"description\":\"Concierge state or application error\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"properties\":{\"status\":{\"type\":\"string\"},\"draft\":{\"type\":\"string\"},\"error\":{\"type\":\"object\",\"properties\":{\"status\":{\"type\":\"integer\"},\"detail\":{\"type\":\"string\"}}}}}}}}}}}}}"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "GuestPermit": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "DependsOn": "RuntimeTarget",
+      "Properties": {
+        "Name": "GuestPermit",
+        "Description": "Guest web proxy: chat send, status and suggestions only.",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "Engine",
+            "PolicyEngineId"
+          ]
+        },
+        "ValidationMode": "FAIL_ON_ANY_FINDINGS",
+        "EnforcementMode": "ACTIVE",
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Sub": "permit(principal == AgentCore::IamEntity::\"arn:${AWS::Partition}:sts::${AWS::AccountId}:assumed-role/${GuestRoleName}\", action == AgentCore::Action::\"AccorConcierge___POST:/invocations\", resource == AgentCore::Gateway::\"${Gateway.GatewayArn}\") when { context.input.operation == \"web_chat\" && ((context.input.action == \"send\" && context.input has event_id && context.input has text) || context.input.action == \"status\" || (context.input.action == \"suggestions\" && context.input has language)) && !(context.input has recipient) && !(context.input has confirm_send) };"
+            }
+          }
+        }
+      }
+    },
+    "GuestForbidden": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "DependsOn": "RuntimeTarget",
+      "Properties": {
+        "Name": "GuestForbidden",
+        "Description": "Explicitly forbid privileged, commercial or unrelated guest actions.",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "Engine",
+            "PolicyEngineId"
+          ]
+        },
+        "ValidationMode": "FAIL_ON_ANY_FINDINGS",
+        "EnforcementMode": "ACTIVE",
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Sub": "forbid(principal == AgentCore::IamEntity::\"arn:${AWS::Partition}:sts::${AWS::AccountId}:assumed-role/${GuestRoleName}\", action == AgentCore::Action::\"AccorConcierge___POST:/invocations\", resource == AgentCore::Gateway::\"${Gateway.GatewayArn}\") when { !(context.input.operation == \"web_chat\" && ((context.input.action == \"send\" && context.input has event_id && context.input has text) || context.input.action == \"status\" || (context.input.action == \"suggestions\" && context.input has language)) && !(context.input has recipient) && !(context.input has confirm_send)) };"
+            }
+          }
+        }
+      }
+    },
+    "ReviewerPermit": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "DependsOn": "RuntimeTarget",
+      "Properties": {
+        "Name": "ReviewerPermit",
+        "Description": "Separate trusted reviewer: read state, approve, refuse and follow up current revisions.",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "Engine",
+            "PolicyEngineId"
+          ]
+        },
+        "ValidationMode": "FAIL_ON_ANY_FINDINGS",
+        "EnforcementMode": "ACTIVE",
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Sub": "permit(principal == AgentCore::IamEntity::\"arn:${AWS::Partition}:sts::${AWS::AccountId}:assumed-role/${ReviewerRoleName}\", action == AgentCore::Action::\"AccorConcierge___POST:/invocations\", resource == AgentCore::Gateway::\"${Gateway.GatewayArn}\") when { context.input.operation == \"web_chat\" && ((context.input.action == \"status\" && !(context.input has recipient) && !(context.input has confirm_send)) || (context.input has revision && context.input.revision > 0 && ((context.input.action == \"approve\" && (((!(context.input has confirm_send) || !context.input.confirm_send) && !(context.input has recipient)) || (context.input has confirm_send && context.input.confirm_send && context.input has recipient && context.input has text))) || ((context.input.action == \"refuse\" || (context.input.action == \"followup\" && context.input has now)) && !(context.input has recipient) && !(context.input has confirm_send))))) };"
+            }
+          }
+        }
+      },
+      "Condition": "HasReviewer"
+    },
+    "ReleasePermit": {
+      "Type": "AWS::BedrockAgentCore::Policy",
+      "DependsOn": "RuntimeTarget",
+      "Properties": {
+        "Name": "ReleasePermit",
+        "Description": "Release verifier: synthetic status and send only.",
+        "PolicyEngineId": {
+          "Fn::GetAtt": [
+            "Engine",
+            "PolicyEngineId"
+          ]
+        },
+        "ValidationMode": "FAIL_ON_ANY_FINDINGS",
+        "EnforcementMode": "ACTIVE",
+        "Definition": {
+          "Cedar": {
+            "Statement": {
+              "Fn::Sub": "permit(principal == AgentCore::IamEntity::\"arn:${AWS::Partition}:sts::${AWS::AccountId}:assumed-role/${ReleaseRoleName}\", action == AgentCore::Action::\"AccorConcierge___POST:/invocations\", resource == AgentCore::Gateway::\"${Gateway.GatewayArn}\") when { context.input.operation == \"web_chat\" && ((context.input.action == \"send\" && context.input has event_id && context.input has text) || context.input.action == \"status\") && !(context.input has recipient) && !(context.input has confirm_send) };"
+            }
+          }
+        }
+      },
+      "Condition": "HasRelease"
+    },
+    "RuntimeLock": {
+      "Type": "AWS::BedrockAgentCore::ResourcePolicy",
+      "Condition": "AttachRuntimeLock",
+      "DependsOn": [
+        "GuestPermit",
+        "GuestForbidden"
+      ],
+      "Properties": {
+        "ResourceArn": {
+          "Ref": "RuntimeArn"
+        },
+        "Policy": {
+          "Fn::Sub": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"AllowOnlyGatewayRole\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"${GatewayRole.Arn}\"},\"Action\":\"bedrock-agentcore:InvokeAgentRuntime\",\"Resource\":\"${RuntimeArn}\"},{\"Sid\":\"DenyOtherPrincipals\",\"Effect\":\"Deny\",\"Principal\":{\"AWS\":\"*\"},\"Action\":\"bedrock-agentcore:InvokeAgentRuntime\",\"Resource\":\"${RuntimeArn}\",\"Condition\":{\"ArnNotEquals\":{\"aws:PrincipalArn\":\"${GatewayRole.Arn}\"}}}]}"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "GatewayArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Gateway",
+          "GatewayArn"
+        ]
+      }
+    },
+    "GatewayId": {
+      "Value": {
+        "Ref": "Gateway"
+      }
+    },
+    "GatewayEndpoint": {
+      "Value": {
+        "Fn::Sub": "${Gateway.GatewayUrl}/AccorConcierge"
+      }
+    },
+    "GatewayRoleArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "GatewayRole",
+          "Arn"
+        ]
+      }
+    },
+    "PolicyEngineArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Engine",
+          "PolicyEngineArn"
+        ]
+      }
+    },
+    "RuntimeLockEnabled": {
+      "Value": {
+        "Ref": "LockRuntime"
+      }
+    },
+    "CallerIdentityPolicy": {
+      "Value": {
+        "Fn::Sub": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"bedrock-agentcore:InvokeGateway\",\"Resource\":\"${Gateway.GatewayArn}\"}]}"
+      },
+      "Description": "Grant this exact gateway invocation permission to each approved caller in its own IAM role and permission boundary."
+    }
+  }
+}

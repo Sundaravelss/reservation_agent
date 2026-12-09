@@ -92,12 +92,15 @@ def web_chat(payload):
     if (not isinstance(action, str) or action not in models or not isinstance(thread, str)
             or not thread.strip() or len(thread) > 160):
         raise HTTPException(422, "Action ou dossier invalide.")
-    data = {k: v for k, v in payload.items() if k not in {"operation", "thread", "action"}}
+    owner = payload.get("owner")
+    if owner is not None and (not isinstance(owner, str) or not 1 <= len(owner) <= 100):
+        raise HTTPException(422, "Session invalide.")
+    data = {k: v for k, v in payload.items() if k not in {"operation", "thread", "action", "owner"}}
     try:
         request = models[action].model_validate(data)
     except ValidationError:
         raise HTTPException(422, "Corps de requête invalide.") from None
-    return apply(thread, action, default_db="/tmp/accor-agentcore-chat.sqlite", **request.model_dump())
+    return apply(thread, action, default_db="/tmp/accor-agentcore-chat.sqlite", owner=owner, **request.model_dump())
 
 
 @app.post("/invocations")

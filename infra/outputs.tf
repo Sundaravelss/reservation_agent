@@ -21,3 +21,11 @@ output "flow_arn" {
 output "worker_name" {
   value = aws_lambda_function.worker.function_name
 }
+
+output "chat_runtime_id" {
+  value = try(aws_bedrockagentcore_agent_runtime.chat[0].agent_runtime_id, null)
+}
+
+output "chat_runtime_arn" {
+  value = try(aws_bedrockagentcore_agent_runtime.chat[0].agent_runtime_arn, null)
+}

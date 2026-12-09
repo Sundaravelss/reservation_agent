@@ -48,7 +48,8 @@ def test_model_usage_records_only_returned_counters_and_redacts_errors(monkeypat
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     monkeypatch.setattr(telemetry, "tracer", provider.get_tracer("test"))
     telemetry.model_call("test-model", lambda: {
-        "usage": {"inputTokens": 10, "outputTokens": 0}, "ResponseMetadata": {"RetryAttempts": 1}})
+        "usage": {"inputTokens": 10, "outputTokens": 0}, "ResponseMetadata": {"RetryAttempts": 1}},
+        request_bytes=123, max_tokens=256)
     def fail():
         raise TimeoutError("sensitive customer content")
     with pytest.raises(TimeoutError):
@@ -57,7 +58,38 @@ def test_model_usage_records_only_returned_counters_and_redacts_errors(monkeypat
     assert success.attributes["gen_ai.usage.output_tokens"] == 0
     assert "gen_ai.usage.cache_read.input_tokens" not in success.attributes
     assert success.attributes["accor.retry_count"] == 1
+    assert success.attributes["accor.request.payload_bytes"] == 123
+    assert success.attributes["gen_ai.request.max_tokens"] == 256
     assert failed.status.status_code.name == "ERROR"
     assert failed.attributes["error.type"] == "TimeoutError"
     assert "sensitive customer content" not in failed.to_json()
     provider.shutdown()
+
+
+def test_langfuse_secret_never_blocks_request_on_unavailable_export(monkeypatch, capsys):
+    from meetings_agent import telemetry
+
+    monkeypatch.setenv("ACCOR_LANGFUSE_SECRET_ARN", "fixture-secret")
+    def unavailable(_):
+        raise RuntimeError("private credential")
+    monkeypatch.setattr(telemetry, "langfuse_destination", unavailable)
+    telemetry.configure_runtime_export()
+    assert "RuntimeError" in capsys.readouterr().out
+    assert telemetry.model_call("test", lambda: {"usage": {}}) == {"usage": {}}
+
+
+def test_langfuse_secret_uses_https_and_auth_header(monkeypatch):
+    import boto3
+    from meetings_agent import telemetry
+
+    values = {"base_url": "https://langfuse.invalid", "public_key": "pk", "secret_key": "sk"}
+    class Secrets:
+        def get_secret_value(self, **kwargs):
+            return {"SecretString": json.dumps(values)}
+    monkeypatch.setattr(boto3, "client", lambda *a, **kw: Secrets())
+    endpoint, headers = telemetry.langfuse_destination("fixture")
+    assert endpoint == "https://langfuse.invalid/api/public/otel/v1/traces"
+    assert headers["Authorization"] == "Basic cGs6c2s="
+    values["base_url"] = "http://langfuse.invalid"
+    with pytest.raises(ValueError):
+        telemetry.langfuse_destination("fixture")

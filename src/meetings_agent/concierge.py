@@ -1,6 +1,7 @@
 """Offline concierge for a fictional hotel portfolio. No outbound integrations."""
 from datetime import date, timedelta
 from importlib.resources import files
+from .language import ambiguous_numeric_date
 import json
 import re
 import unicodedata
@@ -18,6 +19,9 @@ MONTHS = dict((word, i) for i, words in enumerate(
     ("january janvier", "february fevrier", "march mars", "april avril", "may mai", "june juin",
      "july juillet", "august aout", "september septembre", "october octobre", "november novembre",
      "december decembre"), 1) for word in words.split())
+MONTHS.update({word: month for month, words in enumerate(
+    ("jan janv", "feb fev fevr", "mar", "apr avr", "", "jun", "jul juil", "aug",
+     "sep sept", "oct", "nov", "dec"), 1) for word in words.split()})
 MONTH = "(?:" + "|".join(MONTHS) + ")"
 NUMBER_WORDS = dict((word, i) for i, words in enumerate(
     ("one un une", "two deux", "three trois", "four quatre", "five cinq", "six", "seven sept",
@@ -40,6 +44,19 @@ def folded(text):
 
 
 def dates_in(text, today):
+    text = folded(text)
+    text = re.sub(rf"\b({MONTH})\.(?=\s)", r"\1", text)
+    # Convert unambiguous numeric dates; never guess day/month order.
+    numeric = r"\b(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})\b"
+    for token in re.finditer(numeric, text):
+        if ambiguous_numeric_date(token[0]):
+            return []
+        a, b, year = int(token[1]), int(token[3]), int(token[4])
+        month, day = (b, a) if a > 12 else (a, b)
+        try:
+            text = text.replace(token[0], date(year, month, day).isoformat(), 1)
+        except ValueError:
+            return []
     found = []
     # Expand compact ranges before parsing the two dates independently.
     text = re.sub(rf"\b(\d{{1,2}})\s*(?:to|au|[-–])\s*(\d{{1,2}})\s+({MONTH})(?:\s+(20\d\d))?",
@@ -304,6 +321,18 @@ def group_reply(ctx, fr, intake, compare=False, question=""):
     else:
         lines.append("Aucun établissement du catalogue ne répond à l’ensemble de ces critères pour toutes les nuits."
                      if fr else "No single property in the demo catalogue fits these requirements across every night.")
+    if not offers and not compare:
+        # Try nearby dates with exactly the same guest count and requirements.
+        arrival = date.fromisoformat(ctx["date"])
+        for offset in range(1, 15):
+            shifted = dict(ctx, date=(arrival + timedelta(days=offset)).isoformat())
+            alternatives = [offer for prop in PROPERTIES if prop["city"] == ctx["city"]
+                            if (offer := group_offer(prop, shifted))]
+            if alternatives:
+                best = min(alternatives, key=lambda offer: offer["total_eur"])
+                lines.append((f"Alternative indicative : {best['arrival']} – {best['departure']}, {best['hotel']} — {best['total_eur']} € (hébergement)."
+                              if fr else f"Indicative alternative: {best['arrival']} – {best['departure']}, {best['hotel']} — €{best['total_eur']} (lodging)."))
+                break
     if intake:
         ctx["intake"] = True
     if not compare and (ctx.get("intake") or not offers):
@@ -325,9 +354,15 @@ def group_reply(ctx, fr, intake, compare=False, question=""):
             "status": "awaiting_approval" if held else "indicative_sent"}
 
 
-def answer(text: str, language: str, context: dict | None = None, *, today: date | None = None, guest_text: str | None = None):
+def answer(text: str, language: str, context: dict | None = None, *, today: date | None = None, guest_text: str | None = None, normalized: dict | None = None):
     """Return a reply, checkpointable context and routing status, or defer to meetings."""
     ctx = dict(context or {})
+    for key in (normalized or {}).get("invalid_fields", []):
+        if key in {"guests", "nights", "time", "city"}:
+            ctx.pop(key, None)
+            ctx.pop("offered", None)
+        if key == "nights":
+            ctx.pop("departure", None)
     plain = folded(text.strip())
     fr = language == "fr"
     today = today or date.today()
@@ -349,16 +384,21 @@ def answer(text: str, language: str, context: dict | None = None, *, today: date
     large_count = re.search(r"\b(\d{1,5})\s+(?:guests?|people|persons?|personnes?|attendees?|participants?|adultes?)\b", source)
     if not large_count:
         large_count = re.search(r"\b(?:group of|groupe de|party of|nous serons)\s+(\d{1,5})\b", source)
-    large = bool(large_count and int(large_count[1]) >= 7)
-    overnight = re.search(r"overnight|\bstay\b|lodging|accommodation|bedrooms?|room block|sleeping rooms?|hebergement|chambres?|sejour|nuits?|nights?", source)
+    large = bool(large_count and int(large_count[1]) >= 7 or (normalized or {}).get("guests", 0) >= 7)
+    overnight = re.search(r"overnight|residentiel|residential|\bstay\b|lodging|accommodation|bedrooms?|room block|sleeping rooms?|hebergement|chambres?|sejour|nuits?|nights?", source)
     meeting = re.search(r"\b(meetings?|seminars?|seminaires?|reunions?|conference|salle|banquet|event space|for our event|pour notre evenement)\b", plain)
     group = bool(ctx.get("group") or intake or large or re.search(r"room block|group stay|group lodging|sejour de groupe|bloc de chambres", source))
-    if meeting and not (group and (overnight or ctx.get("service") == "stay")):
+    lodging_requested = group and (overnight or ctx.get("service") == "stay" or (normalized or {}).get("service") == "stay")
+    # A residential group needs accommodation even when the model classified
+    # the attached meeting-room requirement as the primary service.
+    if ((normalized or {}).get("service") == "meeting" or meeting) and not lodging_requested:
         return None
     explicit = next((name for name, pattern in SERVICES.items() if re.search(rf"\b(?:{pattern})\b", plain)), None)
     if group and (overnight or intake or ctx.get("service") == "stay" or not explicit and not meeting and (ctx.get("city") or
             re.search(r"\b(group|groupe|guests|block)\b", source) and dates_in(source, today))):
         explicit = "stay"
+    if normalized and normalized.get("service") in SERVICES:
+        explicit = normalized["service"]
     if re.search(r"what can you do|how can you help|que (?:pouvez|peux).{0,6}faire", current):
         return reply("I can compare hotel stays and group room blocks, find meeting spaces, restaurants or spa treatments, and help prepare a request for the hotel team. Which city or service do you have in mind?",
                      "Je peux comparer des séjours et des blocs de chambres, rechercher des salles, restaurants ou spas et préparer votre demande pour l’équipe. Quelle ville ou prestation vous intéresse ?")
@@ -419,7 +459,7 @@ def answer(text: str, language: str, context: dict | None = None, *, today: date
         if intake:
             ctx["intake"] = True
         group_requirements(ctx, source, rooming)
-        if large_count and (not ctx.get("guests") or not meeting and not re.search(r"dinner|dining|repas|meal", current)):
+        if normalized is None and large_count and (not ctx.get("guests") or not meeting and not re.search(r"dinner|dining|repas|meal", current)):
             ctx["guests"] = int(large_count[1])
     if service not in SERVICES:
         if re.search(r"\b(hello|hi|bonjour|salut|help|aide|reservation|book|reserver|services|concierge)\b", plain):
@@ -455,7 +495,7 @@ def answer(text: str, language: str, context: dict | None = None, *, today: date
         ctx["asked"] = "city"
         return reply("Indicative nightly starting rates:\n" + "\n".join(lines) + "\nWhich city should I check?",
                      "Tarifs indicatifs par nuit, à partir de :\n" + "\n".join(lines) + "\nQuelle ville souhaitez-vous explorer ?", "awaiting_details")
-    city = cities[-1] if cities else None
+    city = (normalized or {}).get("city") or (cities[-1] if cities else None)
     if city:
         ctx["city"] = city
     elif asked == "city" or re.search(r"\b(?:london|rome|berlin|madrid|new york|londres)\b", plain):
@@ -481,74 +521,112 @@ def answer(text: str, language: str, context: dict | None = None, *, today: date
         places = "\n".join("• " + listing for listing in listings)
         return reply(f"In our demo catalogue for {ctx['city']}:\n{places}\nWhat date would suit you?",
                      f"Dans notre catalogue de démonstration à {ctx['city']} :\n{places}\nQuelle date vous conviendrait ?", "awaiting_details")
-    dates = dates_in(plain, today)
-    if dates and dates[0] < today:
-        ctx.pop("date", None)
-        return ask("date")
-    if dates:
-        ctx["date"] = dates[0].isoformat()
-        if service == "stay" and len(dates) > 1:
-            ctx["nights"] = (dates[-1] - dates[0]).days
-    elif re.search(rf"\b{MONTH}\b|\b\d{{1,4}}[/.-]\d{{1,2}}[/.-]\d{{1,4}}\b", plain):
-        ctx.pop("date", None)
-        return ask("date")
-    guests = re.search(r"\b(\d+)\s+(?:people|persons?|personnes?|guests?|adults?|adultes?|convives?|couverts?)\b", plain)
-    if not guests:
-        guests = re.search(r"\b(?:for|pour|party of|table of|table de) (\d+)\b(?!\s*(?:nights?|nuits?|jours?|days?|[:h]|am|pm|p\.?m|a\.?m))", plain)
-    adults = re.search(r"\b(\d+)\s+(?:adults?|adultes?)\b", plain)
-    children = re.search(r"\b(\d+)\s+(?:kids?|children|child|enfants?)\b", plain)
+    if normalized is not None:
+        # The agent's typed memory update is authoritative; only ISO dates
+        # and validated bounds cross this boundary. No natural-language parse.
+        if normalized.get("date_status") == "uncertain":
+            for key in ("date", "nights", "departure", "date_evidence"):
+                ctx.pop(key, None)
+        if normalized.get("date_status") == "set":
+            ctx["date"] = normalized["date"]
+            if normalized.get("date_evidence"):
+                ctx["date_evidence"] = normalized["date_evidence"]
+            if "nights" in normalized:
+                ctx["nights"] = normalized["nights"]
+    else:
+        # The guest's explicit dates take precedence over model paraphrases.
+        date_pattern = rf"\b{MONTH}\b|\b\d{{1,4}}[/.-]\d{{1,2}}[/.-]\d{{1,4}}\b"
+        original_dates = dates_in(current, today)
+        dates = original_dates if original_dates or re.search(date_pattern, current) else dates_in(plain, today)
+        if dates and (dates[0] < today or len(dates) > 2 or len(dates) == 2 and dates[1] <= dates[0]):
+            for key in ("date", "nights", "departure", "date_evidence"):
+                ctx.pop(key, None)
+            return ask("date")
+        if dates:
+            ctx["date"] = dates[0].isoformat()
+            if service == "stay" and len(dates) > 1:
+                ctx["nights"] = (dates[-1] - dates[0]).days
+        elif re.search(date_pattern, source):
+            for key in ("date", "nights", "departure", "date_evidence"):
+                ctx.pop(key, None)
+            return ask("date")
     # "Up to six guests" is a capacity requirement. Only monetary amounts are budgets.
     budget = re.search(r"\b(?:under|below|up to|max(?:imum)?|budget(?: of| de)?|moins de|jusqu.a)\s*"
                        r"(?:€\s*(\d{1,7})\b|(\d{1,7})\s*(?:€|eur(?:os?)?\b))", plain)
     if budget:
         ctx["budget_eur"] = int(budget[1] or budget[2])
-    if not guests:
-        guests = re.search(r"\b(\d+)\s+(?:of us|d.entre nous)\b", plain)
-    nights = re.search(r"\b(\d+)\s*(?:nights?|nuits?)\b", plain)
-    if guests and not (ctx.get("group") and ctx.get("guests") and
-                       re.search(r"(?:(?:meeting|dinner|lunch|repas|reunion) (?:space )?(?:for|pour))", plain)):
-        ctx["guests"] = int(guests[1])
-    if adults and children:
-        ctx["guests"] = int(adults[1]) + int(children[1])
-    if nights:
-        ctx["nights"] = int(nights[1])
-    if asked in {"nights", "guests"} and plain.strip(". !").isdigit():
-        ctx[asked] = int(plain.strip(". !"))
-    time = clock_time(plain, asked)
-    if time:
-        ctx["time"] = time
+    if normalized is None:
+        guests = re.search(r"\b(\d+)\s+(?:people|persons?|personnes?|guests?|adults?|adultes?|convives?|couverts?)\b", plain)
+        if not guests:
+            guests = re.search(r"\b(?:for|pour|party of|table of|table de) (\d+)\b(?!\s*(?:nights?|nuits?|jours?|days?|[:h]|am|pm|p\.?m|a\.?m))", plain)
+        adults = re.search(r"\b(\d+)\s+(?:adults?|adultes?)\b", plain)
+        children = re.search(r"\b(\d+)\s+(?:kids?|children|child|enfants?)\b", plain)
+        if not guests:
+            guests = re.search(r"\b(\d+)\s+(?:of us|d.entre nous)\b", plain)
+        nights = re.search(r"\b(\d+)\s*(?:nights?|nuits?)\b", plain)
+        if guests and not (ctx.get("group") and ctx.get("guests") and
+                           re.search(r"(?:(?:meeting|dinner|lunch|repas|reunion) (?:space )?(?:for|pour))", plain)):
+            ctx["guests"] = int(guests[1])
+        if adults and children:
+            ctx["guests"] = int(adults[1]) + int(children[1])
+        if nights:
+            ctx["nights"] = int(nights[1])
+        if asked in {"nights", "guests"} and plain.strip(". !").isdigit():
+            ctx[asked] = int(plain.strip(". !"))
+        time = clock_time(plain, asked)
+        if time:
+            ctx["time"] = time
+    else:
+        for key in ("guests", "nights", "time"):
+            if key in normalized:
+                ctx[key] = normalized[key]
     for field in ("city", "date", "nights" if service == "stay" else "time", "guests"):
         if not ctx.get(field) or field == "nights" and not 1 <= ctx[field] <= 365:
             return ask(field)
     ctx.pop("asked", None)
+    if service == "stay":
+        ctx["departure"] = (date.fromisoformat(ctx["date"]) + timedelta(days=ctx["nights"])).isoformat()
     if service == "stay" and (ctx.get("group") or ctx["guests"] >= 7):
         group_requirements(ctx, source, rooming)
         return group_reply(ctx, fr, intake, compare, current)
-    options = []
-    for prop in PROPERTIES:
-        if prop["city"] != ctx["city"]:
-            continue
-        if service == "stay":
-            for name, capacity, rate in prop["rooms"]:
-                if (capacity >= ctx["guests"] and rate <= ctx.get("budget_eur", rate)
-                        and room_stock(prop, name, ctx["date"], ctx["nights"]) > 0):
-                    total = rate * ctx["nights"]
-                    options.append(f"{prop['name']} · {name} — {total} €")
-        else:
-            offering = prop.get(service)
-            if offering:
-                name, seats, start, end, rate = offering
-                if seats >= ctx["guests"] and start <= ctx["time"] < end and rate <= ctx.get("budget_eur", rate):
-                    unit = ("menu indicatif" if fr else "sample menu") if service == "restaurant" else ("soin de 60 min" if fr else "60-minute treatment")
-                    duration = 60 if service == "spa" else 90
-                    if (minutes(ctx["time"]) + duration > minutes(end)
-                            or blocked(name, ctx["date"], time=ctx["time"], duration=duration)):
-                        continue
-                    options.append(f"{name} · {prop['name']} — {unit} {rate} €")
+    def matching_options(ctx):
+        options = []
+        for prop in PROPERTIES:
+            if prop["city"] != ctx["city"]:
+                continue
+            if service == "stay":
+                for name, capacity, rate in prop["rooms"]:
+                    if (capacity >= ctx["guests"] and rate <= ctx.get("budget_eur", rate)
+                            and room_stock(prop, name, ctx["date"], ctx["nights"]) > 0):
+                        total = rate * ctx["nights"]
+                        options.append(f"{prop['name']} · {name} — {total} €")
+            else:
+                offering = prop.get(service)
+                if offering:
+                    name, seats, start, end, rate = offering
+                    if seats >= ctx["guests"] and start <= ctx["time"] < end and rate <= ctx.get("budget_eur", rate):
+                        unit = ("menu indicatif" if fr else "sample menu") if service == "restaurant" else ("soin de 60 min" if fr else "60-minute treatment")
+                        duration = 60 if service == "spa" else 90
+                        if (minutes(ctx["time"]) + duration > minutes(end)
+                                or blocked(name, ctx["date"], time=ctx["time"], duration=duration)):
+                            continue
+                        options.append(f"{name} · {prop['name']} — {unit} {rate} €")
+        return options
+
+    options = matching_options(ctx)
     if not options:
         ctx.pop("offered", None)
-        return reply("The demo catalogue has no matching option. Would you like to try another time, party size or city?",
-                     "Le catalogue de démonstration ne propose pas d’option correspondante. Souhaitez-vous changer d’horaire, d’effectif ou de ville ?")
+        en = "The demo catalogue has no matching option for the requested date and criteria."
+        french = "Le catalogue de démonstration ne propose pas d’option correspondante pour cette date et ces critères."
+        arrival = date.fromisoformat(ctx["date"])
+        for offset in range(1, 15):
+            alternate = dict(ctx, date=(arrival + timedelta(days=offset)).isoformat())
+            if matches := matching_options(alternate):
+                en += f" Indicative alternative: {alternate['date']} — {matches[0]}."
+                french += f" Alternative indicative : {alternate['date']} — {matches[0]}."
+                break
+        return reply(en + " Would you like to change the date, time, party size or city?",
+                     french + " Souhaitez-vous changer de date, d’horaire, d’effectif ou de ville ?")
     if ctx.pop("requested", False):
         ctx["offered"] = True
         return reply(f"The team can review your {service} request for {ctx['guests']} in {ctx['city']} on {ctx['date']}. No reservation has been made.",

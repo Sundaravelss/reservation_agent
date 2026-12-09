@@ -1,14 +1,82 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: Password-protected Meetings demo web proxy for the dedicated AgentCore chat runtime.
 Parameters:
+  WebImageUri:
+    Type: String
+    AllowedPattern: '^[0-9]{12}[.]dkr[.]ecr[.][a-z0-9-]+[.]amazonaws[.]com/accor-meetings-chat-web@sha256:[0-9a-f]{64}$'
+  KeepLegacyZip:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  LegacyWebCodeBucket:
+    Type: String
+    Default: "unused"
+  LegacyWebCodeKey:
+    Type: String
+    Default: "unused"
+  UseImageMailConsumer:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
   RuntimeArn:
     Type: String
+  GatewayArn:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^arn:aws:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:gateway/[A-Za-z0-9-]+$'
+  GatewayEndpoint:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^https://[a-z0-9-]+\.gateway\.bedrock-agentcore\.[a-z0-9-]+\.amazonaws\.com/AccorConcierge$'
+  GraphReadSecretArn:
+    Type: String
+    Default: ""
+  GraphIntakeSecretArn:
+    Type: String
+    Default: ""
   PermissionsBoundaryArn:
     Type: String
     Default: ""
+Rules:
+  LegacyArtifactConfiguration:
+    RuleCondition: !Equals [!Ref KeepLegacyZip, "true"]
+    Assertions:
+      - Assert: !And [!Not [!Equals [!Ref LegacyWebCodeBucket, "unused"]], !Not [!Equals [!Ref LegacyWebCodeKey, "unused"]]]
+        AssertDescription: Retaining the legacy ZIP requires the previous S3 code location.
+  GatewayConfiguration:
+    Assertions:
+      - Assert: !Equals [!Equals [!Ref GatewayArn, ""], !Equals [!Ref GatewayEndpoint, ""]]
+        AssertDescription: GatewayArn and GatewayEndpoint must be configured together.
 Conditions:
+  LegacyEnabled: !Equals [!Ref KeepLegacyZip, "true"]
+  ImageConsumer: !Or [!Equals [!Ref KeepLegacyZip, "false"], !Equals [!Ref UseImageMailConsumer, "true"]]
+  GatewayEnabled: !Not [!Equals [!Ref GatewayArn, ""]]
+  GraphEnabled: !And [!Not [!Equals [!Ref GraphReadSecretArn, ""]], !Not [!Equals [!Ref GraphIntakeSecretArn, ""]]]
   HasBoundary: !Not [!Equals [!Ref PermissionsBoundaryArn, ""]]
 Resources:
+  FailedMail:
+    Type: AWS::SQS::Queue
+    Condition: GraphEnabled
+    Properties:
+      QueueName: accor-meetings-chat-mail-failed
+      MessageRetentionPeriod: 1209600
+  MailQueue:
+    Type: AWS::SQS::Queue
+    Condition: GraphEnabled
+    Properties:
+      QueueName: accor-meetings-chat-mail
+      VisibilityTimeout: 990
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FailedMail.Arn
+        maxReceiveCount: 3
+  MailConsumer:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: GraphEnabled
+    Properties:
+      EventSourceArn: !GetAtt MailQueue.Arn
+      FunctionName: !If [ImageConsumer, !Ref ImageProxy, !Ref Proxy]
+      BatchSize: 1
+      ScalingConfig: {MaximumConcurrency: 2}
   Password:
     Type: AWS::SecretsManager::Secret
     Properties:
@@ -17,6 +85,13 @@ Resources:
         SecretStringTemplate: '{"username":"demo"}'
         GenerateStringKey: password
         PasswordLength: 32
+        ExcludePunctuation: true
+  SessionSigningKey:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: /accor/meetings/chat-web/session-signing
+      GenerateSecretString:
+        PasswordLength: 48
         ExcludePunctuation: true
   Role:
     Type: AWS::IAM::Role
@@ -33,42 +108,70 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              - Effect: Allow
-                Action: bedrock-agentcore:InvokeAgentRuntime
-                Resource: [!Ref RuntimeArn, !Sub "${RuntimeArn}/runtime-endpoint/DEFAULT"]
+              - !If
+                - GraphEnabled
+                - Effect: Allow
+                  Action: [sqs:SendMessage, sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                  Resource: !GetAtt MailQueue.Arn
+                - !Ref "AWS::NoValue"
+              - !If
+                - GraphEnabled
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: [!Ref GraphReadSecretArn, !Ref GraphIntakeSecretArn]
+                - !Ref "AWS::NoValue"
+              - !If
+                - GatewayEnabled
+                - Effect: Allow
+                  Action: bedrock-agentcore:InvokeGateway
+                  Resource: !Ref GatewayArn
+                - Effect: Allow
+                  Action: bedrock-agentcore:InvokeAgentRuntime
+                  Resource: [!Ref RuntimeArn, !Sub "${RuntimeArn}/runtime-endpoint/DEFAULT"]
               - Effect: Allow
                 Action: secretsmanager:GetSecretValue
-                Resource: !Ref Password
+                Resource: [!Ref Password, !Ref SessionSigningKey]
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt Logs.Arn
+                Resource: [!GetAtt ImageLogs.Arn, !If [LegacyEnabled, !GetAtt Logs.Arn, !Ref "AWS::NoValue"]]
   Logs:
     Type: AWS::Logs::LogGroup
+    Condition: LegacyEnabled
     Properties:
       LogGroupName: /aws/lambda/accor-meetings-chat-web
       RetentionInDays: 14
   Proxy:
     Type: AWS::Lambda::Function
+    Condition: LegacyEnabled
     Properties:
       FunctionName: accor-meetings-chat-web
       Architectures: [arm64]
       Runtime: python3.13
       Handler: web_proxy.handler
       Role: !GetAtt Role.Arn
-      Code: ../../dist/web.zip
+      Code:
+        S3Bucket: !Ref LegacyWebCodeBucket
+        S3Key: !Ref LegacyWebCodeKey
       MemorySize: 256
       Timeout: 165
       Environment:
         Variables:
           RUNTIME_ARN: !Ref RuntimeArn
+          ACCOR_GATEWAY_ENDPOINT: !Ref GatewayEndpoint
+          GRAPH_READ_SECRET: !Ref GraphReadSecretArn
+          GRAPH_INTAKE_SECRET: !Ref GraphIntakeSecretArn
+          GRAPH_QUEUE_URL: !If [GraphEnabled, !Ref MailQueue, ""]
           AUTH_SECRET: !Ref Password
+          SESSION_SECRET: !Ref SessionSigningKey
   URL:
     Type: AWS::Lambda::Url
+    Condition: LegacyEnabled
     Properties:
       TargetFunctionArn: !GetAtt Proxy.Arn
       AuthType: NONE
   AllowURL:
     Type: AWS::Lambda::Permission
+    Condition: LegacyEnabled
     Properties:
       FunctionName: !Ref Proxy
       Action: lambda:InvokeFunctionUrl
@@ -76,13 +179,63 @@ Resources:
       Principal: "*"
   AllowOnlyViaURL:
     Type: AWS::Lambda::Permission
+    Condition: LegacyEnabled
     Properties:
       FunctionName: !Ref Proxy
       Action: lambda:InvokeFunction
       InvokedViaFunctionUrl: true
       Principal: "*"
+  ImageLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/accor-meetings-chat-web-image
+      RetentionInDays: 14
+  ImageProxy:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: accor-meetings-chat-web-image
+      Architectures: [arm64]
+      PackageType: Image
+      Role: !GetAtt Role.Arn
+      Code:
+        ImageUri: !Ref WebImageUri
+      MemorySize: 256
+      Timeout: 165
+      Environment:
+        Variables:
+          RUNTIME_ARN: !Ref RuntimeArn
+          ACCOR_GATEWAY_ENDPOINT: !Ref GatewayEndpoint
+          GRAPH_READ_SECRET: !Ref GraphReadSecretArn
+          GRAPH_INTAKE_SECRET: !Ref GraphIntakeSecretArn
+          GRAPH_QUEUE_URL: !If [GraphEnabled, !Ref MailQueue, ""]
+          AUTH_SECRET: !Ref Password
+          SESSION_SECRET: !Ref SessionSigningKey
+  ImageURL:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt ImageProxy.Arn
+      AuthType: NONE
+  ImageAllowURL:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ImageProxy
+      Action: lambda:InvokeFunctionUrl
+      FunctionUrlAuthType: NONE
+      Principal: "*"
+  ImageAllowOnlyViaURL:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ImageProxy
+      Action: lambda:InvokeFunction
+      InvokedViaFunctionUrl: true
+      Principal: "*"
 Outputs:
   WebURL:
+    Value: !GetAtt ImageURL.FunctionUrl
+  LegacyWebURL:
+    Condition: LegacyEnabled
     Value: !GetAtt URL.FunctionUrl
   LoginSecret:
     Value: !Ref Password
+  ProxyRoleName:
+    Value: !Ref Role

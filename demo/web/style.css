@@ -122,7 +122,7 @@ select {min-height:44px;border:0;color:var(--muted);background:white;font-size:1
 .selected-offer {border-color:var(--navy);background:#f3f4f8}
 
 #email-actions {border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
-#recipient {max-width:100%;padding:8px;color:var(--navy);background:white;border:1px solid #bcb7aa;border-radius:6px}
+#recipient {width:100%;max-width:100%;padding:8px;color:var(--navy);background:white;border:1px solid #bcb7aa;border-radius:6px}
 #review .send-consent {display:flex;align-items:baseline;gap:6px;margin:12px 0 0}
 #confirm-email {flex:none}
 #review #send-email {background:var(--navy);color:white}

@@ -56,14 +56,12 @@ resource "aws_s3_bucket_versioning" "artifacts" {
   }
 }
 
-resource "aws_s3_object" "bootstrap" {
-  bucket      = aws_s3_bucket_versioning.artifacts.bucket
-  key         = "meetings-agent/bootstrap.zip"
-  source      = "${path.module}/../dist/runtime.zip"
-  source_hash = filesha256("${path.module}/../dist/runtime.zip")
-  # Later revisions are uploaded under content-addressed keys by release_runtime.py.
+# Migration: stop managing the old deployment ZIP without deleting it, so any
+# previously deployed AgentCore version can still be restored.
+removed {
+  from = aws_s3_object.bootstrap
   lifecycle {
-    ignore_changes = [source_hash]
+    destroy = false
   }
 }
 
@@ -73,19 +71,11 @@ resource "aws_bedrockagentcore_agent_runtime" "meetings" {
   environment_variables = merge(local.model_environment, {
     ENGINE                = var.engine
     ENABLE_CASE_SIMULATOR = var.enable_case_simulator ? "1" : "0"
-  })
+  }, local.runtime_telemetry_environment)
 
   agent_runtime_artifact {
-    code_configuration {
-      code {
-        s3 {
-          bucket     = aws_s3_object.bootstrap.bucket
-          prefix     = aws_s3_object.bootstrap.key
-          version_id = aws_s3_object.bootstrap.version_id
-        }
-      }
-      entry_point = ["runtime.py"]
-      runtime     = "PYTHON_3_12"
+    container_configuration {
+      container_uri = var.runtime_image_uri
     }
   }
   protocol_configuration {

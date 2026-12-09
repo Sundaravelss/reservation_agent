@@ -6,10 +6,13 @@ import json
 import os
 import re
 import time
+from functools import lru_cache
 from pathlib import Path
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs
-from uuid import UUID
+from uuid import UUID, uuid4
+
+from demo import graph_intake
 
 import boto3
 from botocore.config import Config
@@ -28,6 +31,21 @@ agent = boto3.client("bedrock-agentcore", config=Config(
     connect_timeout=3, read_timeout=145, retries={"total_max_attempts": 1}))
 secrets = boto3.client("secretsmanager", config=Config(connect_timeout=3, read_timeout=5))
 auth_cache = (0.0, "")
+session_cache = (0.0, "")
+GUEST_GATEWAY_ACTIONS = frozenset({"send", "status", "suggestions"})
+
+
+@lru_cache(maxsize=1)
+def gateway_client(endpoint):
+    """Only send signed requests to the configured AgentCore Gateway target."""
+    match = re.fullmatch(
+        r"https://[a-z0-9-]+\.gateway\.bedrock-agentcore\.([a-z0-9-]+)\.amazonaws\.com/AccorConcierge",
+        endpoint,
+    )
+    if not match:
+        raise ValueError("Invalid AgentCore Gateway endpoint configuration.")
+    return boto3.client("bedrock-agentcore", endpoint_url=endpoint, region_name=match[1],
+                        config=Config(connect_timeout=3, read_timeout=145, retries={"total_max_attempts": 1}))
 
 
 # Function URLs remap WWW-Authenticate. Browsers sign in using a first-party form.
@@ -53,27 +71,43 @@ def login_token():
     return auth_cache[1]
 
 
-def session_cookie(expires):
-    signature = hmac.digest(login_token().encode(), f"chat-session-{expires}".encode(), "sha256").hex()
-    return f"{expires}.{signature}"
+def session_key():
+    global session_cache
+    if time.monotonic() >= session_cache[0]:
+        # The demo password is shared with users, so it cannot sign session identities.
+        key = secrets.get_secret_value(SecretId=os.environ["SESSION_SECRET"])["SecretString"]
+        if not isinstance(key, str) or len(key) < 32:
+            raise ValueError("Invalid session configuration.")
+        session_cache = (time.monotonic() + 60, key)
+    return session_cache[1]
+
+
+def session_cookie(expires, subject=None):
+    subject = subject or uuid4().hex
+    value = f"{expires}.{subject}"
+    signature = hmac.digest(session_key().encode(), value.encode(), "sha256").hex()
+    return f"{value}.{signature}"
 
 
 def authenticated(event):
-    scheme, _, token = event.get("headers", {}).get("authorization", "").partition(" ")
-    if scheme.lower() == "basic" and 0 < len(token) <= 1024:
-        return hmac.compare_digest(token.encode(), login_token().encode())
     cookies = SimpleCookie()
     try:
         cookies.load("; ".join(event.get("cookies", [])))
     except CookieError:
-        return False
+        return None
     if "chat_session" in cookies:
         value = cookies["chat_session"].value
-        if re.fullmatch(r"[0-9]{10}\.[0-9a-f]{64}", value):
-            expires = int(value[:10])
-            if time.time() < expires:
-                return hmac.compare_digest(value, session_cookie(expires))
-    return False
+        if re.fullmatch(r"[0-9]{10}\.[0-9a-f]{32}\.[0-9a-f]{64}", value):
+            expires, subject, _ = value.split(".")
+            if time.time() < int(expires) and hmac.compare_digest(value, session_cookie(int(expires), subject)):
+                return "browser-" + subject
+        return None
+    scheme, _, token = event.get("headers", {}).get("authorization", "").partition(" ")
+    if scheme.lower() == "basic" and 0 < len(token) <= 1024:
+        if hmac.compare_digest(token.encode(), login_token().encode()):
+            # The shared Basic credential is for machine health checks only.
+            return "machine"
+    return None
 
 
 def reply(status, body, content_type="application/json", headers=None, encoded=False):
@@ -84,11 +118,48 @@ def reply(status, body, content_type="application/json", headers=None, encoded=F
             "body": json.dumps(body, ensure_ascii=False) if content_type == "application/json" else body}
 
 
+def invoke_case(thread, action, fields):
+    endpoint = os.getenv("ACCOR_GATEWAY_ENDPOINT")
+    client = agent
+    if endpoint:
+        # The public demo login does not authenticate commercial reviewers.
+        # Never send privileged operations from this IAM principal.
+        if action not in GUEST_GATEWAY_ACTIONS:
+            raise PermissionError("A separate authenticated reviewer is required.")
+        client = gateway_client(endpoint)
+    result = client.invoke_agent_runtime(
+        agentRuntimeArn=os.environ["RUNTIME_ARN"], qualifier="DEFAULT", runtimeSessionId=thread,
+        contentType="application/json", accept="application/json",
+        payload=json.dumps({**fields, "operation": "web_chat", "thread": thread, "action": action}).encode())
+    stream = result["response"]
+    try:
+        state = json.load(stream)
+    finally:
+        stream.close()
+    if endpoint and isinstance(state, dict) and "error" not in state:
+        # A guest must not receive internal commercial review/email metadata.
+        state = {key: value for key, value in state.items()
+                 if key not in {"email_recipients", "email_delivery", "review_team", "trace_id"}}
+        state.update(email_enabled=False, reviewer_enabled=False)
+        if state.get("pending"):
+            state.pop("draft", None)
+    return state
+
+
 def handler(event, context):
+    if "Records" in event:
+        for record in event["Records"]:
+            if record.get("eventSource") != "aws:sqs":
+                raise ValueError("Unexpected event source")
+            graph_intake.consume(record, invoke_case)
+        return None
     headers = event.get("headers") or {}
     path = event.get("rawPath", "")
     method = event["requestContext"]["http"]["method"]
     try:
+        if method == "POST" and path == "/graph/notifications":
+            status, body = graph_intake.notification(event)
+            return reply(status, body, "text/plain; charset=utf-8")
         if method == "POST" and path == "/login":
             if headers.get("content-type", "").split(";")[0] != "application/x-www-form-urlencoded":
                 return reply(415, {"detail": "Form encoding required."})
@@ -109,7 +180,8 @@ def handler(event, context):
             return reply(401, LOGIN_PAGE.replace("<form ", "<p>Incorrect username or password.</p><form "), "text/html; charset=utf-8")
         if method == "GET" and path == "/static/accor-emblem.svg":
             return reply(200, (WEB / "accor-emblem.svg").read_text(), "image/svg+xml")
-        if not authenticated(event):
+        principal = authenticated(event)
+        if not principal:
             if path == "/" and "text/html" in headers.get("accept", ""):
                 return reply(401, LOGIN_PAGE, "text/html; charset=utf-8")
             return reply(401, {"detail": "Demo credentials required."},
@@ -123,6 +195,8 @@ def handler(event, context):
             return reply(404, {"detail": "Unknown route."})
         thread = str(UUID(match[1]))
         action = ACTIONS[match[2]] if match[2] else "status"
+        if principal == "machine" and action != "status":
+            return reply(403, {"detail": "Sign in with a browser session to change a case."})
         if method != ("GET" if action == "status" else "POST"):
             return reply(405, {"detail": "Method not allowed."})
         fields = {}
@@ -135,23 +209,17 @@ def handler(event, context):
             if event.get("isBase64Encoded"):
                 body = base64.b64decode(body, validate=True)
             fields = json.loads(body)
-            if not isinstance(fields, dict) or {"operation", "thread", "action"} & fields.keys():
+            if not isinstance(fields, dict) or {"operation", "thread", "action", "owner"} & fields.keys():
                 return reply(422, {"detail": "Invalid request fields."})
-        result = agent.invoke_agent_runtime(
-            agentRuntimeArn=os.environ["RUNTIME_ARN"], qualifier="DEFAULT", runtimeSessionId=thread,
-            contentType="application/json", accept="application/json",
-            payload=json.dumps({**fields, "operation": "web_chat", "thread": thread, "action": action}).encode())
-        stream = result["response"]
-        try:
-            state = json.load(stream)
-        finally:
-            stream.close()
+        state = invoke_case(thread, action, {**fields, "owner": principal})
         if isinstance(state, dict) and isinstance(state.get("error"), dict):
             error = state["error"]
             status = error.get("status")
             return reply(status if status in {400, 403, 404, 409, 422, 429, 502, 503, 504} else 502,
                          {"detail": error.get("detail", "Agent request failed.")})
         return reply(200, state)
+    except PermissionError:
+        return reply(403, {"detail": "A separate authenticated reviewer is required for this action."})
     except (ValueError, UnicodeError, binascii.Error):
         return reply(422, {"detail": "Invalid request."})
     except ReadTimeoutError:
@@ -159,6 +227,8 @@ def handler(event, context):
     except ClientError as error:
         code = error.response.get("Error", {}).get("Code")
         print("AWS request failed", code)
+        if code in {"AccessDeniedException", "ForbiddenException"}:
+            return reply(403, {"detail": "This action is not authorized."})
         return reply(429 if code == "ThrottlingException" else 502, {"detail": "Agent service unavailable."})
     except BotoCoreError as error:
         print("AWS connection failed", type(error).__name__)

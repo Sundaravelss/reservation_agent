@@ -22,6 +22,8 @@ def api(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_MODEL", raising=False)
     monkeypatch.delenv("ANTHROPIC_SECRET_ARN", raising=False)
     monkeypatch.delenv("ANTHROPIC_WORKSPACE_ID", raising=False)
+    monkeypatch.setattr(anthropic_messages, "_secret_cache", None)
+    monkeypatch.setattr(anthropic_messages, "_connections", anthropic_messages.threading.local())
     connection = Mock()
     monkeypatch.setattr(anthropic_messages.http.client, "HTTPSConnection", connection)
     response = connection.return_value.getresponse.return_value
@@ -56,6 +58,9 @@ def test_anthropic_uses_the_graph_and_sanitized_generation_metrics(api, monkeypa
     assert span.attributes["gen_ai.usage.input_tokens"] == 11
     assert span.attributes["gen_ai.usage.output_tokens"] == 5
     assert span.attributes["gen_ai.usage.cache_read.input_tokens"] == 2
+    assert span.attributes["accor.request.payload_bytes"] == len(kwargs["body"])
+    assert span.attributes["gen_ai.request.max_tokens"] == payload["max_tokens"]
+    assert span.attributes["accor.response.payload_bytes"] == len(api.return_value.getresponse.return_value.read.return_value)
     assert MESSAGE not in span.to_json() and "fake-only" not in span.to_json()
     provider.shutdown()
 
@@ -159,3 +164,56 @@ def test_reviewer_rejects_an_invented_span(api):
     }).encode()
     with pytest.raises(ValueError, match="référence inconnue"):
         propose_anthropic("test-model", case, inspect_turn(case))
+
+
+def test_explicit_memory_tool_call_uses_typed_arguments(api):
+    from demo import concierge_model
+    response = api.return_value.getresponse.return_value
+    update = {key: None for key in concierge_model.UPDATE_FIELDS}
+    update.update(date_status="set", date="2026-12-25", departure="2026-12-27",
+                  date_evidence="decembr 25-27 2026")
+    response.read.return_value = json.dumps({"stop_reason": "tool_use", "content": [
+        {"type": "tool_use", "id": "toolu_1", "name": "update_enquiry", "input": {
+            "query": "stay 2026-12-25 to 2026-12-27", "updates": update}}]}).encode()
+    result = concierge_model.interpret("decembr 25-27 2026", history=[], language="en",
+        facts={"context":{"service":"stay"}}, today="2026-12-09")
+    payload = json.loads(api.return_value.request.call_args.kwargs["body"])
+    assert payload["tool_choice"] == {"type": "auto"}
+    assert payload["tools"][0]["name"] == "update_enquiry"
+    assert result["updates"]["date"] == "2026-12-25" and result["updates"]["nights"] == 2
+
+
+def test_reuses_complete_connection_and_refreshes_expired_key(api, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_SECRET_ARN", "arn:cache-only")
+    response = api.return_value.getresponse.return_value
+    response.will_close = False
+    response.isclosed.return_value = True
+    with patch("boto3.client") as client, patch.object(anthropic_messages.time, "monotonic", return_value=100) as clock:
+        get = client.return_value.get_secret_value
+        get.return_value = {"SecretString": json.dumps({"ANTHROPIC_API_KEY": "old-key"})}
+        assert agent.anthropic(MESSAGE) == FACTS
+        assert agent.anthropic(MESSAGE) == FACTS
+        assert api.call_count == 1 and get.call_count == 1
+        assert api.return_value.request.call_count == 2
+        clock.return_value += anthropic_messages.SECRET_TTL + 1
+        get.return_value = {"SecretString": json.dumps({"ANTHROPIC_API_KEY": "new-key"})}
+        assert agent.anthropic(MESSAGE) == FACTS
+        assert get.call_count == 2 and api.call_count == 2
+        assert api.return_value.request.call_args.kwargs["headers"]["Authorization"] == "Bearer new-key"
+
+
+def test_auth_failure_invalidates_cache_and_does_not_replay(api, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_SECRET_ARN", "arn:cache-only")
+    response = api.return_value.getresponse.return_value
+    response.status = 401
+    with patch("boto3.client") as client:
+        get = client.return_value.get_secret_value
+        get.return_value = {"SecretString": json.dumps({"ANTHROPIC_API_KEY": "old-key"})}
+        with pytest.raises(RuntimeError, match="HTTP 401"):
+            agent.anthropic(MESSAGE)
+        assert api.return_value.request.call_count == 1
+        get.return_value = {"SecretString": json.dumps({"ANTHROPIC_API_KEY": "new-key"})}
+        response.status = 200
+        assert agent.anthropic(MESSAGE) == FACTS
+        assert get.call_count == 2 and api.return_value.request.call_count == 2
+        assert api.return_value.request.call_args.kwargs["headers"]["Authorization"] == "Bearer new-key"

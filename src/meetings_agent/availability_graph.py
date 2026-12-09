@@ -15,7 +15,7 @@ class Enquiry(TypedDict, total=False):
     outcome: dict
 
 
-def build_availability_graph(*, allowed_hotels, clock, authorization):
+def build_availability_graph(*, allowed_hotels, clock, authorization, synthetic_calendar=False):
     """The host binds scope and workflow policy inputs independently of the query."""
     def needs_date(state):
         return authorization.get("date_ambiguous", False) or ambiguous_numeric_date(
@@ -25,7 +25,7 @@ def build_availability_graph(*, allowed_hotels, clock, authorization):
         with operation("inventory.search") as span:
             query = state["request"]["query"]
             preview(span, "input", {k: query[k] for k in ("ville", "date", "debut", "fin", "effectif", "disposition") if k in query})
-            result = search_rooms(state["request"]["query"], now=clock(), allowed_hotels=allowed_hotels)
+            result = search_rooms(state["request"]["query"], now=clock(), allowed_hotels=allowed_hotels, synthetic_calendar=synthetic_calendar)
             span.set_attribute("accor.inventory.status", result["status"])
             span.set_attribute("accor.inventory.matches", len(result["rooms"]))
             preview(span, "output", {"status": result["status"], "rooms": [room["name"] for room in result["rooms"]]})

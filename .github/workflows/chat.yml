@@ -16,14 +16,22 @@ jobs:
   deploy:
     needs: checks
     environment: production
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 50
     permissions:
       contents: read
       id-token: write
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
+      GRAPH_READ_SECRET_ARN: ${{ vars.GRAPH_SECRET_ARN }}
+      GRAPH_INTAKE_SECRET_ARN: ${{ vars.GRAPH_INTAKE_SECRET_ARN }}
       CHAT_RUNTIME_ID: ${{ vars.CHAT_RUNTIME_ID }}
+      CHAT_GATEWAY_ARN: ${{ vars.CHAT_GATEWAY_ARN }}
+      ACCOR_GATEWAY_ENDPOINT: ${{ vars.ACCOR_GATEWAY_ENDPOINT }}
+      KEEP_LEGACY_WEB: ${{ vars.KEEP_LEGACY_WEB || 'false' }}
+      LEGACY_WEB_CODE_BUCKET: ${{ vars.LEGACY_WEB_CODE_BUCKET }}
+      LEGACY_WEB_CODE_KEY: ${{ vars.LEGACY_WEB_CODE_KEY }}
+      USE_IMAGE_MAIL_CONSUMER: ${{ vars.USE_IMAGE_MAIL_CONSUMER || 'false' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -31,43 +39,74 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
-      - name: Build locked Linux ARM64 runtime and web archives
+      - name: Build locked Linux ARM64 runtime and web images
         run: |
           python -m pip install uv==0.13.13
           uv sync --locked --extra runtime
-          bash scripts/package_runtime.sh
-          bash scripts/package_web.sh
+          bash scripts/build_images.sh both
+          bash scripts/smoke_images.sh both
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ vars.CHAT_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: meetings-chat-${{ github.run_id }}
           unset-current-credentials: true
+      - name: Publish immutable release images
+        run: |
+          runtime_uri="$(bash scripts/publish_image.sh runtime)"
+          web_uri="$(bash scripts/publish_image.sh web)"
+          printf 'RUNTIME_IMAGE_URI=%s\nWEB_IMAGE_URI=%s\n' "$runtime_uri" "$web_uri" >> "$GITHUB_ENV"
       - name: Release dedicated chat runtime and deploy authenticated web proxy
         run: |
           account="$(aws sts get-caller-identity --query Account --output text)"
-          bucket="accor-meetings-artifacts-$account-$AWS_REGION"
           [[ "$CHAT_RUNTIME_ID" == accor_meetings_chat-* ]]
-          .venv/bin/python scripts/release_chat.py "$CHAT_RUNTIME_ID" "$bucket"
+          [[ -n "$CHAT_GATEWAY_ARN" && -n "$ACCOR_GATEWAY_ENDPOINT" || -z "$CHAT_GATEWAY_ARN" && -z "$ACCOR_GATEWAY_ENDPOINT" ]]
+          # Retiring an existing ZIP function/URL is an operator-controlled action,
+          # not a side effect of introducing the image deployment.
+          .venv/bin/python - <<'PY'
+          import os
+          import boto3
+          client = boto3.client("lambda")
+          try:
+              client.get_function_url_config(FunctionName="accor-meetings-chat-web")
+          except client.exceptions.ResourceNotFoundException:
+              pass
+          else:
+              if os.environ["KEEP_LEGACY_WEB"] != "true":
+                  raise SystemExit("Existing ZIP URL found: set KEEP_LEGACY_WEB=true and preserve its code artifact before migration.")
+          PY
+          # A legacy stack must deliberately retain its old Function URL and artifact.
+          if [[ "$KEEP_LEGACY_WEB" == true ]]; then
+            : "${LEGACY_WEB_CODE_BUCKET:?Set the prior stack code bucket}"
+            : "${LEGACY_WEB_CODE_KEY:?Set the prior stack code key}"
+          fi
+          .venv/bin/python scripts/release_chat.py "$CHAT_RUNTIME_ID" "$RUNTIME_IMAGE_URI"
           runtime="$(aws bedrock-agentcore-control get-agent-runtime --agent-runtime-id "$CHAT_RUNTIME_ID" --query agentRuntimeArn --output text)"
-          aws cloudformation package --template-file infra/chat-web/template.yaml \
-            --s3-bucket "$bucket" --s3-prefix chat-web --output-template-file dist/chat-web.packaged.yaml
-          aws cloudformation deploy --template-file dist/chat-web.packaged.yaml \
+          aws cloudformation deploy --template-file infra/chat-web/template.yaml \
             --stack-name accor-meetings-chat-web --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset \
-            --parameter-overrides "RuntimeArn=$runtime" "PermissionsBoundaryArn=arn:aws:iam::$account:policy/accor-meetings-chat-proxy-boundary" \
+            --parameter-overrides "RuntimeArn=$runtime" "GatewayArn=$CHAT_GATEWAY_ARN" "GatewayEndpoint=$ACCOR_GATEWAY_ENDPOINT" "GraphReadSecretArn=$GRAPH_READ_SECRET_ARN" "GraphIntakeSecretArn=$GRAPH_INTAKE_SECRET_ARN" "PermissionsBoundaryArn=arn:aws:iam::$account:policy/accor-meetings-chat-proxy-boundary" \
+              "WebImageUri=$WEB_IMAGE_URI" "KeepLegacyZip=$KEEP_LEGACY_WEB" "LegacyWebCodeBucket=${LEGACY_WEB_CODE_BUCKET:-unused}" "LegacyWebCodeKey=${LEGACY_WEB_CODE_KEY:-unused}" "UseImageMailConsumer=$USE_IMAGE_MAIL_CONSUMER" \
             --tags Project=accor-meetings
       - name: Verify the Function URL login and a fresh AgentCore conversation
         run: |
           .venv/bin/python - <<'PY'
-          import base64
           import json
           import os
           import uuid
           from http.client import HTTPSConnection
-          from urllib.parse import urlsplit
+          from urllib.parse import urlencode, urlsplit
           import boto3
 
-          url = boto3.client("lambda").get_function_url_config(FunctionName="accor-meetings-chat-web")["FunctionUrl"]
+          from pathlib import Path
+          client = boto3.client("lambda")
+          function = client.get_function(FunctionName="accor-meetings-chat-web-image")
+          assert function["Configuration"]["PackageType"] == "Image"
+          assert function["Code"]["ResolvedImageUri"] == os.environ["WEB_IMAGE_URI"]
+          manifest_path = Path("reports/chat-release.json")
+          manifest = json.loads(manifest_path.read_text())
+          manifest.update(web_image_uri=os.environ["WEB_IMAGE_URI"], web_function=function["Configuration"]["FunctionArn"])
+          manifest_path.write_text(json.dumps(manifest, indent=2))
+          url = client.get_function_url_config(FunctionName="accor-meetings-chat-web-image")["FunctionUrl"]
           target = urlsplit(url)
           assert target.scheme == "https" and target.hostname.endswith(f".lambda-url.{os.environ['AWS_REGION']}.on.aws")
           http = HTTPSConnection(target.hostname, timeout=165)
@@ -77,11 +116,42 @@ jobs:
 
           secret = boto3.client("secretsmanager").get_secret_value(SecretId="/accor/meetings/chat-web/basic-auth")
           credentials = json.loads(secret["SecretString"])
-          token = base64.b64encode((credentials["username"] + ":" + credentials["password"]).encode()).decode()
-          http.request("GET", "/cases/" + str(uuid.uuid4()), headers={"Authorization": "Basic " + token})
+          def login():
+              http.request("POST", "/login", body=urlencode(credentials), headers={"Content-Type": "application/x-www-form-urlencoded"})
+              response = http.getresponse()
+              assert response.status == 303, "Browser login failed"
+              cookie = response.getheader("Set-Cookie").split(";", 1)[0]
+              response.read()
+              return cookie
+
+          cookie = login()
+          http.request("GET", "/cases/" + str(uuid.uuid4()), headers={"Cookie": cookie})
           response = http.getresponse()
           assert response.status == 200, f"Chat session returned HTTP {response.status}"
           state = json.loads(response.read())
           assert state.get("messages") == [] and state.get("engine") == "concierge", "Unexpected case response"
+          assert state.get("guardrails") == {"enabled": True, "required": True}, "Moderation not enforced"
+          assert state.get("grounding", {}).get("grounding_configured") and state.get("grounding", {}).get("grounding_required"), "Grounding not enforced"
+          # A status-only smoke cannot distinguish a healthy launch from a broken agent.
+          case = "/cases/" + str(uuid.uuid4())
+          payload = json.dumps({"event_id": str(uuid.uuid4()), "text": "I would like a hotel stay in Lyon for two people for one night starting tomorrow.", "language": "en"})
+          http.request("POST", case + "/messages", body=payload, headers={"Cookie": cookie, "Content-Type": "application/json"})
+          response = http.getresponse()
+          assert response.status == 200, f"Chat turn returned HTTP {response.status}"
+          turn = json.loads(response.read())
+          assert turn.get("status") == "indicative_sent" and turn.get("moderation_status") == "allowed", "Chat response failed"
+          other_cookie = login()
+          http.request("GET", case, headers={"Cookie": other_cookie})
+          response = http.getresponse()
+          assert response.status == 403, "Independent browser session could access another case"
+          response.read()
           print("Authenticated web and AgentCore conversation verified.")
           PY
+      - name: Retain hosted-chat release evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: chat-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/chat-release.json
+          if-no-files-found: warn
+          retention-days: 30

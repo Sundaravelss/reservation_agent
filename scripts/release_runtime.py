@@ -1,7 +1,7 @@
 """Release the private Python 3.12 ARM64 demo; see the workflow configuration."""
-import hashlib
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -15,6 +15,13 @@ if __package__:
     from .smoke_flow import smoke_flow
 else:
     from smoke_flow import smoke_flow
+
+
+def image_artifact(uri):
+    """Accept only private ECR release digests, never a mutable image tag."""
+    if not re.fullmatch(r"[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/accor-meetings-runtime@sha256:[a-f0-9]{64}", uri):
+        raise ValueError("Select an immutable ECR runtime image digest.")
+    return {"containerConfiguration": {"containerUri": uri}}
 
 
 def wait_ready(get, **params):
@@ -108,40 +115,34 @@ def stage(control, runtime_id):
     if current.get("authorizerConfiguration") or current.get("protocolConfiguration", {}).get("serverProtocol", "HTTP") != "HTTP":
         raise ValueError("This release requires the dedicated IAM-authenticated HTTP demo runtime")
 
-    artifact = Path("dist/runtime.zip")
-    digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
-    bucket = os.environ["ARTIFACT_BUCKET"]
-    key = f"meetings-agent/{os.environ['GITHUB_SHA']}/{digest}.zip"
-    s3 = boto3.client("s3")
-    if s3.get_bucket_versioning(Bucket=bucket).get("Status") != "Enabled":
-        raise ValueError("The deployment bucket must have S3 versioning enabled")
-    # A retry builds an identical key only if the payload is identical.
-    with artifact.open("rb") as source:
-        uploaded = s3.put_object(Bucket=bucket, Key=key, Body=source, ChecksumAlgorithm="SHA256")
-    version_id = uploaded["VersionId"]
-    if not version_id or version_id == "null":
-        raise ValueError("S3 did not return an immutable object version")
+    image_uri = os.environ["RUNTIME_IMAGE_URI"]
+    artifact = image_artifact(image_uri)
     inputs = control.meta.service_model.operation_model("UpdateAgentRuntime").input_shape.members
     config = {k: current[k] for k in inputs if k in current}
-    config["agentRuntimeArtifact"] = {"codeConfiguration": {
-        "code": {"s3": {"bucket": bucket, "prefix": key, "versionId": version_id}},
-        "runtime": "PYTHON_3_12", "entryPoint": ["runtime.py"]}}
+    config["agentRuntimeArtifact"] = artifact
     # Strip legacy model overrides when replacing the previous runtime environment.
     managed = {"ENGINE", "BEDROCK_MODEL_ID", "ANTHROPIC_MODEL", "ANTHROPIC_API_KEY",
                "ANTHROPIC_SECRET_ARN", "ANTHROPIC_WORKSPACE_ID"}
     config["environmentVariables"] = {
         **{k: v for k, v in current.get("environmentVariables", {}).items() if k not in managed},
         **model_config, "ENABLE_CASE_SIMULATOR": simulator,
+        "AGENT_OBSERVABILITY_ENABLED": "true", "AWS_GENAI_CONTENT_EXTRACTION_OPT_OUT": "true",
     }
+    if "LANGFUSE_SECRET_ARN" in os.environ:
+        config["environmentVariables"].pop("ACCOR_LANGFUSE_SECRET_ARN", None)
+        if os.environ["LANGFUSE_SECRET_ARN"]:
+            config["environmentVariables"]["ACCOR_LANGFUSE_SECRET_ARN"] = os.environ["LANGFUSE_SECRET_ARN"]
     changed = control.update_agent_runtime(**config)
     candidate = changed["agentRuntimeVersion"]
-    wait_ready(control.get_agent_runtime, agentRuntimeId=runtime_id, agentRuntimeVersion=candidate)
+    ready = wait_ready(control.get_agent_runtime, agentRuntimeId=runtime_id, agentRuntimeVersion=candidate)
+    if ready["agentRuntimeArtifact"] != artifact:
+        raise RuntimeError("The staged runtime did not resolve to the requested image digest.")
     move(control, runtime_id, "STAGING", candidate)
     smoke(changed["agentRuntimeArn"], "STAGING", model_config["ENGINE"])
     if simulator == "1":
         smoke_case(changed["agentRuntimeArn"], "STAGING")
     evidence = {"arn": changed["agentRuntimeArn"], "candidate": candidate, "previous": live["liveVersion"],
-                "sha256": digest, "bucket": bucket, "s3_key": key, "s3_version": version_id,
+                "image_uri": image_uri, "sha256": image_uri.rsplit("@sha256:", 1)[1],
                 "git_sha": os.environ["GITHUB_SHA"], "engine": model_config["ENGINE"], "case_simulator": simulator,
                 "model": DEFAULT_ANTHROPIC_MODEL if model_config["ENGINE"] == "anthropic" else model_config["BEDROCK_MODEL_ID"]}
     Path("reports/candidate.json").write_text(json.dumps(evidence, indent=2))

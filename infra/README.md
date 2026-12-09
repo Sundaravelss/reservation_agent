@@ -4,7 +4,7 @@ Le chemin de qualification reçoit une demande synthétique dans Step Functions 
 
 ## Amorçage du compte
 
-Utiliser Terraform 1.14.8, uv et Python 3.12 depuis la racine du dépôt. Sélectionner un compte de déploiement autorisé et sa région. Le projet AWS utilise sa région assignée, Stockholm (`eu-north-1`). Une identité doit pouvoir provisionner S3, IAM, Lambda, Step Functions, CloudWatch Logs et AgentCore. Le secret `accor-meetings/anthropic` doit contenir un document JSON avec la clé `ANTHROPIC_API_KEY`.
+Utiliser Terraform 1.14.8, Docker, uv et Python 3.12 depuis la racine du dépôt. Sélectionner un compte de déploiement autorisé et sa région. Le projet AWS utilise sa région assignée, Stockholm (`eu-north-1`). Une identité doit pouvoir provisionner ECR, S3, DynamoDB, IAM, Lambda, Step Functions, CloudWatch Logs et AgentCore. Le secret `accor-meetings/anthropic` doit contenir un document JSON avec la clé `ANTHROPIC_API_KEY`.
 
 ```bash
 export AWS_REGION=eu-north-1
@@ -36,14 +36,47 @@ terraform -chdir=infra/bootstrap output
 
 Conserver l’état de l’amorçage dans un emplacement administratif protégé et sauvegardé. Le module applicatif dispose ensuite de son propre état S3 versionné avec verrouillage. Le rôle GitHub d’infrastructure est limité aux ressources de l’application. Les rôles d’exécution sont soumis à une limite de permissions administrée par l’amorçage. Actualiser cette limite avant de changer de modèle ou de secret.
 
+## Configurer les garde-fous du concierge web
+
+Le déploiement de chat Anthropic exige désormais deux garde-fous Bedrock
+distincts et versionnés. Le module d'amorçage administratif crée la modération
+Standard (contenu, injections, tentatives d'extraction des instructions, PII et
+sujets interdits) et la vérification d'ancrage contextuel. Consulter
+[la configuration des garde-fous et le guide d'activation](guardrails-setup.md)
+pour les paramètres du dépôt, les contrôles IAM et la procédure de validation
+avant publication.
+
 ## Lancer les workflows
 
 1. Dans les variables du dépôt, saisir `AWS_REGION`, `TF_STATE_BUCKET` (sortie `state_bucket`), `INFRA_ROLE_ARN` (sortie `github_roles.infrastructure`), `ENGINE=anthropic` et `ANTHROPIC_SECRET_ARN` (ARN du secret utilisé pour l’amorçage).
-2. Depuis `main`, lancer **Deploy AWS infrastructure**. Le workflow construit les deux archives, applique le plan enregistré puis vérifie la route et les faits extraits à travers Express, Lambda et AgentCore. Les sorties Terraform fournissent `runtime_id`, `artifact_bucket` et `flow_arn`.
-3. Restreindre les environnements GitHub `staging` et `production` à `main`. Dans chacun, saisir `AWS_ROLE_ARN` avec le rôle correspondant de `github_roles`. Configurer `AGENTCORE_RUNTIME_ID` pour les deux, `ARTIFACT_BUCKET` pour staging et `FLOW_ARN` pour production. Configurer une revue indépendante en production.
+2. Depuis `main`, lancer **Deploy AWS infrastructure**. Le workflow construit et publie l’image runtime ARM64 dans ECR, enregistre son digest, construit l’archive du worker, applique le plan enregistré puis vérifie la route et les faits extraits à travers Express, Lambda et AgentCore. Les sorties Terraform fournissent `runtime_id`, `artifact_bucket` et `flow_arn`.
+3. Restreindre les environnements GitHub `staging` et `production` à `main`. Dans chacun, saisir `AWS_ROLE_ARN` avec le rôle correspondant de `github_roles`. Configurer `AGENTCORE_RUNTIME_ID` pour les deux et `FLOW_ARN` pour production. Les dépôts ECR privés sont créés par l’amorçage et les images sont référencées par digest SHA-256. Configurer une revue indépendante en production.
 4. Lancer **Release the meetings qualification runtime** depuis `main`. Le workflow évalue les prompts sur les cas synthétiques, vérifie la version dans `STAGING`, puis promeut cette version vers `LIVE`. Un échec du test du runtime ou du parcours Express après promotion déclenche la restauration de la version précédente.
 
 Le premier amorçage crée les deux points de terminaison sur la version initiale. Garder les consommateurs de production déconnectés jusqu’à la première publication validée. Les invocations du modèle, l’exécution des services et le stockage des journaux et archives sont facturables.
+
+## Conteneurs et migration
+
+`infra/bootstrap/ecr.tf` crée les deux dépôts privés `accor-meetings-runtime` et
+`accor-meetings-chat-web`. Les tags sont immuables et le scan est activé à
+l'envoi. Les workflows utilisent le digest, pas un tag mutable. Les anciennes
+archives S3 ne sont pas supprimées; elles sont réservées au retour arrière.
+Le worker Step Functions reste en ZIP. L'état Terraform reste dans S3.
+
+Vérifier localement les images (Docker Linux ARM64 ou émulation ARM64) :
+
+```bash
+uv sync --locked --extra runtime
+bash scripts/build_images.sh both
+bash scripts/smoke_images.sh
+```
+
+Le premier déploiement d'un compte exige l'installation de l'amorçage
+administratif dans **le même compte** que le rôle GitHub OIDC. Ne pas utiliser
+un autre compte enregistré sur le poste. Définir ensuite les ARN des garde-fous
+versionnés, `CHAT_RUNTIME_ID` et `CHAT_ROLE_ARN` depuis les sorties Terraform,
+puis exécuter le workflow de chat. Voir le
+[guide du proxy chat](chat-web/README.md) pour la migration de l'URL.
 
 ## Compétences et ressources AWS
 

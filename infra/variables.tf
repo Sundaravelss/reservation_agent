@@ -78,3 +78,12 @@ variable "graph_allowed_recipients" {
     error_message = "Recipient delivery requires the dedicated concierge runtime and a Graph sending secret."
   }
 }
+
+variable "runtime_image_uri" {
+  description = "ECR runtime image pinned to an immutable SHA256 digest. Build/publish after bootstrap."
+  type        = string
+  validation {
+    condition     = can(regex("^[0-9]{12}[.]dkr[.]ecr[.][a-z0-9-]+[.]amazonaws[.]com/accor-meetings-runtime@sha256:[0-9a-f]{64}$", var.runtime_image_uri))
+    error_message = "Use the private runtime repository's immutable image digest."
+  }
+}

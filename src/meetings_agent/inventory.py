@@ -6,10 +6,10 @@ from pathlib import Path
 FIXTURE = Path(__file__).parent / "data" / "inventaire.json"
 
 
-def search_rooms(query, *, allowed_hotels, now):
+def search_rooms(query, *, allowed_hotels, now, synthetic_calendar=False):
     """allowed_hotels and now come from the trusted caller. Slots use venue local time."""
     catalog = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    observed = datetime.fromisoformat(catalog["observe_a"])
+    observed = now if synthetic_calendar else datetime.fromisoformat(catalog["observe_a"])
     if now.utcoffset() is None:
         raise ValueError("Utiliser une horloge avec fuseau.")
     result = {"source": catalog["source"], "observed_at": observed.isoformat(),
@@ -24,7 +24,8 @@ def search_rooms(query, *, allowed_hotels, now):
         return {**result, "reason": "source_perimee"}
     opening, closing = map(time.fromisoformat, catalog["ouverture"])
     coverage = catalog["couverture"]
-    if not coverage["debut"] <= day <= coverage["fin"] or not opening <= start < end <= closing:
+    covered = day >= now.date().isoformat() if synthetic_calendar else coverage["debut"] <= day <= coverage["fin"]
+    if not covered or not opening <= start < end <= closing:
         return {**result, "reason": "hors_couverture"}
     hotels = {h["id"]: h for h in catalog["hotels"]
               if h["id"] in allowed_hotels and h["ville"].casefold() == query["ville"].casefold()}
