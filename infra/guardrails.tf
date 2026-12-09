@@ -116,6 +116,7 @@ resource "aws_iam_role_policy" "chat_guardrails" {
   }]) })
 
   lifecycle {
+    create_before_destroy = true
     precondition {
       condition     = local.chat_guardrails_valid && local.reasoning_guardrail_valid
       error_message = "Hosted concierge requires distinct, versioned moderation/grounding guardrails from administrative bootstrap; optional reasoning must be in the same account."

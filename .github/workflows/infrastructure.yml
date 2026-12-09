@@ -79,7 +79,7 @@ jobs:
             -backend-config="region=${AWS_REGION:?Set AWS_REGION}" \
             -backend-config="key=meetings/application.tfstate"
           terraform -chdir=infra plan -lock-timeout=5m -out="$RUNNER_TEMP/meetings.tfplan"
-          terraform -chdir=infra show -json "$RUNNER_TEMP/meetings.tfplan" | python -c 'import json,sys; p=json.load(sys.stdin); deleted=[r["address"] for r in p.get("resource_changes",[]) if "delete" in r["change"]["actions"]]; assert not deleted, f"Refusing destructive plan: {deleted}"'
+          terraform -chdir=infra show -json "$RUNNER_TEMP/meetings.tfplan" | python -c 'import json,sys; p=json.load(sys.stdin); deleted=[r["address"] for r in p.get("resource_changes",[]) if "delete" in r["change"]["actions"] and not (r["address"] == "aws_iam_role_policy.chat_guardrails[0]" and r["change"]["actions"] == ["create", "delete"])]; assert not deleted, f"Refusing destructive plan: {deleted}"'
           terraform -chdir=infra apply -lock-timeout=5m "$RUNNER_TEMP/meetings.tfplan"
           printf 'Qualification runtime ID: %s\n' "$(terraform -chdir=infra output -raw runtime_id)" >> "$GITHUB_STEP_SUMMARY"
           printf 'Qualification runtime ID: %s\n' "$(terraform -chdir=infra output -raw runtime_id)"
