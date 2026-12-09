@@ -22,7 +22,7 @@ COPY = {
         "interactive": "Explore the diagram", "prototype": "Independent prototype",
         "component": "Component", "all": "All components", "prev": "Previous", "next": "Next",
         "notes": "Design notes", "pdf": "Three-diagram PDF (French)",
-        "workflow_guide": "Inside the LangGraph workflow", "diagram_links": "Diagrams", "toc": "In this section", "diagrams": "System architecture",
+        "diagram_links": "Diagrams", "toc": "In this section", "diagrams": "System architecture",
         "source": "Source code", "navtitle": "In this guide", "brand": "Engineering guide", "section": "Operating model", "mobile": "Contents", "skip": "Skip to content",
         "evidence": "Source", "top": "Back to top", "controls": "Change language",
         "foot": "Independent engineering prototype using fictional hotel inventory.", "skipdiagram": "Read the decision flow",
@@ -36,7 +36,7 @@ COPY = {
         "interactive": "Explorer le schéma", "prototype": "Prototype indépendant",
         "component": "Composant", "all": "Tous les composants", "prev": "Précédent", "next": "Suivant",
         "notes": "Notes de conception", "pdf": "PDF des trois schémas",
-        "workflow_guide": "Le parcours LangGraph (en anglais)", "diagram_links": "Schémas", "toc": "Dans cette section", "diagrams": "Architecture du système",
+        "diagram_links": "Schémas", "toc": "Dans cette section", "diagrams": "Architecture du système",
         "source": "Code source", "navtitle": "Dans ce guide", "brand": "Guide technique", "section": "Fonctionnement", "mobile": "Sommaire", "skip": "Aller au contenu",
         "evidence": "Source", "top": "Haut de page", "controls": "Changer de langue",
         "foot": "Prototype indépendant utilisant un inventaire hôtelier fictif.", "skipdiagram": "Lire le circuit de décision",
@@ -139,7 +139,7 @@ def overview_section(overview, c, data):
     return f'''<section class="chapter overview" id="overview" aria-labelledby="guide-title">
 {chapter_heading(1, 1, c["nav"][0], "guide-title")}
 <p class="lead">{escape(overview["intro"])}</p><p class="mission">{escape(overview["mission"])}</p>
-<p class="diagram-index"><strong>{c["diagram_links"]}</strong> {diagrams} · <a href="architecture/langgraph.html">{c["workflow_guide"]}</a></p>
+<p class="diagram-index"><strong>{c["diagram_links"]}</strong> {diagrams}</p>
 <p id="capabilities" data-outline class="subheading"><strong>{c["capabilities"]}</strong></p><ul class="capabilities">{capabilities}</ul>
 <p class="scope"><strong id="prototype-scope" data-outline>{c["scope"]}</strong> {escape(overview["scope"])}</p></section>'''
 

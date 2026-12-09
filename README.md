@@ -4,7 +4,7 @@ A bilingual LangGraph agent for hotel meeting enquiries. It asks an organiser fo
 
 An independent engineering prototype for the Accor Meetings & Events use case. The local demo uses fictional hotel inventory and a simulated mailbox.
 
-[Lire en français](docs/README.fr.md) · [Interactive engineering guide](https://sundaravelss.github.io/reservation_agent/) · [Inside the agent and its LangGraph workflows](https://sundaravelss.github.io/reservation_agent/architecture/langgraph.html) · [AWS architecture](https://sundaravelss.github.io/reservation_agent/#aws-architecture) · [CI results](https://github.com/Sundaravelss/reservation_agent/actions/workflows/ci.yml)
+[Lire en français](docs/README.fr.md) · [Interactive engineering guide](https://sundaravelss.github.io/reservation_agent/) · [AWS architecture](https://sundaravelss.github.io/reservation_agent/#aws-architecture) · [CI results](https://github.com/Sundaravelss/reservation_agent/actions/workflows/ci.yml)
 
 ![The concierge finds Salon Confluence for 45 guests in Lyon and holds a Lyon–Paris group quote for central sales approval](docs/assets/concierge-demo.png)
 
