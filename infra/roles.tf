@@ -15,10 +15,8 @@ resource "aws_iam_role" "runtime" {
   })
 }
 
-resource "aws_iam_role_policy" "runtime" {
-  name = "execution"
-  role = aws_iam_role.runtime.id
-  policy = jsonencode({
+locals {
+  runtime_execution = {
     Version = "2012-10-17"
     Statement = concat([
       { Effect = "Allow", Action = ["logs:DescribeLogGroups"], Resource = "${local.logs}:*" },
@@ -34,7 +32,13 @@ resource "aws_iam_role_policy" "runtime" {
       ] : [
       { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = [var.anthropic_secret_arn] }
     ])
-  })
+  }
+}
+
+resource "aws_iam_role_policy" "runtime" {
+  name   = "execution"
+  role   = aws_iam_role.runtime.id
+  policy = jsonencode(local.runtime_execution)
 }
 
 resource "aws_iam_role" "worker" {

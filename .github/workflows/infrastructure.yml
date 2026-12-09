@@ -31,6 +31,8 @@ jobs:
       TF_VAR_bedrock_model_arns: ${{ vars.BEDROCK_MODEL_ARNS || '[]' }}
       TF_VAR_anthropic_secret_arn: ${{ vars.ANTHROPIC_SECRET_ARN }}
       TF_VAR_anthropic_workspace_id: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+      TF_VAR_graph_send_secret_arn: ${{ vars.GRAPH_SEND_SECRET_ARN }}
+      TF_VAR_graph_allowed_recipients: ${{ vars.GRAPH_ALLOWED_RECIPIENTS || '[]' }}
       TF_VAR_graph_secret_arn: ${{ vars.GRAPH_SECRET_ARN }}
       TF_VAR_enable_case_simulator: ${{ vars.ENABLE_CASE_SIMULATOR == '1' }}
     steps:

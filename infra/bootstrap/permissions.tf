@@ -2,11 +2,11 @@ locals {
   state_key = "${aws_s3_bucket.state.arn}/meetings/application.tfstate"
   endpoints = [for name in ["DEFAULT", "STAGING", "LIVE"] : "${local.runtime}/runtime-endpoint/${name}"]
   pass_roles = [for name, service in {
-    runtime = "bedrock-agentcore.amazonaws.com", worker = "lambda.amazonaws.com", flow = "states.amazonaws.com"
+    runtime = "bedrock-agentcore.amazonaws.com", chat-runtime = "bedrock-agentcore.amazonaws.com", worker = "lambda.amazonaws.com", flow = "states.amazonaws.com"
     } : {
     Effect    = "Allow", Action = ["iam:PassRole"], Resource = [local.roles[name]]
     Condition = { StringEquals = { "iam:PassedToService" = service } }
-  }]
+  } if contains(keys(local.roles), name)]
   endpoint_reads = {
     Effect   = "Allow", Action = ["bedrock-agentcore:GetAgentRuntimeEndpoint"]
     Resource = [local.runtime, "${local.runtime}/runtime-endpoint/STAGING", "${local.runtime}/runtime-endpoint/LIVE"]
@@ -36,7 +36,9 @@ resource "aws_iam_role_policy" "infrastructure" {
     { Effect = "Allow", Action = ["states:CreateStateMachine", "states:DescribeStateMachine", "states:ListStateMachineVersions", "states:UpdateStateMachine", "states:DeleteStateMachine", "states:ListTagsForResource", "states:TagResource", "states:UntagResource", "states:StartSyncExecution"], Resource = [local.flow] },
     { Effect = "Allow", Action = ["states:ValidateStateMachineDefinition", "logs:DescribeLogGroups"], Resource = ["*"], Condition = { StringEquals = { "aws:RequestedRegion" = local.region } } },
     { Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:DeleteRetentionPolicy", "logs:ListTagsForResource", "logs:TagResource", "logs:UntagResource"], Resource = concat(local.log_groups, [for group in local.log_groups : "${group}:*"]) }
-  ], local.pass_roles) })
+    ], local.pass_roles, var.graph_send_secret_arn == "" ? [] : [
+    { Effect = "Allow", Action = ["dynamodb:CreateTable", "dynamodb:DescribeTable", "dynamodb:UpdateTable", "dynamodb:DescribeContinuousBackups", "dynamodb:DescribeTimeToLive", "dynamodb:ListTagsOfResource", "dynamodb:TagResource", "dynamodb:UntagResource"], Resource = [local.chat_ledger] }
+  ]) })
 }
 
 resource "aws_iam_role_policy" "staging" {

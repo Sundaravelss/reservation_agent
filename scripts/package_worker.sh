@@ -10,6 +10,8 @@ uv export --locked --only-group worker --no-emit-project --output-file "$build/r
 uv pip install --target "$build/package" --python-version 3.13 \
   --python-platform aarch64-manylinux_2_28 --only-binary=:all: --require-hashes \
   -r "$build/requirements.txt"
+mkdir -p "$build/package/meetings_agent"
+cp src/meetings_agent/{__init__,graph_mail}.py "$build/package/meetings_agent/"
 cp demo/worker.py "$build/package/worker.py"
 
 python3 - "$build" <<'PY'

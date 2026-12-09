@@ -17,6 +17,7 @@ run "github_deployment" {
   variables {
     github_oidc_repo_subject   = "repo:example@123/meetings@456"
     existing_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+    graph_send_secret_arn      = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:sender-example"
     bedrock_model_arns         = ["arn:aws:bedrock:eu-west-1::foundation-model/amazon.nova-lite-v1:0"]
   }
   assert {

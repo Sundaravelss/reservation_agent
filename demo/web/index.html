@@ -47,12 +47,20 @@
           <h2 id="review-title">Sales review required</h2>
           <label for="draft">Draft reply for approval</label>
           <textarea id="draft" rows="3" maxlength="8000"></textarea>
-          <div><button id="approve" type="button">Approve reply</button><button id="refuse" type="button">Decline</button></div>
+          <div id="approval-actions"><button id="approve" type="button">Approve only</button><button id="refuse" type="button">Decline</button></div>
+          <div id="email-actions" hidden>
+            <label for="recipient">Email recipient</label>
+            <select id="recipient"><option value="">Choose an allowed recipient</option></select>
+            <label class="send-consent"><input id="confirm-email" type="checkbox" disabled> <span id="confirm-label">Confirm the recipient and reply before sending.</span></label>
+            <button id="send-email" type="button" disabled>Approve and send email</button>
+          </div>
+          <p id="delivery-status" role="status" hidden></p>
         </div>
         <div id="suggestions" role="group" aria-label="Suggested messages from the concierge"></div>
       </div>
       <div class="composer">
         <p id="feedback" role="status"></p>
+        <button id="retry-message" type="button" hidden>Retry previous message</button>
         <form id="form">
           <label class="sr" for="message">Your message</label>
           <textarea id="message" rows="2" placeholder="Message the concierge…" maxlength="8000" required></textarea>

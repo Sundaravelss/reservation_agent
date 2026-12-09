@@ -2,22 +2,16 @@
 import json
 import os
 import uuid
-from urllib.parse import quote, urlencode
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import boto3
 
+from meetings_agent.graph_mail import mailbox_access
+
 
 def read_mail(message_id):
-    secret = json.loads(boto3.client("secretsmanager").get_secret_value(
-        SecretId=os.environ["GRAPH_SECRET"])["SecretString"])
-    tenant = str(uuid.UUID(secret["tenant_id"]))
-    form = urlencode({"client_id": secret["client_id"], "client_secret": secret["client_secret"],
-                      "scope": "https://graph.microsoft.com/.default", "grant_type": "client_credentials"})
-    with urlopen(Request(f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
-                         data=form.encode()), timeout=8) as response:
-        token = json.load(response)["access_token"]
-    mailbox = quote(secret["mailbox"], safe="")
+    mailbox, token = mailbox_access(os.environ["GRAPH_SECRET"])
     mid = quote(message_id, safe="")
     url = f"https://graph.microsoft.com/v1.0/users/{mailbox}/messages/{mid}?$select=subject,body"
     with urlopen(Request(url, headers={"Authorization": "Bearer " + token,

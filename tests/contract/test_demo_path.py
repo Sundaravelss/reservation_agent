@@ -7,6 +7,7 @@ from urllib.parse import parse_qs
 from fastapi.testclient import TestClient
 
 from demo import runtime, worker
+from meetings_agent import graph_mail
 
 
 def test_graph_to_runtime_contract(monkeypatch):
@@ -46,6 +47,7 @@ def test_graph_to_runtime_contract(monkeypatch):
 
     adapters = {"secretsmanager": Secrets(), "bedrock-agentcore": Runtime()}
     monkeypatch.setattr(worker, "urlopen", external_request)
+    monkeypatch.setattr(graph_mail, "urlopen", external_request)
     monkeypatch.setattr(worker.boto3, "client", adapters.__getitem__)
     incoming = worker.handler({"action": "read", "input": {"message_id": "m/1"}}, None)
     answer = worker.handler({"action": "qualify", "input": incoming}, None)

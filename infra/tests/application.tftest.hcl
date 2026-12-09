@@ -55,3 +55,21 @@ run "anthropic_with_graph" {
     error_message = "The runtime must be authorized to read its Anthropic secret."
   }
 }
+
+run "configured_chat_send" {
+  command = plan
+  variables {
+    engine                   = "anthropic"
+    anthropic_secret_arn     = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:anthropic-example"
+    graph_send_secret_arn    = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:graph-send-example"
+    graph_allowed_recipients = ["reviewer@example.test"]
+  }
+  assert {
+    condition     = length(aws_iam_role.chat_sender) == 1 && aws_dynamodb_table.chat_delivery[0].hash_key == "delivery_id" && aws_bedrockagentcore_agent_runtime.chat[0].environment_variables["GRAPH_ALLOWED_RECIPIENTS"] == "reviewer@example.test"
+    error_message = "Chat delivery needs an isolated IAM role, durable delivery IDs and the exact allowlist."
+  }
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.runtime.policy, var.graph_send_secret_arn) && !contains(keys(aws_bedrockagentcore_agent_runtime.meetings.environment_variables), "GRAPH_SEND_SECRET_ARN")
+    error_message = "The qualification runtime must stay isolated from the sending credential."
+  }
+}

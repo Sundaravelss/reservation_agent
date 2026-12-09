@@ -18,6 +18,17 @@ aws cloudformation describe-stacks --stack-name accor-meetings-chat-web \
   --query 'Stacks[0].Outputs[?OutputKey==`WebURL`].OutputValue' --output text
 ```
 
+## Optional Outlook delivery
+
+The default demo keeps email inside the simulated outbox. To enable the **Send email** action for designated test recipients, configure Microsoft Graph and AWS in the same deployment region.
+
+1. Provision an Exchange test mailbox and a dedicated Microsoft Entra application. Scope the Exchange Online application role `Application Mail.Send` to that mailbox. Verify the app is in scope for the test mailbox and out of scope for another mailbox. An additional tenant-wide Entra grant would expand access. [Exchange application RBAC](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)
+2. Store the JSON fields `tenant_id`, `client_id`, `client_secret`, and `mailbox` in one AWS Secrets Manager secret using the AWS-managed key. Keep its values in Secrets Manager. The existing `GRAPH_SECRET_ARN` belongs to the separate read-only ingestion worker.
+3. Apply `infra/bootstrap` with its existing settings and the additional Terraform variable `graph_send_secret_arn` set to the exact secret ARN. Configure GitHub repository variables `GRAPH_SEND_SECRET_ARN` with the same ARN and `GRAPH_ALLOWED_RECIPIENTS` with a JSON array of approved test addresses, for example `["reviewer@example.test"]`.
+4. Run **Deploy AWS infrastructure**, then **Deploy hosted meetings chat**. Infrastructure provisions a chat-only execution role and a deletion-protected, on-demand DynamoDB table keyed by `delivery_id`. Terraform passes the comma-separated recipients and table name to the dedicated chat runtime. Chat code releases preserve its mailbox configuration. The release smoke check opens an empty conversation without sending email.
+
+To pause delivery, set `GRAPH_ALLOWED_RECIPIENTS` to `[]` and apply the infrastructure workflow. Keep the secret ARN configured so the ledger continues to protect against duplicate delivery after re-enabling.
+
 ## Sign in
 
 Sign in with username `demo`. An authorized operator can retrieve the generated password from Secrets Manager at `/accor/meetings/chat-web/basic-auth` in the deployment region. To save the login to a private temporary file:

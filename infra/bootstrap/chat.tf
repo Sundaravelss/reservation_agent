@@ -1,4 +1,5 @@
 locals {
+  chat_ledger   = "arn:${local.partition}:dynamodb:${local.region}:${local.account}:table/accor-meetings-chat-delivery"
   chat_name     = "accor-meetings-chat-web"
   chat_stack    = "arn:${local.partition}:cloudformation:${local.region}:${local.account}:stack/${local.chat_name}/*"
   chat_runtime  = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account}:runtime/accor_meetings_chat-??????????"
@@ -27,7 +28,7 @@ resource "aws_iam_role_policy" "chat" {
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     { Effect = "Allow", Action = ["bedrock-agentcore:GetAgentRuntime", "bedrock-agentcore:UpdateAgentRuntime"], Resource = [local.chat_runtime] },
     { Effect = "Allow", Action = ["bedrock-agentcore:GetAgentRuntimeEndpoint", "bedrock-agentcore:InvokeAgentRuntime"], Resource = [local.chat_runtime, local.chat_endpoint] },
-    { Effect = "Allow", Action = ["iam:PassRole"], Resource = [local.roles.runtime], Condition = { StringEquals = { "iam:PassedToService" = "bedrock-agentcore.amazonaws.com" } } },
+    { Effect = "Allow", Action = ["iam:PassRole"], Resource = concat([local.roles.runtime], var.graph_send_secret_arn == "" ? [] : [local.roles["chat-runtime"]]), Condition = { StringEquals = { "iam:PassedToService" = "bedrock-agentcore.amazonaws.com" } } },
     { Effect = "Allow", Action = ["s3:GetBucketVersioning"], Resource = [local.artifact] },
     { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject", "s3:GetObjectVersion", "s3:AbortMultipartUpload"], Resource = ["${local.artifact}/meetings-agent/chat/*.zip", "${local.artifact}/chat-web/*"] },
     { Effect = "Allow", Action = ["cloudformation:CreateChangeSet", "cloudformation:ExecuteChangeSet", "cloudformation:DescribeChangeSet", "cloudformation:DeleteChangeSet", "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents"], Resource = [local.chat_stack] },

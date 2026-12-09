@@ -12,7 +12,7 @@ An independent engineering prototype for the Accor Meetings & Events use case. T
 
 ## Run the demo
 
-[Open the hosted chat in AWS](https://cld2k57mxeif6m5omeyrhjiede0pkvxi.lambda-url.eu-north-1.on.aws/). Use the shared demo login. The web server signs each request to the dedicated AgentCore chat runtime in Stockholm. [Hosted chat deployment and access](infra/chat-web/README.md)
+[Open the hosted chat in AWS](https://cld2k57mxeif6m5omeyrhjiede0pkvxi.lambda-url.eu-north-1.on.aws/). Use the shared demo login. The web server signs each request to the dedicated AgentCore chat runtime in Stockholm. With a Microsoft 365 sender configured, a reviewer can choose an allowed recipient, review the exact reply, and confirm the email. Approval alone keeps the reply in the demo. [Hosted chat deployment and access](infra/chat-web/README.md)
 
 From a fresh checkout, use Python 3.12 and `uv`. The launcher installs the locked dependencies on first use. Simulation runs without provider credentials.
 
@@ -38,7 +38,7 @@ The concierge can also compare group stays by room occupancy and answer dining o
 | --- | --- |
 | Local multi-turn chat | FastAPI serves the browser interface. LangGraph checkpoints each case in SQLite and resumes the reviewed revision. Replaying a completed approval produces one simulated reply. An eligible unanswered case can receive one reminder after 48 simulated hours. |
 | AWS qualification | Terraform defines a short Step Functions Express workflow in Stockholm. A Lambda accepts text or optionally reads an Outlook message through Microsoft Graph, then invokes the AgentCore `LIVE` endpoint. The runtime returns extracted facts, a route and a draft. The stack supports direct Claude inference or Bedrock Converse. [Deployment runbook](infra/README.md) · [Infrastructure runs](https://github.com/Sundaravelss/reservation_agent/actions/workflows/infrastructure.yml) |
-| Proposed Outlook pilot | A Graph subscription starts intake. A shared checkpoint and case ledger preserve work across instances. A mailbox-scoped sender checks the authorised revision and recipient. EventBridge Scheduler wakes the case for a follow-up check. Live sending and shared persistence remain pilot integrations. [Pilot diagram and component choices](https://sundaravelss.github.io/reservation_agent/#aws-pilot) |
+| Proposed Outlook pilot | A Graph subscription starts intake. A shared checkpoint and case ledger preserve work across instances. A mailbox-scoped sender checks the authorised revision and recipient. EventBridge Scheduler wakes the case for a follow-up check. The hosted chat supports confirmed Microsoft Graph sends to configured recipients. The full Outlook intake and shared case ledger remain pilot integrations. [Pilot diagram and component choices](https://sundaravelss.github.io/reservation_agent/#aws-pilot) |
 
 [![AWS qualification architecture in Stockholm, showing Express, Lambda, AgentCore, model providers and the optional Graph reader](docs/architecture/aws-en.svg)](https://sundaravelss.github.io/reservation_agent/#aws-architecture)
 

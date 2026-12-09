@@ -174,18 +174,41 @@ function renderSuggestions() {
     container.append(item);
   }
 }
-function render() {
-  let mode = "";
-  if (state.mode === "model") {
-    mode = ["Messages processed by Claude", state.model].filter(Boolean).join(" · ");
-  } else if (state.engine === "concierge") {
-    mode = state.mode === "offline" && state.revision ? "Offline fallback" : "Model configured";
-  } else if (state.mode === "offline" || state.engine === "simulation") {
-    mode = "Offline concierge";
-  } else if (state.engine) {
-    mode = {anthropic:"Claude qualification", bedrock:"Bedrock qualification"}[state.engine] || state.engine;
+let reviewKey = "";
+function renderReview() {
+  const delivery = state.email_delivery;
+  const approved = state.status === "approved";
+  const canEmail = state.email_enabled && (state.pending || approved) &&
+    (!delivery || delivery.status === "rejected");
+  const eligible = Array.isArray(state.email_recipients) ? state.email_recipients : [];
+  const recipients = delivery?.recipient ? eligible.filter(address => address === delivery.recipient) : eligible;
+  byId("review").hidden = !state.pending && !(approved && canEmail) && !delivery;
+  byId("approval-actions").hidden = !state.pending;
+  byId("review-title").textContent = state.pending ?
+    (state.review_team === "central" ? "Central sales review" : "Hotel sales review") : "Approved reply";
+  const draft = byId("draft");
+  const recipient = byId("recipient");
+  const key = JSON.stringify([session.thread, state.revision, state.status, delivery?.status, state.draft, recipients]);
+  if (key !== reviewKey) {
+    draft.value = state.draft || "";
+    recipient.replaceChildren(new Option("Choose an allowed recipient", ""));
+    for (const address of recipients) recipient.add(new Option(address, address));
+    recipient.value = delivery?.recipient || "";
+    byId("confirm-email").checked = false;
+    reviewKey = key;
   }
-  byId("mode").textContent = [mode, "Demo inventory", "No real bookings"].filter(Boolean).join(" · ");
+  draft.readOnly = !state.pending;
+  byId("email-actions").hidden = !canEmail || !recipients.length;
+  byId("send-email").textContent = state.pending ? "Approve and send email" :
+    (delivery?.status === "rejected" ? "Retry approved email" : "Send approved email");
+  const status = byId("delivery-status");
+  status.hidden = !delivery;
+  const label = {accepted_by_graph:"Microsoft Graph accepted the email for", rejected:"Email rejected for",
+    unknown:"Email status unknown. Check the sending mailbox before following up with",
+    in_progress:"Email submission in progress for"};
+  status.textContent = delivery ? (label[delivery.status] || "Email status unavailable for") + " " + delivery.recipient + "." : "";
+}
+function render() {
   const history = byId("history");
   const turns = [
     ...(state.messages || []).map(m => ({...m, guest:true})),
@@ -208,9 +231,7 @@ function render() {
   while (history.children.length > entries.length) history.lastChild.remove();
   byId("welcome").hidden = !!(state.revision || session.outgoing);
   document.querySelector(".chat").classList.toggle("first-turn", !byId("welcome").hidden);
-  byId("review-title").textContent = state.review_team === "central" ? "Central sales review" : "Hotel sales review";
-  byId("review").hidden = !state.pending;
-  byId("draft").value = state.pending ? state.draft : "";
+  renderReview();
   renderBrief();
   renderOffers();
   renderSuggestions();
@@ -222,14 +243,19 @@ function render() {
   }
 }
 function controls() {
-  input.readOnly = !!session.outgoing;
-  byId("send").disabled = busy || !loaded || (!session.outgoing && !input.value.trim());
+  byId("send").disabled = busy || !loaded || !!session.outgoing || !input.value.trim();
+  byId("retry-message").hidden = !loaded || busy || !session.outgoing;
   byId("restart").disabled = busy;
   language.disabled = busy || !!session.outgoing || loadingSuggestionsFor === state;
   byId("approve").disabled = busy || !byId("draft").value.trim();
   byId("refuse").disabled = busy;
-  byId("send").setAttribute("aria-label", session.outgoing && !busy ? "Retry message" : "Send message");
-  byId("send").title = byId("send").getAttribute("aria-label");
+  const address = byId("recipient").value;
+  const canConfirm = !!address && !!byId("draft").value.trim() && !busy;
+  byId("confirm-email").disabled = !canConfirm;
+  byId("confirm-label").textContent = address ? "Send the reply shown above to " + address + "." : "Choose the recipient to confirm sending.";
+  byId("send-email").disabled = busy || !canConfirm || !byId("confirm-email").checked;
+  byId("recipient").disabled = busy;
+  byId("draft").disabled = busy;
   renderSuggestions();
 }
 async function request(path = "", body) {
@@ -247,32 +273,39 @@ async function load() {
   busy = true;
   loaded = false;
   language.value = session.language;
+  // Older sessions kept a duplicate of the in-flight message in the composer.
+  if (!session.separateDraft && session.outgoing && session.draft?.trim() === session.outgoing.text) session.draft = "";
+  session.separateDraft = true;
+  input.value = session.draft || "";
   controls();
   try {
     state = await request();
     loaded = true;
     if (session.outgoing && state.messages.some(m => m.event_id === session.outgoing.event_id)) {
       session.outgoing = null;
-      session.selected = null;
-      session.draft = "";
     }
-    input.value = session.outgoing?.text || session.draft || "";
     save();
-    notify(session.outgoing ? "Your message is ready to retry. Use the send button." : "");
+    notify(session.outgoing ? "Your previous message is ready to retry." : "");
   } catch {
     notify("Could not reach the local agent. Check the server and reload this page.");
   } finally { busy = false; render(); controls(); }
   await refreshSuggestions();
 }
-byId("form").addEventListener("submit", async event => {
+byId("form").addEventListener("submit", event => {
   event.preventDefault();
-  if (busy || !loaded || !input.value.trim()) return;
-  input.focus({preventScroll:true});
-  if (!session.outgoing) {
-    session.outgoing = {event_id:crypto.randomUUID(), text:input.value.trim(), language:language.value === "auto" ? null : language.value};
-    if (session.selected) session.outgoing.suggestion = session.selected;
-  }
+  if (busy || !loaded || session.outgoing || !input.value.trim()) return;
+  session.outgoing = {event_id:crypto.randomUUID(), text:input.value.trim(), language:language.value === "auto" ? null : language.value};
+  if (session.selected) session.outgoing.suggestion = session.selected;
+  session.selected = null;
+  session.draft = "";
+  input.value = "";
   save();
+  input.focus({preventScroll:true});
+  sendOutgoing();
+});
+byId("retry-message").addEventListener("click", sendOutgoing);
+async function sendOutgoing() {
+  if (busy || !loaded || !session.outgoing) return;
   busy = true;
   notify("The concierge is reviewing your message…");
   render();
@@ -280,48 +313,66 @@ byId("form").addEventListener("submit", async event => {
   try {
     state = await request("/messages", session.outgoing);
     session.outgoing = null;
-    session.selected = null;
-    session.draft = "";
-    input.value = "";
     save();
     notify("");
   } catch (error) {
     if (error.status === 409 && session.outgoing?.suggestion) {
-      session.outgoing = null;
+      if (!input.value.trim()) {
+        input.value = session.outgoing.text;
+        session.outgoing = null;
+      } else {
+        // Keep both the rejected suggestion and the next draft for an explicit retry.
+        delete session.outgoing.suggestion;
+        session.outgoing.event_id = crypto.randomUUID();
+      }
       session.selected = null;
       session.draft = input.value;
       save();
       try {
         state = await request();
-        notify("The options have changed. Your message is saved as a draft. Edit or send it to continue.");
+        notify(session.outgoing ? "The options have changed. Retry the previous message or start a new chat." : "The options have changed. Review your draft before sending.");
       } catch {
         notify("The options have changed. Reload to see the latest options. Your draft is saved.");
       }
     } else {
-      notify(error.message + " Use the send button to retry your message.");
+      notify(error.message + " Retry the previous message when you are ready.");
     }
   } finally {
     busy = false;
     render();
     controls();
   }
-});
-async function review(action) {
-  if (busy || !state.pending) return;
+}
+async function review(action, sendEmail = false) {
+  if (busy || (!state.pending && !(sendEmail && state.status === "approved"))) return;
   const body = {revision:state.revision};
   if (action === "approve") body.text = byId("draft").value.trim();
+  if (sendEmail) {
+    const recipient = byId("recipient").value;
+    if (byId("email-actions").hidden || !byId("confirm-email").checked || !state.email_recipients?.includes(recipient)) return;
+    body.recipient = recipient;
+    body.confirm_send = true;
+    byId("confirm-email").checked = false;
+  }
   busy = true;
   controls();
   try {
     state = await request("/" + action, body);
-    notify(action === "approve" ? "Approved reply delivered to the simulated mailbox." : "Draft declined.");
+    notify(sendEmail ? "" : action === "approve" ? "Reply approved. No email was sent." : "Draft declined.");
     render();
   } catch (error) { notify(error.message + " Reload to see the latest case status."); }
   finally { busy = false; controls(); }
 }
 byId("approve").addEventListener("click", () => review("approve"));
 byId("refuse").addEventListener("click", () => review("refuse"));
-byId("draft").addEventListener("input", controls);
+function resetConfirmation() {
+  byId("confirm-email").checked = false;
+  controls();
+}
+byId("draft").addEventListener("input", resetConfirmation);
+byId("recipient").addEventListener("change", resetConfirmation);
+byId("confirm-email").addEventListener("change", controls);
+byId("send-email").addEventListener("click", () => review("approve", true));
 byId("restart").addEventListener("click", () => {
   session = {...newSession(), language:language.value};
   save();

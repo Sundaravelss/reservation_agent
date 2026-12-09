@@ -55,6 +55,17 @@ variable "graph_secret_arn" {
   }
 }
 
+
+variable "graph_send_secret_arn" {
+  description = "Optional exact Secrets Manager ARN for the dedicated Graph sending application."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.graph_send_secret_arn == "" || can(regex("^arn:[^:]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[a-zA-Z0-9/_+=.@-]+$", var.graph_send_secret_arn))
+    error_message = "Supply an exact Secrets Manager ARN for the sending application."
+  }
+}
+
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 data "aws_partition" "current" {}
@@ -68,7 +79,7 @@ locals {
   runtime      = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account}:runtime/accor_meetings-??????????"
   lambda       = "arn:${local.partition}:lambda:${local.region}:${local.account}:function:accor-meetings-worker"
   flow         = "arn:${local.partition}:states:${local.region}:${local.account}:stateMachine:accor-meetings"
-  roles        = { for name in ["runtime", "worker", "flow"] : name => "arn:${local.partition}:iam::${local.account}:role/accor-meetings-${name}" }
+  roles        = { for name in ["runtime", "worker", "flow", "chat-runtime"] : name => "arn:${local.partition}:iam::${local.account}:role/accor-meetings-${name}" if name != "chat-runtime" || var.graph_send_secret_arn != "" }
   logs         = "arn:${local.partition}:logs:${local.region}:${local.account}:log-group"
   log_groups   = ["${local.logs}:/aws/lambda/accor-meetings-worker", "${local.logs}:/aws/vendedlogs/states/accor-meetings", "${local.logs}:/aws/bedrock-agentcore/runtimes/accor_meetings-*"]
   delivery     = ["logs:CreateLogDelivery", "logs:GetLogDelivery", "logs:UpdateLogDelivery", "logs:DeleteLogDelivery", "logs:ListLogDeliveries", "logs:PutResourcePolicy", "logs:DescribeResourcePolicies", "logs:DescribeLogGroups"]
@@ -148,7 +159,10 @@ resource "aws_iam_policy" "boundary" {
     { Effect = "Allow", Action = local.delivery, Resource = ["*"] },
     { Effect = "Allow", Action = ["xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets"], Resource = ["*"] },
     { Effect = "Allow", Action = ["cloudwatch:PutMetricData"], Resource = ["*"], Condition = { StringEquals = { "cloudwatch:namespace" = "bedrock-agentcore" } } }
-  ], local.model, local.anthropic, local.graph) })
+    ], local.model, local.anthropic, local.graph, var.graph_send_secret_arn == "" ? [] : [
+    { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [var.graph_send_secret_arn], Condition = { ArnEquals = { "aws:PrincipalArn" = local.roles["chat-runtime"] } } },
+    { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = [local.chat_ledger], Condition = { ArnEquals = { "aws:PrincipalArn" = local.roles["chat-runtime"] } } }
+  ]) })
 }
 
 output "state_bucket" { value = aws_s3_bucket.state.id }

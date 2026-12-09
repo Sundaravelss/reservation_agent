@@ -54,3 +54,27 @@ variable "graph_secret_arn" {
     error_message = "Provide an exact Secrets Manager ARN."
   }
 }
+
+variable "graph_send_secret_arn" {
+  description = "Optional exact Secrets Manager ARN for the dedicated Graph sending application."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.graph_send_secret_arn == "" || can(regex("^arn:[^:]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[a-zA-Z0-9/_+=.@-]+$", var.graph_send_secret_arn))
+    error_message = "Supply an exact Secrets Manager ARN for the sending application."
+  }
+}
+
+variable "graph_allowed_recipients" {
+  description = "Explicit permitted test recipients. An empty set disables sending while retaining the delivery ledger."
+  type        = set(string)
+  default     = []
+  validation {
+    condition     = alltrue([for email in var.graph_allowed_recipients : can(regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$", email))])
+    error_message = "Each recipient must be an individual email address."
+  }
+  validation {
+    condition     = length(var.graph_allowed_recipients) == 0 || (var.engine == "anthropic" && var.graph_send_secret_arn != "")
+    error_message = "Recipient delivery requires the dedicated concierge runtime and a Graph sending secret."
+  }
+}
