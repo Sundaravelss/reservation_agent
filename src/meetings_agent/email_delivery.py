@@ -15,7 +15,8 @@ from meetings_agent.graph_mail import mailbox_access
 
 def recipients():
     """A missing or malformed operator configuration disables delivery."""
-    if not os.getenv("GRAPH_SEND_SECRET_ARN") or not os.getenv("GRAPH_DELIVERY_TABLE"):
+    if (os.getenv("GRAPH_SEND_AUTH_MODE", "application") not in {"application", "delegated"}
+            or not os.getenv("GRAPH_SEND_SECRET_ARN") or not os.getenv("GRAPH_DELIVERY_TABLE")):
         return []
     addresses = [s.strip() for s in os.getenv("GRAPH_ALLOWED_RECIPIENTS", "").split(",")]
     if not all(len(s) <= 254 and re.fullmatch(r"[A-Za-z0-9._+%-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", s)
@@ -53,7 +54,8 @@ def _send(mailbox, token, recipient, text):
         body = {"message": {"subject": "Accor Concierge | Your enquiry",
                 "body": {"contentType": "Text", "content": text},
                 "toRecipients": [{"emailAddress": {"address": recipient}}]}, "saveToSentItems": True}
-        connection.request("POST", f"/v1.0/users/{mailbox}/sendMail", json.dumps(body).encode(),
+        path = "/v1.0/me/sendMail" if mailbox is None else f"/v1.0/users/{mailbox}/sendMail"
+        connection.request("POST", path, json.dumps(body).encode(),
                            {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
         status = connection.getresponse().status
     finally:
@@ -83,7 +85,14 @@ def submit(thread, revision, recipient, text):
         return _view(existing)
 
     try:
-        mailbox, token = mailbox_access(os.environ["GRAPH_SEND_SECRET_ARN"])
+        mode = os.getenv("GRAPH_SEND_AUTH_MODE", "application")
+        if mode == "delegated":
+            from meetings_agent.outlook_oauth import access
+            mailbox, token = None, access(os.environ["GRAPH_SEND_SECRET_ARN"])
+        elif mode == "application":
+            mailbox, token = mailbox_access(os.environ["GRAPH_SEND_SECRET_ARN"])
+        else:
+            raise ValueError("Unknown Graph send authorization mode.")
     except (OSError, HTTPException, ValueError, KeyError, BotoCoreError, ClientError):
         outcome = "rejected"  # No send request has been made.
     else:

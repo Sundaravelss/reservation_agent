@@ -137,3 +137,43 @@ run "guardrails_with_reasoning" {
     error_message = "Moderation configuration belongs to the hosted concierge, not the qualification release."
   }
 }
+
+run "personal_outlook" {
+  command = apply
+  variables {
+    moderation_guardrail_arn     = "arn:aws:bedrock:eu-west-1:123456789012:guardrail/moderation123"
+    moderation_guardrail_version = "1"
+    grounding_guardrail_arn      = "arn:aws:bedrock:eu-west-1:123456789012:guardrail/grounding123"
+    grounding_guardrail_version  = "2"
+    engine                       = "anthropic"
+    anthropic_secret_arn         = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:anthropic-example"
+    graph_send_auth_mode         = "delegated"
+    graph_send_secret_arn        = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:owner-mailbox-example"
+    graph_allowed_recipients     = ["reviewer@example.test"]
+  }
+  assert {
+    condition = aws_bedrockagentcore_agent_runtime.chat[0].environment_variables["GRAPH_SEND_AUTH_MODE"] == "delegated" && alltrue([
+      for action in ["secretsmanager:PutSecretValue", "secretsmanager:UpdateSecretVersionStage"] :
+      length([for rule in jsondecode(aws_iam_role_policy.chat_sender[0].policy).Statement : rule if try(contains(rule.Action, action), false) && try(one(rule.Resource), "") == var.graph_send_secret_arn]) == 1
+    ])
+    error_message = "Only the personal sender's exact token-cache secret may be rotated."
+  }
+}
+
+run "personal_outlook_awaiting_consent" {
+  command = apply
+  variables {
+    moderation_guardrail_arn     = "arn:aws:bedrock:eu-west-1:123456789012:guardrail/moderation123"
+    moderation_guardrail_version = "1"
+    grounding_guardrail_arn      = "arn:aws:bedrock:eu-west-1:123456789012:guardrail/grounding123"
+    grounding_guardrail_version  = "2"
+    engine                       = "anthropic"
+    anthropic_secret_arn         = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:anthropic-example"
+    graph_send_auth_mode         = "delegated"
+    graph_send_secret_arn        = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:owner-mailbox-example"
+  }
+  assert {
+    condition     = length(aws_dynamodb_table.chat_delivery) == 1 && !strcontains(aws_iam_role_policy.chat_sender[0].policy, var.graph_send_secret_arn) && !contains(keys(aws_bedrockagentcore_agent_runtime.chat[0].environment_variables), "GRAPH_SEND_SECRET_ARN")
+    error_message = "Staging the empty owner credential must preserve the ledger without enabling mailbox permissions."
+  }
+}
