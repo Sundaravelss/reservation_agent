@@ -22,8 +22,8 @@ resource "aws_bedrockagentcore_agent_runtime" "chat" {
   }
 
   lifecycle {
-    # Releases own the code artifact. Terraform owns the mailbox toggle and role.
-    ignore_changes = [agent_runtime_artifact]
+    # Update the image and its matching environment atomically. Reusing a
+    # legacy S3 artifact during the role change can fail ZIP validation.
     precondition {
       condition     = local.chat_guardrails_valid && local.reasoning_guardrail_valid
       error_message = "Supply versioned moderation and grounding configuration from bootstrap before hosting the chat."
