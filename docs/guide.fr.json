@@ -211,53 +211,5 @@
       }
     ],
     "diagram_link": "Boucle d’évaluation"
-  },
-  "operations": {
-    "title": "Exécuter le scénario et lire les traces",
-    "intro": "Le scénario local demande un séminaire à Lyon, le 18 mars 2027 de 9 h à midi, avec projection. Une fois l’effectif de 45 personnes précisé, le salon Confluence apparaît. Une demande de remise déclenche la revue commerciale.",
-    "points": [
-      {
-        "label": "Rejouer le dossier",
-        "text": "Depuis la racine du dépôt, exécuter uv sync --locked --extra ci --python 3.12 puis ENGINE=simulation .venv/bin/python -m demo.scenario. Reprendre le dossier affiché dans l’interface locale de demo.local_api pour modifier le brouillon, l’approuver ou le refuser."
-      },
-      {
-        "label": "Retrouver une décision",
-        "text": "Le banc de mesure OpenTelemetry relie agent.request, inventory.search et policy.decide par identifiant de trace. AgentCore Observability permet d’explorer les traces du runtime AWS dans CloudWatch une fois la collecte activée."
-      },
-      {
-        "label": "Lire le tableau de bord",
-        "text": "La définition Langfuse importable regroupe la latence P95, les appels d’inventaire, les jetons disponibles et les scores de routage, de mémoire et de trajectoire. Les transferts mesurent des décisions du graphe. Pour évaluer la conversion en réservations, il faudra les rapprocher des dossiers conclus dans le système commercial."
-      },
-      {
-        "label": "Passer en exploitation",
-        "text": "GitHub Actions prévoit les tests hors ligne, l’évaluation du modèle et la vérification en préproduction avant promotion de la même version. Le pilote doit encore démontrer l’envoi entre deux boîtes Outlook autorisées et la reprise sur une autre instance."
-      }
-    ]
-  },
-  "interview": {
-    "title": "Défendre les choix en entretien",
-    "intro": "Montrer d’abord la décision qui change pour le commercial, puis ouvrir le dossier, la trace ou le test qui permet de l’expliquer.",
-    "points": [
-      {
-        "label": "Pourquoi deux orchestrateurs ?",
-        "text": "LangGraph décide du prochain nœud selon le contenu et l’état du dossier. Step Functions coordonne les appels de services et peut porter une échéance durable. Le dossier garde une seule étape de validation humaine dans le graphe."
-      },
-      {
-        "label": "Comment prouver qu’un prompt s’améliore ?",
-        "text": "Rejouer les mêmes demandes dans les mêmes conditions. Comparer les erreurs dossier par dossier et par langue. Une réservation promise sans autorisation bloque la version, même si le score moyen augmente."
-      },
-      {
-        "label": "Comment servir plusieurs clients en parallèle ?",
-        "text": "« J’isole chaque fil par organisation et par dossier, puis je vérifie le droit de lecture ou de validation à chaque reprise. Un stockage partagé doit arbitrer deux modifications de la même révision. Une clé d’envoi unique protège la boîte de sortie des reprises du workflow. »"
-      },
-      {
-        "label": "Comment apprendre des hôteliers ?",
-        "text": "Partir d’une correction réelle, retrouver la décision dans la trace, puis déterminer si l’erreur vient des instructions, des faits, de l’outil ou des permissions. Ajouter un cas de test anonymisé et présenter le changement au responsable produit."
-      },
-      {
-        "label": "Comment expliquer une relance envoyée à tort ?",
-        "text": "« Je retrouve le minuteur, la révision et la dernière réponse du client. Je vérifie ensuite dans la trace si le dossier était encore éligible au moment de l’envoi, puis je transforme cette séquence en test de non-régression. »"
-      }
-    ]
   }
 }

@@ -207,45 +207,5 @@
       }
     ],
     "diagram_link": "Evaluation loop"
-  },
-  "operations": {
-    "title": "Run and inspect the demo",
-    "intro": "To rehearse the room enquiry, prepare a Python 3.12 environment with uv. The offline scenario asks for 45 places in Lyon on 18 March 2027, from 9 am to noon, and finds Salon Confluence in the fictional inventory.",
-    "points": [
-      {
-        "label": "Start the scenario",
-        "text": "From the repository root, run uv sync --locked --extra ci --python 3.12, then ENGINE=simulation .venv/bin/python -m demo.scenario. The command prints a case ID and stops at the sales review."
-      },
-      {
-        "label": "Resume the case",
-        "text": "Start ENGINE=simulation .venv/bin/python -m demo.local_api and open http://127.0.0.1:8081/docs. Look up the case, inspect its draft and approve or refuse the displayed revision."
-      },
-      {
-        "label": "Inspect one decision",
-        "text": "Run ./scripts/check for offline tests or .venv/bin/python -m observability.capture for local measurements. Follow agent.request → inventory.search → policy.decide. Langfuse links synthetic traces to scores. With AWS export configured, AgentCore Observability shows runtime sessions, traces and spans."
-      }
-    ]
-  },
-  "interview": {
-    "title": "Engineering questions",
-    "intro": "Explain who owns each decision and what evidence would let an operator recover safely.",
-    "points": [
-      {
-        "label": "Why two orchestrators?",
-        "text": "LangGraph handles case facts, branches and interruptions. Step Functions coordinates AWS tasks per incoming event. The current Express workflow calls Lambda and finishes after qualification. A later customer reply starts a new event."
-      },
-      {
-        "label": "Who owns a case update?",
-        "text": "In the pilot design, a verified operator acts within a tenant and mailbox scope. Serialise competing updates by case and compare the expected revision. A stale approval must return to the representative."
-      },
-      {
-        "label": "How do you avoid a duplicate email?",
-        "text": "The local outbox has a unique key for the case, revision and message type. A future Graph sender needs a durable intent and reconciliation after ambiguous network failures before it attempts another delivery."
-      },
-      {
-        "label": "What should be remembered?",
-        "text": "The headcount and dates belong to the case checkpoint. A cross-case preference needs a verified customer, explicit scope, provenance and revocation. A background memory extractor can lag while the current case continues."
-      }
-    ]
   }
 }

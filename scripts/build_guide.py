@@ -11,43 +11,35 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 REPO = "https://github.com/Sundaravelss/reservation_agent"
 BLOB = REPO + "/blob/main/"
 ACCOR_LOGO = "https://images.group.accor.com/yrj0orc8tx24/7AvkRurt3J3B5kzDA6r9SS/0979bd2c6c093a3fd4dfc33c3dd8ca8a/logo.svg"
-SECTIONS = ("overview", "workflow", "runtime", "memory", "governance", "quality", "operations", "interview")
+SECTIONS = ("overview", "workflow", "runtime", "memory", "governance", "quality")
 
 COPY = {
     "en": {
-        "groups": ["Getting started", "Agent design", "Evaluation and operations"],
+        "groups": ["Getting started", "Agent design", "Evaluation"],
         "capabilities": "What the agent can do", "scope": "Prototype scope",
         "read_flow": "Follow an enquiry", "read_atlas": "View architecture diagrams",
-        "nav": ["Overview", "How it works", "System architecture", "State and memory", "Commercial controls", "Evaluation and feedback", "Run and observe", "Interview questions"],
+        "nav": ["Overview", "How it works", "System architecture", "State and memory", "Commercial controls", "Evaluation and feedback"],
         "interactive": "Explore the diagram", "full_size": "Download full-size SVG", "prototype": "Independent prototype",
         "component": "Component", "all": "All components", "prev": "Previous", "next": "Next",
         "notes": "Design notes", "pdf": "Three-diagram PDF (French)",
-        "diagram_links": "Diagrams", "toc": "In this section", "diagrams": "System architecture", "manual": "Engineering handbook",
+        "diagram_links": "Diagrams", "toc": "In this section", "diagrams": "System architecture",
         "source": "Source code", "navtitle": "In this guide", "brand": "Engineering guide", "section": "Operating model", "mobile": "Contents", "skip": "Skip to content",
-        "atlas": "Explore the system architecture", "atlas_sub": "Components, integrations and implementation evidence",
-        "handbook": "Open the engineering handbook", "handbook_sub": "Setup, evaluation gates and interview answers",
-        "run": "Run the conversation locally", "offline": "The scenario stops at a commercial decision and prints the case ID. Open the local interface at port 8081 to resume it.",
-        "evidence": "Implementation", "further": "Further reading", "top": "Back to top", "controls": "Change language",
+        "evidence": "Implementation", "top": "Back to top", "controls": "Change language",
         "foot": "Independent engineering prototype using fictional hotel inventory.", "skipdiagram": "Read the decision flow",
-        "observ": "Where to look for evidence", "metrics": [("Agent behaviour", "Langfuse", "Inspect generated responses, model latency, token usage and the scores attached to a trace."), ("Service health", "AgentCore / CloudWatch", "Inspect runtime sessions, invocations and service failures once telemetry is enabled in AWS.")],
         "test": "Evaluation cycle", "cycle": ["Label example enquiries", "Compare baseline and candidate", "Inspect regressions", "Review changes before release"],
     },
     "fr": {
-        "groups": ["Prise en main", "Conception de l’agent", "Évaluation et exploitation"],
+        "groups": ["Prise en main", "Conception de l’agent", "Évaluation"],
         "capabilities": "Ce que l’agent peut faire", "scope": "Périmètre du prototype",
         "read_flow": "Suivre une demande", "read_atlas": "Voir les schémas d’architecture",
-        "nav": ["Vue d’ensemble", "Fonctionnement de l’agent", "Architecture du système", "État et mémoire", "Contrôles commerciaux", "Évaluation et retours", "Exécution et observabilité", "Questions d’entretien"],
+        "nav": ["Vue d’ensemble", "Fonctionnement de l’agent", "Architecture du système", "État et mémoire", "Contrôles commerciaux", "Évaluation et retours"],
         "interactive": "Explorer le schéma", "full_size": "Télécharger le SVG en taille réelle", "prototype": "Prototype indépendant",
         "component": "Composant", "all": "Tous les composants", "prev": "Précédent", "next": "Suivant",
         "notes": "Notes de conception", "pdf": "PDF des trois schémas",
-        "diagram_links": "Schémas", "toc": "Dans cette section", "diagrams": "Architecture du système", "manual": "Manuel technique",
+        "diagram_links": "Schémas", "toc": "Dans cette section", "diagrams": "Architecture du système",
         "source": "Code source", "navtitle": "Dans ce guide", "brand": "Guide technique", "section": "Fonctionnement", "mobile": "Sommaire", "skip": "Aller au contenu",
-        "atlas": "Explorer l’architecture du système", "atlas_sub": "Composants, intégrations et références au code",
-        "handbook": "Ouvrir le manuel technique", "handbook_sub": "Configuration, critères de livraison et préparation à l’entretien",
-        "run": "Exécuter la conversation en local", "offline": "Le scénario s’arrête à la décision commerciale et affiche l’identifiant du dossier. Ouvrez l’interface locale sur le port 8081 pour le reprendre.",
-        "evidence": "Implémentation", "further": "Pour approfondir", "top": "Haut de page", "controls": "Changer de langue",
+        "evidence": "Implémentation", "top": "Haut de page", "controls": "Changer de langue",
         "foot": "Prototype indépendant utilisant un inventaire hôtelier fictif.", "skipdiagram": "Lire le circuit de décision",
-        "observ": "Où consulter les preuves", "metrics": [("Comportement de l’agent", "Langfuse", "Consulter les réponses, la latence du modèle, les jetons et les scores associés à une trace."), ("Santé du service", "AgentCore / CloudWatch", "Examiner les sessions, les invocations et les erreurs du service après activation de la télémétrie AWS.")],
         "test": "Cycle d’évaluation", "cycle": ["Annoter des demandes", "Comparer référence et candidat", "Examiner les régressions", "Valider avant publication"],
     },
 }
@@ -58,7 +50,6 @@ EVIDENCE = {
     "memory": [("demo/local_flow.py", "SQLite"), ("demo/local_graph.py", "LangGraph")],
     "governance": [("src/meetings_agent/policy.py", "Policy"), ("src/meetings_agent/language.py", "FR / EN")],
     "quality": [("src/meetings_agent/reviewer.py", "Reviewer"), ("evals/qualification_gate.py", "Evaluations"), (".github/workflows/release.yml", "CI/CD")],
-    "operations": [("src/meetings_agent/telemetry.py", "OpenTelemetry"), ("observability/langfuse-dashboard.json", "Langfuse")],
 }
 
 PLATES = {"workflow": "parcours", "runtime": "systeme", "quality": "qualite"}
@@ -133,13 +124,6 @@ def section_links(key, c, lang):
     links = "".join(f'<a href="{BLOB}{path}">{escape(translations.get(label,label) if lang=="fr" else label)} ↗</a>' for path,label in assets)
     return f'<div class="evidence"><span>{c["evidence"]}</span>{links}</div>'
 
-def resources(c, lang):
-    files = ("#runtime", BLOB+f"docs/preparation/ENGINEERING-GUIDE.{lang}.md")
-    cards = []
-    for href, name in zip(files, ("atlas", "handbook")):
-        cards.append(f'<a class="resource" href="{href}"><span><strong>{c[name]}</strong><small>{c[name+"_sub"]}</small></span><b aria-hidden="true">↗</b></a>')
-    return '<div class="resources">'+''.join(cards)+'</div>'
-
 def navigation(c):
     links = [f'<a href="#{key}">{label}</a>' for key, label in zip(SECTIONS, c["nav"])]
     groups = (links[:2], links[2:5], links[5:])
@@ -192,25 +176,16 @@ def render(lang):
         more = ""
         if key == "quality":
             more = f'<aside class="cycle"><h3>{c["test"]}</h3><ol>'+''.join(f'<li>{step}</li>' for step in c["cycle"])+'</ol></aside>'
-        elif key == "operations":
-            metrics = "".join(f'<div><small>{a}</small><strong>{b}</strong><p>{d}</p></div>' for a,b,d in c["metrics"])
-            more = f'''<h3>{c["run"]}</h3><pre><code>uv sync --locked --extra ci --python 3.12
-ENGINE=simulation .venv/bin/python -m demo.scenario
-ENGINE=simulation .venv/bin/python -m demo.local_api</code></pre><p>{c["offline"]}</p><h3>{c["observ"]}</h3><div class="metrics">{metrics}</div>'''
-        elif key == "interview":
-            more = resources(c, lang)
         illustration = diagram(key, lang, c, plates[PLATES[key]]) if key in PLATES else ""
         if key == "runtime":
             illustration = aws_architecture(lang, c, s) + illustration
         sections.append(f'<section class="chapter" id="{key}"><h2>{escape(title)}</h2><p class="intro">{escape(s["intro"])}</p>{illustration}{points}{more}{section_links(key,c,lang)}</section>')
     langnav = "".join(f'<a href="{file}" lang="{k}" hreflang="{k}" data-lang="{k}" aria-label="{label}"'+(' aria-current="true"' if k==lang else '')+f'>{k.upper()}</a>' for k,file,label in [('en','index.html','English'),('fr','fr.html','Français')])
-    manual_link = f'<a href="{BLOB}docs/preparation/ENGINEERING-GUIDE.{lang}.md">{c["manual"]}</a>'
-    reference_links = f'<a href="#runtime">{c["diagrams"]}</a>{manual_link}'
     return f'''<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(overview["title"])} · Meetings &amp; Events</title><meta name="description" content="{escape(overview["intro"])}"><link rel="alternate" hreflang="en" href="index.html"><link rel="alternate" hreflang="fr" href="fr.html"><link rel="stylesheet" href="{asset_url('assets/guide.css')}"><script defer src="{asset_url('assets/guide.js')}"></script></head><body id="top">
-<a class="skip" href="#content">{c["skip"]}</a><header class="site-header"><div class="bar"><a class="brand" href="#top"><img class="corporate-logo" src="{ACCOR_LOGO}" width="94" height="77" alt="Accor"><span class="brand-copy"><strong>Meetings &amp; Events</strong><small>{c["prototype"]}</small></span></a><div class="head-links"><nav aria-label="{c["controls"]}" class="language">{langnav}</nav><a class="source" href="{REPO}">GitHub <span aria-hidden="true">↗</span></a></div></div><nav class="edition" aria-label="{c["brand"]}"><a href="#overview" aria-current="page">{c["nav"][0]}</a>{reference_links}</nav></header>
+<a class="skip" href="#content">{c["skip"]}</a><header class="site-header"><div class="bar"><a class="brand" href="#top"><img class="corporate-logo" src="{ACCOR_LOGO}" width="94" height="77" alt="Accor"><span class="brand-copy"><strong>Meetings &amp; Events</strong><small>{c["prototype"]}</small></span></a><div class="head-links"><nav aria-label="{c["controls"]}" class="language">{langnav}</nav><a class="source" href="{REPO}">GitHub <span aria-hidden="true">↗</span></a></div></div><nav class="edition" aria-label="{c["brand"]}"><a href="#overview" aria-current="page">{c["nav"][0]}</a><a href="#runtime">{c["diagrams"]}</a></nav></header>
 <div class="layout"><aside class="rail"><div class="nav-group"><nav aria-label="{c["navtitle"]}">{nav}</nav></div></aside><main id="content">
-<details class="mobile-nav"><summary>{c["mobile"]}</summary><nav aria-label="{c["navtitle"]}">{nav}<div class="nav-block"><p>{c["further"]}</p>{manual_link}</div></nav></details>
+<details class="mobile-nav"><summary>{c["mobile"]}</summary><nav aria-label="{c["navtitle"]}">{nav}</nav></details>
 {''.join(sections)}
 <footer><span>{c["foot"]}</span><a href="#top">{c["top"]} ↑</a></footer></main>
 <aside class="on-page"><div><p class="toc-name" id="toc-label">{c["toc"]}</p><nav id="toc" aria-labelledby="toc-label"><a href="#capabilities">{c["capabilities"]}</a><a href="#prototype-scope">{c["scope"]}</a></nav></div></aside></div></body></html>

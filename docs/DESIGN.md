@@ -39,7 +39,7 @@ OpenAI uses OpenAI Sans. This project uses its own locally available sans-serif 
 
 ## 4. Components
 
-- **Masthead and tabs.** The masthead carries the project name, language selector and repository link. The contextual strip links to the overview, architecture diagrams and handbook. The active tab has a short underline.
+- **Masthead and tabs.** The masthead carries the project name, language selector and repository link. The contextual strip links to the overview and architecture diagrams. The active tab has a short underline.
 - **Left navigation.** Group related subjects and give the current section a rounded grey selection. The first two destinations are Overview and How it works.
 - **Article and right outline.** Start with one H1, a short introduction and the mission. Use a simple list for capabilities, followed by the prototype scope. The right rail links to the current section’s subtopics. On smaller screens the contents control exposes the main navigation.
 - **Engineering examples.** Reserve diagrams and code panels for material readers need to inspect. The enquiry diagram belongs in How it works. Keep references as ordinary text links.
@@ -53,7 +53,7 @@ OpenAI uses OpenAI Sans. This project uses its own locally available sans-serif 
 | 1024 px | Left rail and contextual navigation visible. Both disappear at 1023 px. |
 | 390 px | One header and one reading column with 32 px side margins. |
 
-The hotel guide adapts this geometry to its eight sections and two languages. Its mobile contents menu and language links remain usable by keyboard. The reference captures describe the light appearance. Hover, focus and print treatments in this repository are project choices.
+The hotel guide adapts this geometry to its six sections and two languages. Its mobile contents menu and language links remain usable by keyboard. The reference captures describe the light appearance. Hover, focus and print treatments in this repository are project choices.
 
 ## 6. Implementation rules
 
