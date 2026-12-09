@@ -90,9 +90,23 @@ dd { margin-top: 3px }
 .technical-figure { margin: 18px 0 25px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; scroll-margin-top: calc(var(--header) + 18px) }
 .diagram-scroll { overflow-x: auto; overscroll-behavior-x: contain; background: white }
 .diagram-scroll:focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
-.diagram-scroll img { display: block; width: 100%; min-width: 760px; height: auto }
+.diagram-scroll > svg { display: block; width: 100%; min-width: 760px; height: auto }
+.diagram-scroll [role=button] { cursor: pointer }
+.diagram-scroll [role=button]:is(:focus-visible, :hover, [aria-pressed=true]) .box { stroke: #214dac; stroke-width: 3px }
+.diagram-scroll path.selected-wire { stroke: #214dac; stroke-width: 3px }
 .technical-figure figcaption { display: grid; gap: 5px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: .85rem; line-height: 1.5; color: var(--secondary) }
-.figure-links { display: flex; flex-wrap: wrap; gap: 5px 16px }
+.figure-links { display: flex; flex-wrap: wrap; gap: 5px 16px; padding: 8px 14px; font-size: .85rem }
+.diagram-reader, .diagram-notes { border-top: 1px solid var(--line); padding: 0 14px }
+.technical-figure summary { padding: 10px 0; cursor: pointer; font-size: .9rem; font-weight: 600 }
+.component-toolbar:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block: 4px 10px }
+.component-toolbar label { min-width: 0; font-size: .85rem }
+.component-toolbar select, .component-toolbar button { max-width: 100%; min-height: 34px; border: 1px solid var(--line); border-radius: 5px; background: white; color: var(--text); font: inherit; font-size: .85rem; padding: 4px 8px }
+.component-toolbar button:disabled { color: #777 }
+.component-list > div, .diagram-notes dl { margin: 0 0 12px }
+.component-list strong, .diagram-notes dt { font-size: .94rem }
+.chapter .component-list p, .diagram-notes dd { font-size: .9rem; margin-top: 3px }
+.component-list small { overflow-wrap: anywhere; color: var(--muted) }
+.diagram-notes dt:not(:first-child) { margin-top: 9px }
 .figure-links a { text-decoration: underline; text-underline-offset: .17em }
 .cycle { margin-block: 19px }
 .cycle h3 { margin-block: 0 6px }
@@ -158,5 +172,5 @@ footer { margin-top: 35px; padding-block: 18px 34px; border-top: 1px solid var(-
   main { width: 100%; padding: 0 }
   .chapter { padding-block: 18px 0 }
   .technical-figure, .metrics > div, dl > div { break-inside: avoid }
-  .diagram-scroll img { min-width: 0 }
+  .diagram-scroll > svg { min-width: 0 }
 }

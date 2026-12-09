@@ -1,0 +1,824 @@
+{
+  "systeme": {
+    "id": "systeme",
+    "tab": "Components",
+    "title": "Components and system boundaries",
+    "summary": "Two independent entry points. FastAPI chat uses the local case graph. Terraform defines a one-shot AWS qualification path for text or email, pending verification in an authorized account.",
+    "height": 495,
+    "nodes": [
+      {
+        "id": "channels",
+        "x": 32,
+        "y": 50,
+        "kind": "data",
+        "status": "Partial",
+        "name": "Local guest chat",
+        "line1": "FastAPI · bilingual chat",
+        "line2": "Messages, options and review",
+        "detail": "The local browser talks to FastAPI case endpoints. Guests enter a message or select an offered next turn. Staff approve, edit or refuse a draft separately. These local interfaces do not provide production identity.",
+        "source": "demo/local_api.py · demo/local_flow.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "entry",
+        "x": 344,
+        "y": 50,
+        "kind": "data",
+        "status": "Partial",
+        "name": "Cloud qualification input",
+        "line1": "Text or Graph message ID",
+        "line2": "Graph read only, if configured",
+        "detail": "The Express Source choice accepts synthetic text or a message ID. A configured Lambda loads a scoped mailbox credential and reads the subject and body by ID. With no Graph secret, the message-ID branch fails explicitly. Webhook ingestion and outbound Graph mail remain planned.",
+        "source": "infra/flow.tf · demo/worker.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "workflow",
+        "x": 656,
+        "y": 50,
+        "kind": "data",
+        "status": "Partial",
+        "name": "Express qualification",
+        "line1": "Step Functions → Lambda",
+        "line2": "AgentCore endpoint LIVE",
+        "detail": "Text goes directly to Qualify. Message IDs go through ReadGraph first. Lambda sends only the resulting message to the runtime with a new session ID. LIVE names the configured endpoint. This path does not run the local case UI, approval workflow or suggestions.",
+        "source": "infra/flow.tf · demo/worker.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "runtime",
+        "x": 968,
+        "y": 50,
+        "kind": "agent",
+        "status": "Partial",
+        "name": "Local case graph",
+        "line1": "LangGraph · SQLite",
+        "line2": "Optional runtime simulator",
+        "detail": "The local API resumes the same thread by case ID. The direct-code archive also offers an opt-in demo_case operation with a session-local SQLite file. The cloud operation exposes a narrower action set than the local API. Hosted behavior and shared persistence require validation.",
+        "source": "demo/local_graph.py · demo/runtime.py · scripts/package_runtime.sh",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "model",
+        "x": 32,
+        "y": 236,
+        "kind": "model",
+        "status": "Partial",
+        "name": "Language models",
+        "line1": "Qualification or concierge",
+        "line2": "Interpret, compose, suggest",
+        "detail": "Qualification supports simulation, direct Claude or Bedrock. In local concierge mode, Claude interprets the guest turn, drafts from supplied facts and proposes next guest messages. Local checks reject unsupported rates and commitments. A failed model call can fall back to an offline draft or empty suggestions.",
+        "source": "demo/agent.py · demo/concierge_model.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "tools",
+        "x": 344,
+        "y": 236,
+        "kind": "guard",
+        "status": "Partial",
+        "name": "Inventory and dispatch",
+        "line1": "Synthetic hotel catalogue",
+        "line2": "SQLite outbox · no Graph send",
+        "detail": "Local inventory supplies scoped meeting-room availability and the concierge uses synthetic hotel offers. Dispatch writes a deduplicated local record. Graph reads belong to the initial cloud input branch. Outbound Graph, PMS booking, Gateway and identity-backed tool authorization are future integrations.",
+        "source": "demo/local_graph.py · demo/local_flow.py · src/meetings_agent/inventory.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "state",
+        "x": 656,
+        "y": 236,
+        "kind": "agent",
+        "status": "Partial",
+        "name": "State and case ledger",
+        "line1": "Checkpoint · case · revision",
+        "line2": "History, options and outbox",
+        "detail": "The SQLite checkpointer stores case facts, recent dialogue, offered guest messages and pending review. The case ledger records inbound event IDs and deduplicated dispatches. Selections must match the current revision and offered text. Shared cloud persistence and tenant isolation remain planned.",
+        "source": "demo/local_flow.py · docs/conception/MEMOIRE.md",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "memory",
+        "x": 968,
+        "y": 236,
+        "kind": "model",
+        "status": "Planned",
+        "name": "Customer memory",
+        "line1": "Episodes and preferences",
+        "line2": "AgentCore Memory",
+        "detail": "In the target design, asynchronous extraction proposes memories. Before reuse, the backend checks tenant, actor, scope, confirmation and validity. A date correction belongs to this case. A confirmed preference may carry forward.",
+        "source": "docs/conception/MEMOIRE.md",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "observe",
+        "x": 32,
+        "y": 381,
+        "kind": "observe",
+        "status": "Partial",
+        "name": "Decision observability",
+        "line1": "OpenTelemetry → Langfuse",
+        "line2": "AWS telemetry and evaluations planned",
+        "detail": "Spans record requests, inventory reads, decisions and generations. Langfuse has received synthetic traces and scores. The proposed pilot links intake, approvals and Graph effects using opaque IDs, access controls and defined retention.",
+        "source": "src/meetings_agent/telemetry.py · docs/observabilite/LANGFUSE.md · docs/observabilite/AWS.md",
+        "w": 1175,
+        "h": 85
+      }
+    ],
+    "edges": [
+      {
+        "from": "channels",
+        "to": "runtime",
+        "path": "M151 50V39H1087V45",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "entry",
+        "to": "workflow",
+        "path": "M583 93H651",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "workflow",
+        "to": "model",
+        "path": "M775 137V171H151V231",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "runtime",
+        "to": "model",
+        "path": "M1087 137V185H151V231",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "runtime",
+        "to": "tools",
+        "path": "M1087 137V185H463V231",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "runtime",
+        "to": "state",
+        "path": "M1087 137V185H775V231",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "runtime",
+        "to": "memory",
+        "path": "M1087 137V231",
+        "label": "",
+        "x": "",
+        "y": 0,
+        "dashed": true
+      },
+      {
+        "from": "tools",
+        "to": "observe",
+        "path": "M463 323V376",
+        "label": "",
+        "x": "",
+        "y": 0,
+        "dashed": true
+      },
+      {
+        "from": "model",
+        "to": "observe",
+        "path": "M151 323V376",
+        "label": "",
+        "x": "",
+        "y": 0,
+        "dashed": true
+      }
+    ],
+    "labels": [
+      [
+        32,
+        31,
+        "Intake and execution"
+      ],
+      [
+        32,
+        217,
+        "Dependencies"
+      ],
+      [
+        32,
+        362,
+        "Traces and scores"
+      ]
+    ],
+    "notes": [
+      [
+        "Isolation",
+        "The target checks tenant, case and verified actor before granting access to inventory, checkpoints or preferences."
+      ],
+      [
+        "Concurrency",
+        "Separate cases can progress in parallel. A conditional revision check protects against concurrent decisions."
+      ],
+      [
+        "Tested scope",
+        "Tests cover conversation, synthetic inventory, approval, local outbox and synthetic traces. Target services require verification on AWS and Microsoft 365."
+      ]
+    ],
+    "legend": [
+      [
+        "Tested",
+        "verified in this project"
+      ],
+      [
+        "Partial",
+        "integration work remains"
+      ],
+      [
+        "Planned",
+        "proposed design"
+      ]
+    ]
+  },
+  "parcours": {
+    "id": "parcours",
+    "tab": "Decision flow",
+    "title": "From message to authorized reply",
+    "summary": "The local concierge updates a case per turn. Its status controls review or simulated dispatch. Suggestions propose the guest’s next message.",
+    "height": 530,
+    "nodes": [
+      {
+        "id": "qualify",
+        "x": 32,
+        "y": 53,
+        "kind": "agent",
+        "status": "Tested",
+        "name": "Interpret the message",
+        "line1": "History, language, facts",
+        "line2": "Resolve selected options",
+        "detail": "The local graph starts at qualify for messages. Concierge mode interprets the turn against recent dialogue, ordered offers and suggested guest messages. Selecting a suggestion must match the stored revision and text. A direct suggestion request can start at suggest instead.",
+        "source": "demo/local_graph.py · demo/local_flow.py · demo/concierge_model.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "assess",
+        "x": 344,
+        "y": 53,
+        "kind": "agent",
+        "status": "Tested",
+        "name": "Assess and route",
+        "line1": "Missing details or inventory",
+        "line2": "Assess risk and commitments",
+        "detail": "Meeting requests can prompt a clarification or a scoped inventory lookup. The concierge handles supported hotel services from synthetic data. Missing evidence, a commitment or an outstanding review can require sales review. A fresh eligible availability indication can go straight to composition.",
+        "source": "demo/local_graph.py · src/meetings_agent/policy.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "policy",
+        "x": 656,
+        "y": 53,
+        "kind": "guard",
+        "status": "Tested",
+        "name": "Compose the reply",
+        "line1": "Ground in facts and inventory",
+        "line2": "Branch on the case status",
+        "detail": "In concierge mode, compose asks Claude to phrase the current outcome. Checks cover ungrounded rates, unsupported amenities and booking claims. A failure uses the existing grounded draft or a clarification. Case status routes the draft to review or dispatch. The model cannot approve it.",
+        "source": "demo/local_graph.py · demo/concierge_model.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "block",
+        "x": 968,
+        "y": 53,
+        "kind": "stop",
+        "status": "Tested",
+        "name": "Reject stale actions",
+        "line1": "Old revision or option",
+        "line2": "No outbox entry",
+        "detail": "Before resuming or dispatching, the local API and ledger reject stale reviews and mismatched suggestion selections. This is a boundary check on case commands, outside the graph’s compose node. Production dispatch would also require verified staff and recipients.",
+        "source": "demo/local_flow.py · tests/contract/test_local_api.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "filters",
+        "x": 32,
+        "y": 232,
+        "kind": "model",
+        "status": "Tested",
+        "name": "Suggest guest turns",
+        "line1": "Optional · 2–3 short choices",
+        "line2": "No booking or approval",
+        "detail": "The local suggestions endpoint or a completed automatic turn can enter the suggest node. Claude proposes two or three distinct guest messages, validated and checkpointed. On failure it returns no suggestions. A pending review hides options. A choice only becomes a new message when selected.",
+        "source": "demo/concierge_model.py · demo/local_api.py · tests/unit/test_concierge_suggestions.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "inventory",
+        "x": 344,
+        "y": 232,
+        "kind": "data",
+        "status": "Tested",
+        "name": "Read inventory",
+        "line1": "Scoped read access",
+        "line2": "Matching rooms and evidence",
+        "detail": "Availability needs fresh stock for the requested slot. The graph avoids searches for ambiguous dates and sends missing or stale availability to review.",
+        "source": "src/meetings_agent/availability_graph.py · src/meetings_agent/inventory.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "review",
+        "x": 656,
+        "y": 232,
+        "kind": "human",
+        "status": "Tested",
+        "name": "Pause for review",
+        "line1": "LangGraph interrupt()",
+        "line2": "Approve, edit or refuse",
+        "detail": "A commitment suspends dispatch at the current revision. Staff may approve the draft or edit and approve it, or refuse and end. A new guest message during review returns to qualification and preserves the need for review. Approval completes the local outbox path without a new model call.",
+        "source": "demo/local_graph.py · demo/local_flow.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "send",
+        "x": 968,
+        "y": 232,
+        "kind": "data",
+        "status": "Partial",
+        "name": "Write local outbox",
+        "line1": "One entry per dispatch",
+        "line2": "Record recent dialogue",
+        "detail": "Dispatch records the authorized draft locally and updates conversation history. An approved send ends the graph. Other delivered turns continue to suggest. Real outbound Graph mail, recipient rechecks and reconciliation after uncertain submissions remain pilot work.",
+        "source": "demo/local_graph.py · demo/local_flow.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "stop",
+        "x": 656,
+        "y": 386,
+        "kind": "stop",
+        "status": "Tested",
+        "name": "Close the review",
+        "line1": "Rejection recorded",
+        "line2": "No outbound effect",
+        "detail": "Rejection closes this revision’s approval request. Resumption or repeated clicks preserve the recorded outcome.",
+        "source": "tests/contract/test_local_conversation.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "next",
+        "x": 968,
+        "y": 386,
+        "kind": "data",
+        "status": "Partial",
+        "name": "Reply or deadline",
+        "line1": "Client reply → next turn",
+        "line2": "Silence → check follow-up",
+        "detail": "A new message resumes the same case. At the deadline, recheck revision, status and dispatch history. One neutral follow-up is allowed if the case remains eligible. Tests control the clock. The AWS timer is planned.",
+        "source": "demo/local_flow.py · docs/preparation/PLAN.md",
+        "w": 239,
+        "h": 87
+      }
+    ],
+    "edges": [
+      {
+        "from": "qualify",
+        "to": "assess",
+        "path": "M271 96H339",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "assess",
+        "to": "policy",
+        "path": "M583 96H651",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "filters",
+        "to": "qualify",
+        "path": "M151 232V145",
+        "label": "guest selection",
+        "x": 151,
+        "y": 190,
+        "dashed": true
+      },
+      {
+        "from": "send",
+        "to": "filters",
+        "path": "M1087 319V332H151V324",
+        "label": "after an automatic turn",
+        "x": 463,
+        "y": 329,
+        "dashed": true
+      },
+      {
+        "from": "assess",
+        "to": "inventory",
+        "path": "M409 140V227",
+        "label": "if needed",
+        "x": 409,
+        "y": 188,
+        "dashed": false
+      },
+      {
+        "from": "inventory",
+        "to": "assess",
+        "path": "M524 232V145",
+        "label": "result",
+        "x": 524,
+        "y": 206,
+        "dashed": false
+      },
+      {
+        "from": "policy",
+        "to": "review",
+        "path": "M762 140V227",
+        "label": "risk",
+        "x": 762,
+        "y": 184,
+        "dashed": false
+      },
+      {
+        "from": "policy",
+        "to": "send",
+        "path": "M853 140V177H1087V227",
+        "label": "automatic",
+        "x": 970,
+        "y": 173,
+        "dashed": false
+      },
+      {
+        "from": "review",
+        "to": "send",
+        "path": "M895 275H963",
+        "label": "approve",
+        "x": 930,
+        "y": 269,
+        "dashed": false
+      },
+      {
+        "from": "review",
+        "to": "stop",
+        "path": "M775 319V381",
+        "label": "reject",
+        "x": 775,
+        "y": 353,
+        "dashed": false
+      },
+      {
+        "from": "send",
+        "to": "next",
+        "path": "M1087 319V381",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "next",
+        "to": "qualify",
+        "path": "M1087 473V500H14V96H27",
+        "label": "next turn on the same case",
+        "x": 411,
+        "y": 497,
+        "dashed": true
+      },
+      {
+        "from": "review",
+        "to": "qualify",
+        "path": "M656 289H623V349H14",
+        "label": "new message during review",
+        "x": 379,
+        "y": 346,
+        "dashed": true
+      }
+    ],
+    "labels": [
+      [
+        968,
+        36,
+        "Case command check"
+      ]
+    ],
+    "notes": [
+      [
+        "Before reading",
+        "The target checks hotel and case access. Treat inbound emails as untrusted data. Bedrock Guardrails filters are planned."
+      ],
+      [
+        "Before making a commitment",
+        "Human approval authorizes the reviewed content. A booking confirmation also requires a transactional PMS response with a verifiable reference."
+      ],
+      [
+        "After submission",
+        "The ledger retains the decision, revision and receipt. A customer reply or closure cancels the planned follow-up."
+      ]
+    ],
+    "legend": [
+      [
+        "Tested",
+        "verified in this project"
+      ],
+      [
+        "Partial",
+        "integration work remains"
+      ],
+      [
+        "Planned",
+        "proposed design"
+      ]
+    ]
+  },
+  "qualite": {
+    "id": "qualite",
+    "tab": "Evaluation and improvement",
+    "title": "From trace to next release",
+    "summary": "The reviewer examines decisions and proposes a change. Evaluations and release reviewers determine which version can be promoted.",
+    "height": 510,
+    "nodes": [
+      {
+        "id": "signals",
+        "x": 32,
+        "y": 52,
+        "kind": "observe",
+        "status": "Partial",
+        "name": "Traces and corrections",
+        "line1": "OTel spans · tool calls",
+        "line2": "Replies, feedback, revisions",
+        "detail": "Correlate redacted traces and business corrections by case, turn and version. The local reviewer accepts feedback on annotated cases. Automatic correlation with live sales reviews is planned.",
+        "source": "evals/review_turn.py · observability/capture.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "assert",
+        "x": 344,
+        "y": 52,
+        "kind": "guard",
+        "status": "Tested",
+        "name": "Check the trajectory",
+        "line1": "Order, scope, evidence",
+        "line2": "Authorization before effect",
+        "detail": "Code checks the tools, arguments, causal dependencies, memory and decisions against case annotations. Independent reads may change order. Missing traces leave the affected criterion inconclusive.",
+        "source": "src/meetings_agent/reviewer.py · evals/review_cases.json",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "auditor",
+        "x": 656,
+        "y": 52,
+        "kind": "model",
+        "status": "Tested",
+        "name": "Reviewer agent",
+        "line1": "Findings, evidence, severity",
+        "line2": "Diagnosis and proposed fix",
+        "detail": "A second graph examines normalized trajectories and links findings to evidence. It can ask a model to draft a proposal for review. Release permissions stay with the delivery team.",
+        "source": "src/meetings_agent/reviewer.py · evals/review_turn.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "proposal",
+        "x": 968,
+        "y": 52,
+        "kind": "model",
+        "status": "Partial",
+        "name": "Propose a change",
+        "line1": "Instruction, rule or test case",
+        "line2": "Evidence and regression case",
+        "detail": "The reviewer drafts a proposal referencing spans. The planned process turns confirmed findings into prompt, code or rubric changes plus anonymized cases. An independent evaluator controls held-out tests.",
+        "source": "docs/evaluation/AMELIORATION.md · tests/unit/test_reviewer.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "judge",
+        "x": 344,
+        "y": 232,
+        "kind": "human",
+        "status": "Planned",
+        "name": "Calibrated LLM judge",
+        "line1": "Grounding, utility, language",
+        "line2": "Score, rationale, evidence",
+        "detail": "A separate judge would examine the request, permitted sources, answer and rubric. Calibrate against human judgments in both languages and arbitrate disagreements. DeepEval is an offline option. AgentCore Evaluations could score sampled traces online.",
+        "source": "docs/exploitation/CI_CD.md · docs/evaluation/QUALITE.md · docs/evaluation/AMELIORATION.md",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "pr",
+        "x": 968,
+        "y": 232,
+        "kind": "human",
+        "status": "Partial",
+        "name": "Review the pull request",
+        "line1": "Engineer and business owner",
+        "line2": "Diff and annotated case",
+        "detail": "The code owner reviews changes and evidence. The business owner approves the autonomy rule. Proposals pass review and tests before promotion. Remote branch and environment protections require configuration.",
+        "source": "docs/exploitation/CI_CD.md · docs/evaluation/AMELIORATION.md",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "offline",
+        "x": 656,
+        "y": 384,
+        "kind": "guard",
+        "status": "Partial",
+        "name": "Evaluate offline",
+        "line1": "pytest · FR/EN corpus",
+        "line2": "Baseline against candidate",
+        "detail": "Replay both versions on identical cases and repeat sensitive scenarios. Check critical errors and results by language and retain the report. The repository defines the paired qualification dataset. Promotion requires a passing verdict.",
+        "source": "evals/qualification_gate.py · tests/live/test_prompt_regression.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "release",
+        "x": 344,
+        "y": 384,
+        "kind": "agent",
+        "status": "Partial",
+        "name": "Promote a version",
+        "line1": "Identified artifact and model",
+        "line2": "STAGING → LIVE or rollback",
+        "detail": "The GitHub Actions workflow evaluates the candidate, tests the staging endpoint and promotes that version. A failed LIVE check triggers rollback. Hosted execution still requires validation.",
+        "source": "scripts/release_runtime.py · .github/workflows/release.yml",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "online",
+        "x": 32,
+        "y": 384,
+        "kind": "observe",
+        "status": "Planned",
+        "name": "Evaluate online",
+        "line1": "Sample by language and risk",
+        "line2": "Alerts and sales feedback",
+        "detail": "Track p95, cost, escalation, corrections and incidents with denominators. Review disagreements with sales and anonymize cases before adding them to the corpus. A critical incident may suspend dispatch or trigger rollback.",
+        "source": "docs/evaluation/QUALITE.md · docs/evaluation/AMELIORATION.md · observability/metrics_catalog.csv",
+        "w": 239,
+        "h": 87
+      }
+    ],
+    "edges": [
+      {
+        "from": "signals",
+        "to": "assert",
+        "path": "M271 95H339",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "assert",
+        "to": "auditor",
+        "path": "M583 95H651",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "auditor",
+        "to": "proposal",
+        "path": "M895 95H963",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "signals",
+        "to": "judge",
+        "path": "M151 139V275H339",
+        "label": "redacted sample",
+        "x": 235,
+        "y": 269,
+        "dashed": true
+      },
+      {
+        "from": "judge",
+        "to": "auditor",
+        "path": "M583 275H622V123H651",
+        "label": "score",
+        "x": 622,
+        "y": 211,
+        "dashed": true
+      },
+      {
+        "from": "proposal",
+        "to": "pr",
+        "path": "M1087 139V227",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "pr",
+        "to": "offline",
+        "path": "M1087 319V428H900",
+        "label": "reviewed candidate",
+        "x": 982,
+        "y": 423,
+        "dashed": false
+      },
+      {
+        "from": "offline",
+        "to": "release",
+        "path": "M656 428H588",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "release",
+        "to": "online",
+        "path": "M344 428H276",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "online",
+        "to": "signals",
+        "path": "M75 384V144",
+        "label": "pilot signals",
+        "x": 75,
+        "y": 336,
+        "dashed": true
+      }
+    ],
+    "labels": [],
+    "notes": [
+      [
+        "Critical assertions",
+        "Duplicate dispatch, cross-case disclosure or an unsupported confirmation blocks release. Judge scores cover semantic criteria."
+      ],
+      [
+        "Offline evaluation",
+        "Compare on the same data and model. Archive versions, outputs and failures by case. A held-out dataset measures generalization."
+      ],
+      [
+        "Supervised improvement",
+        "The reviewer proposes changes, the team decides and CI verifies. In production, track the gap between automatic judgments and sales decisions."
+      ]
+    ],
+    "legend": [
+      [
+        "Tested",
+        "verified in this project"
+      ],
+      [
+        "Partial",
+        "integration work remains"
+      ],
+      [
+        "Planned",
+        "proposed design"
+      ]
+    ]
+  }
+}

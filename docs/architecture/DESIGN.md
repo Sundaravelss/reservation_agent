@@ -4,11 +4,13 @@ La référence est la section architecture du [portfolio AImetier](https://svels
 
 Les couleurs reprises de la feuille de style sont le fond sombre `#101724`, le texte `#152032`, le texte secondaire `#48576a`, les liens `#214dac`, les séparateurs `#ccd4df` et le fond de page `#f6f7fa`. La pile de polices est Inter, Segoe UI et Arial. Le document utilise les polices disponibles sur le poste, sans télécharger de ressource.
 
-Les trois vues, leur grille, les couleurs des rôles et les mentions « Exercé », « Partiel » et « Cible » sont propres au projet événementiel. Les états sont écrits dans chaque nœud. Un trait discontinu sur un connecteur indique un retour, de la télémétrie ou un lien proposé, selon son libellé et sa vue. La navigation par clavier donne accès aux mêmes explications que le clic. Le PDF utilise les règles d’impression A3 paysage du HTML.
+Les trois vues, leur grille, les couleurs des rôles et les mentions « Exercé », « Partiel » et « Cible » sont propres au projet événementiel. Les états sont écrits dans chaque nœud. Un trait discontinu sur un connecteur indique un retour, de la télémétrie ou un lien proposé, selon son libellé et sa vue. Les trois schémas interactifs et leurs commentaires se consultent dans le guide principal en [français](../fr.html#runtime) ou en [anglais](../index.html#runtime). Les anciennes adresses `architecture/index.html` et `architecture/en.html` redirigent vers les sections correspondantes du guide. Les liens de secours restent utilisables lorsque JavaScript est désactivé.
 
-## Régénérer les exports
+## Modifier puis régénérer les exports
 
-Les deux sources sont `index.html` (français) et `en.html` (anglais). Dans chaque page, `plates` définit textes, sources et géométrie. La vue interactive appelle `buildSvg` et les téléchargements utilisent `exportedSvg`. Modifier les deux langues avant de régénérer les six SVG et le PDF français. Le concepteur peut ouvrir les deux pages directement depuis le système de fichiers.
+Les sources sont [plates.fr.json](plates.fr.json) et [plates.en.json](plates.en.json). Les clés `systeme`, `parcours` et `qualite` correspondent aux sections `runtime`, `workflow` et `quality` du guide. Chaque planche conserve sa géométrie, ses arêtes, son titre, son résumé, ses notes et sa légende. Chaque nœud contient un identifiant stable, son statut, son texte visible, son explication détaillée et ses références dans le dépôt. Conserver les mêmes identifiants dans les deux langues. Le guide relie les commentaires aux attributs SVG `data-node`.
+
+Le moteur de rendu commun [render.js](render.js) produit les SVG à partir du JSON. Le script [export.cjs](export.cjs) imprime les trois dessins français, leurs résumés et leurs notes sur des pages A3 paysage. Modifier les sources puis régénérer les téléchargements avant de reconstruire le guide.
 
 Depuis la racine du dépôt, ces commandes installent Playwright dans un répertoire temporaire, hors des dépendances du projet. Elles nécessitent Node.js, npm et l’accès au registre et au téléchargement du navigateur.
 
@@ -21,4 +23,4 @@ node docs/architecture/export.cjs
 node docs/architecture/export.cjs --check
 ```
 
-Avec une installation Playwright existante, renseigner directement `PLAYWRIGHT_MODULE`. La variable facultative `CHROMIUM_PATH` permet d’utiliser un exécutable Chromium ou Google Chrome déjà installé. Le script ouvre les deux pages, vérifie la référence au logo hébergé par Accor et l’interactivité de chaque composant et exporte les dessins avec la fonction de la page. L’option `--check` compare le texte des six SVG aux fichiers enregistrés, sans écrire. Le PDF utilise les règles d’impression françaises. Ses métadonnées peuvent changer entre deux impressions.
+Avec une installation Playwright existante, renseigner directement `PLAYWRIGHT_MODULE`. La variable facultative `CHROMIUM_PATH` permet d’utiliser un exécutable Chromium ou Google Chrome déjà installé. Une fois les outils installés, le rendu se fait dans un document Chromium vide et les requêtes réseau sont bloquées. L’option `--check` compare le texte des six SVG aux fichiers enregistrés, puis vérifie l’empreinte des sources et les trois pages du PDF français, sans modifier les fichiers.

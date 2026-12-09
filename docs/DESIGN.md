@@ -61,6 +61,6 @@ Keep the English and French editions in the same order. Render **Overview** or *
 
 ## Diagrams and logo
 
-The overview links to three figures within the article. The workflow section shows the decision path, the system architecture section shows the local and AWS entry points, and the evaluation section shows how feedback reaches release review. Each figure uses the corresponding English or French SVG from the interactive atlas. The guide generator includes its content hash in the image URL so a changed export receives a new URL. [Diagram sources and export instructions](architecture/DESIGN.md)
+The overview links to three interactive figures within the article. Selecting a component in the drawing, or using the selector below it, reveals its status, controls and implementation evidence in place. The same information is available in an expandable list when JavaScript is disabled. Localized full-size SVGs and the French PDF remain available as downloads. Previous architecture URLs open the corresponding section of the guide. [Diagram sources and export instructions](architecture/DESIGN.md)
 
 The masthead displays the gold Accor corporate logo from Accor’s image server, beside a label identifying the independent prototype. Preserve the mark’s original colours and 94:77 aspect ratio. © Copyright Accor SA. [Corporate website](https://group.accor.com/en) · [Original logo](https://images.group.accor.com/yrj0orc8tx24/7AvkRurt3J3B5kzDA6r9SS/0979bd2c6c093a3fd4dfc33c3dd8ca8a/logo.svg)

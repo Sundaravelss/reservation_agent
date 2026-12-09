@@ -1,0 +1,824 @@
+{
+  "systeme": {
+    "id": "systeme",
+    "tab": "Composants",
+    "title": "Les composants et leurs frontières",
+    "summary": "Deux entrées distinctes. Le chat FastAPI utilise le graphe de dossier local. Sur AWS, Terraform décrit une qualification ponctuelle de texte ou de courriel, à vérifier dans un compte autorisé.",
+    "height": 495,
+    "nodes": [
+      {
+        "id": "channels",
+        "x": 32,
+        "y": 50,
+        "kind": "data",
+        "status": "Partiel",
+        "name": "Chat client local",
+        "line1": "FastAPI · chat bilingue",
+        "line2": "Messages, choix et revue",
+        "detail": "Le navigateur local appelle les routes de dossier FastAPI. Le client écrit ou choisit une prochaine réplique. Le commercial approuve, modifie ou refuse un brouillon séparément. Ces interfaces locales ne fournissent pas l’identité de production.",
+        "source": "demo/local_api.py · demo/local_flow.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "entry",
+        "x": 344,
+        "y": 50,
+        "kind": "data",
+        "status": "Partiel",
+        "name": "Entrée cloud",
+        "line1": "Texte ou identifiant Graph",
+        "line2": "Lecture Graph si configurée",
+        "detail": "L’état Source du workflow Express accepte du texte synthétique ou un identifiant de message. La Lambda configurée charge le secret de la boîte autorisée et lit l’objet et le corps du message. Sans secret, cette branche échoue explicitement. Les notifications et les envois Graph restent à intégrer.",
+        "source": "infra/flow.tf · demo/worker.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "workflow",
+        "x": 656,
+        "y": 50,
+        "kind": "data",
+        "status": "Partiel",
+        "name": "Qualification Express",
+        "line1": "Step Functions → Lambda",
+        "line2": "Endpoint AgentCore LIVE",
+        "detail": "Le texte arrive directement à Qualify. Un identifiant passe d’abord par ReadGraph. Lambda transmet le texte au runtime dans une nouvelle session. LIVE désigne l’endpoint configuré. Ce parcours n’exécute ni le chat local, ni sa revue, ni ses suggestions.",
+        "source": "infra/flow.tf · demo/worker.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "runtime",
+        "x": 968,
+        "y": 50,
+        "kind": "agent",
+        "status": "Partiel",
+        "name": "Graphe de dossier local",
+        "line1": "LangGraph · SQLite",
+        "line2": "Simulateur runtime facultatif",
+        "detail": "L’API locale reprend le fil par identifiant de dossier. L’archive du runtime propose aussi une opération demo_case sur activation, avec SQLite propre à la session. Ses actions sont plus limitées que celles de l’API locale. L’exécution hébergée et la persistance partagée restent à vérifier.",
+        "source": "demo/local_graph.py · demo/runtime.py · scripts/package_runtime.sh",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "model",
+        "x": 32,
+        "y": 236,
+        "kind": "model",
+        "status": "Partiel",
+        "name": "Modèles de langage",
+        "line1": "Qualification ou conciergerie",
+        "line2": "Interpréter, rédiger, suggérer",
+        "detail": "La qualification utilise la simulation, Claude direct ou Bedrock. En conciergerie locale, Claude interprète la demande, rédige à partir des faits fournis et propose des messages pour le client. Le code contrôle les tarifs et les engagements. Un échec du modèle peut donner un brouillon hors ligne ou une liste de suggestions vide.",
+        "source": "demo/agent.py · demo/concierge_model.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "tools",
+        "x": 344,
+        "y": 236,
+        "kind": "guard",
+        "status": "Partiel",
+        "name": "Inventaire et envoi",
+        "line1": "Catalogue hôtelier synthétique",
+        "line2": "Boîte SQLite · envoi simulé",
+        "detail": "L’inventaire recherche des salles dans le périmètre autorisé. Le concierge utilise des offres hôtelières fictives. L’envoi crée une sortie locale dédupliquée. Graph intervient en lecture à l’entrée du parcours cloud. Envoi Graph, réservation PMS, Gateway et autorisations liées à l’identité restent à intégrer.",
+        "source": "demo/local_graph.py · demo/local_flow.py · src/meetings_agent/inventory.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "state",
+        "x": 656,
+        "y": 236,
+        "kind": "agent",
+        "status": "Partiel",
+        "name": "État et registre métier",
+        "line1": "Checkpoint · dossier · révision",
+        "line2": "Historique, options et envois",
+        "detail": "Le checkpoint SQLite conserve faits, échanges récents, propositions pour le client et revue en attente. Le registre conserve les identifiants entrants et déduplique les envois. Un choix doit correspondre à la révision et au texte proposés. La persistance partagée et l’isolation cloud restent à intégrer.",
+        "source": "demo/local_flow.py · docs/conception/MEMOIRE.md",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "memory",
+        "x": 968,
+        "y": 236,
+        "kind": "model",
+        "status": "Cible",
+        "name": "Mémoire client",
+        "line1": "Épisodes et préférences",
+        "line2": "AgentCore Memory",
+        "detail": "Une extraction asynchrone produit des souvenirs. Le backend vérifie le tenant, l’acteur, la portée, la confirmation et la validité avant réutilisation. Une correction de date appartient au dossier courant. Une préférence confirmée peut servir lors d’une demande ultérieure.",
+        "source": "docs/conception/MEMOIRE.md",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "observe",
+        "x": 32,
+        "y": 381,
+        "kind": "observe",
+        "status": "Partiel",
+        "name": "Observabilité des décisions",
+        "line1": "OpenTelemetry → Langfuse",
+        "line2": "CloudWatch et évaluations AWS en cible",
+        "detail": "Les spans décrivent requêtes, inventaire, décisions et générations. Le dashboard Langfuse a reçu des traces et scores synthétiques. Le pilote corrélera aussi les événements d’entrée, validations et effets Graph par des identifiants opaques, avec accès et rétention définis.",
+        "source": "src/meetings_agent/telemetry.py · docs/observabilite/LANGFUSE.md · docs/observabilite/AWS.md",
+        "w": 1175,
+        "h": 85
+      }
+    ],
+    "edges": [
+      {
+        "from": "channels",
+        "to": "runtime",
+        "path": "M151 50V39H1087V45",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "entry",
+        "to": "workflow",
+        "path": "M583 93H651",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "workflow",
+        "to": "model",
+        "path": "M775 137V171H151V231",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "runtime",
+        "to": "model",
+        "path": "M1087 137V185H151V231",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "runtime",
+        "to": "tools",
+        "path": "M1087 137V185H463V231",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "runtime",
+        "to": "state",
+        "path": "M1087 137V185H775V231",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "runtime",
+        "to": "memory",
+        "path": "M1087 137V231",
+        "label": "",
+        "x": "",
+        "y": 0,
+        "dashed": true
+      },
+      {
+        "from": "tools",
+        "to": "observe",
+        "path": "M463 323V376",
+        "label": "",
+        "x": "",
+        "y": 0,
+        "dashed": true
+      },
+      {
+        "from": "model",
+        "to": "observe",
+        "path": "M151 323V376",
+        "label": "",
+        "x": "",
+        "y": 0,
+        "dashed": true
+      }
+    ],
+    "labels": [
+      [
+        32,
+        31,
+        "Entrée et exécution"
+      ],
+      [
+        32,
+        217,
+        "Dépendances"
+      ],
+      [
+        32,
+        362,
+        "Traces et scores"
+      ]
+    ],
+    "notes": [
+      [
+        "Isolation",
+        "La cible associe tenant, dossier et acteur vérifié avant tout accès à l’inventaire, au checkpoint ou aux préférences."
+      ],
+      [
+        "Concurrence",
+        "Les dossiers distincts peuvent avancer en parallèle. Une écriture conditionnelle sur la révision protège deux décisions concurrentes."
+      ],
+      [
+        "Périmètre exercé",
+        "Dialogue, inventaire fictif, validation, boîte locale et traces synthétiques ont été testés. Les services cibles demandent une validation sur AWS et Microsoft 365."
+      ]
+    ],
+    "legend": [
+      [
+        "Exercé",
+        "vérifié sur le projet"
+      ],
+      [
+        "Partiel",
+        "intégration restante"
+      ],
+      [
+        "Cible",
+        "conception proposée"
+      ]
+    ]
+  },
+  "parcours": {
+    "id": "parcours",
+    "tab": "Flux de décision",
+    "title": "Du message à la réponse autorisée",
+    "summary": "Parcours local du concierge. Le statut décide de la revue ou de la sortie simulée. Les suggestions proposent le prochain message du client.",
+    "height": 530,
+    "nodes": [
+      {
+        "id": "qualify",
+        "x": 32,
+        "y": 53,
+        "kind": "agent",
+        "status": "Exercé",
+        "name": "Interpréter le message",
+        "line1": "Historique, langue et faits",
+        "line2": "Résoudre le choix du client",
+        "detail": "Un message entre dans le nœud qualify. En mode concierge, le modèle interprète le tour à partir des échanges récents, des offres et des suggestions précédentes. Un choix doit correspondre au texte et à la révision conservés. Une demande de suggestions peut entrer directement dans suggest.",
+        "source": "demo/local_graph.py · demo/local_flow.py · demo/concierge_model.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "assess",
+        "x": 344,
+        "y": 53,
+        "kind": "agent",
+        "status": "Exercé",
+        "name": "Évaluer et orienter",
+        "line1": "Précision ou inventaire",
+        "line2": "Vérifier risque et engagement",
+        "detail": "Une demande de réunion peut déclencher une clarification ou une lecture d’inventaire autorisée. Le concierge utilise le catalogue fictif pour les services couverts. Une preuve absente, un engagement ou une revue ouverte peuvent imposer la revue commerciale. Une disponibilité fraîche et éligible peut passer en rédaction.",
+        "source": "demo/local_graph.py · src/meetings_agent/policy.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "policy",
+        "x": 656,
+        "y": 53,
+        "kind": "guard",
+        "status": "Exercé",
+        "name": "Rédiger la réponse",
+        "line1": "Faits et données du catalogue",
+        "line2": "Branche selon le statut",
+        "detail": "En mode concierge, compose demande à Claude de formuler la réponse. Le code vérifie tarifs, équipements et engagements. En cas d’échec, il utilise le brouillon étayé ou une clarification. Le statut du dossier détermine la revue ou l’envoi. Le modèle ne peut pas approuver.",
+        "source": "demo/local_graph.py · demo/concierge_model.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "block",
+        "x": 968,
+        "y": 53,
+        "kind": "stop",
+        "status": "Exercé",
+        "name": "Rejeter une action",
+        "line1": "Choix ou révision périmés",
+        "line2": "Aucune sortie créée",
+        "detail": "Avant la reprise ou l’envoi, l’API et le registre rejettent une revue périmée ou un choix absent de la révision. Ce contrôle porte sur la commande du dossier, en dehors du nœud compose. Un envoi en production devra aussi vérifier le commercial et les destinataires.",
+        "source": "demo/local_flow.py · tests/contract/test_local_api.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "filters",
+        "x": 32,
+        "y": 232,
+        "kind": "model",
+        "status": "Exercé",
+        "name": "Suggérer des répliques",
+        "line1": "Facultatif · 2 à 3 choix",
+        "line2": "Ni réservation ni validation",
+        "detail": "L’endpoint local de suggestions ou un tour automatique livré peut entrer dans suggest. Claude propose deux ou trois messages distincts pour le client, contrôlés puis mémorisés. En cas d’échec, la liste est vide. Une revue suspendue masque les choix. Seule la sélection crée un nouveau message.",
+        "source": "demo/concierge_model.py · demo/local_api.py · tests/unit/test_concierge_suggestions.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "inventory",
+        "x": 344,
+        "y": 232,
+        "kind": "data",
+        "status": "Exercé",
+        "name": "Consulter l’inventaire",
+        "line1": "Lecture à périmètre limité",
+        "line2": "Salles compatibles et source",
+        "detail": "Une disponibilité doit être rattachée à un stock frais et au créneau demandé. Le graphe évite la recherche sur une date ambiguë. Une disponibilité inconnue ou périmée revient en revue.",
+        "source": "src/meetings_agent/availability_graph.py · src/meetings_agent/inventory.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "review",
+        "x": 656,
+        "y": 232,
+        "kind": "human",
+        "status": "Exercé",
+        "name": "Suspendre pour revue",
+        "line1": "LangGraph interrupt()",
+        "line2": "Approuver, modifier, refuser",
+        "detail": "Un engagement suspend l’envoi à la révision courante. Le commercial peut approuver le texte, le corriger et l’approuver, ou le refuser et clore. Un nouveau message reprend la qualification et maintient la revue. L’approbation écrit la sortie locale sans nouvel appel au modèle.",
+        "source": "demo/local_graph.py · demo/local_flow.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "send",
+        "x": 968,
+        "y": 232,
+        "kind": "data",
+        "status": "Partiel",
+        "name": "Écrire la sortie locale",
+        "line1": "Un reçu par envoi",
+        "line2": "Mémoriser le dialogue récent",
+        "detail": "Le nœud dispatch inscrit le brouillon autorisé dans la boîte locale et actualise l’historique. Une approbation termine le graphe. Les autres tours livrés enchaînent sur suggest. L’envoi Graph réel, la vérification des destinataires et le rapprochement des issues incertaines restent à réaliser.",
+        "source": "demo/local_graph.py · demo/local_flow.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "stop",
+        "x": 656,
+        "y": 386,
+        "kind": "stop",
+        "status": "Exercé",
+        "name": "Clore la revue",
+        "line1": "Refus enregistré",
+        "line2": "Aucun effet sortant",
+        "detail": "Un refus ferme la demande d’approbation de cette révision. La reprise ou un clic répété conserve le résultat déjà enregistré.",
+        "source": "tests/contract/test_local_conversation.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "next",
+        "x": 968,
+        "y": 386,
+        "kind": "data",
+        "status": "Partiel",
+        "name": "Réponse ou échéance",
+        "line1": "Réponse client → nouveau tour",
+        "line2": "Silence → vérifier la relance",
+        "detail": "Le message suivant reprend le même dossier. À l’échéance, relire la révision, le statut et les envois. Une seule relance neutre peut partir si le dossier reste éligible. L’horloge est contrôlée dans les tests. La minuterie AWS est à raccorder.",
+        "source": "demo/local_flow.py · docs/preparation/PLAN.md",
+        "w": 239,
+        "h": 87
+      }
+    ],
+    "edges": [
+      {
+        "from": "qualify",
+        "to": "assess",
+        "path": "M271 96H339",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "assess",
+        "to": "policy",
+        "path": "M583 96H651",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "filters",
+        "to": "qualify",
+        "path": "M151 232V145",
+        "label": "choix du client",
+        "x": 151,
+        "y": 190,
+        "dashed": true
+      },
+      {
+        "from": "send",
+        "to": "filters",
+        "path": "M1087 319V332H151V324",
+        "label": "après un tour automatique",
+        "x": 463,
+        "y": 329,
+        "dashed": true
+      },
+      {
+        "from": "assess",
+        "to": "inventory",
+        "path": "M409 140V227",
+        "label": "si nécessaire",
+        "x": 409,
+        "y": 188,
+        "dashed": false
+      },
+      {
+        "from": "inventory",
+        "to": "assess",
+        "path": "M524 232V145",
+        "label": "résultat",
+        "x": 524,
+        "y": 206,
+        "dashed": false
+      },
+      {
+        "from": "policy",
+        "to": "review",
+        "path": "M762 140V227",
+        "label": "risque",
+        "x": 762,
+        "y": 184,
+        "dashed": false
+      },
+      {
+        "from": "policy",
+        "to": "send",
+        "path": "M853 140V177H1087V227",
+        "label": "automatique",
+        "x": 970,
+        "y": 173,
+        "dashed": false
+      },
+      {
+        "from": "review",
+        "to": "send",
+        "path": "M895 275H963",
+        "label": "accord",
+        "x": 930,
+        "y": 269,
+        "dashed": false
+      },
+      {
+        "from": "review",
+        "to": "stop",
+        "path": "M775 319V381",
+        "label": "refus",
+        "x": 775,
+        "y": 353,
+        "dashed": false
+      },
+      {
+        "from": "send",
+        "to": "next",
+        "path": "M1087 319V381",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "next",
+        "to": "qualify",
+        "path": "M1087 473V500H14V96H27",
+        "label": "nouveau tour sur le dossier",
+        "x": 411,
+        "y": 497,
+        "dashed": true
+      },
+      {
+        "from": "review",
+        "to": "qualify",
+        "path": "M656 289H623V349H14",
+        "label": "nouveau message pendant la revue",
+        "x": 379,
+        "y": 346,
+        "dashed": true
+      }
+    ],
+    "labels": [
+      [
+        968,
+        36,
+        "Contrôle des commandes"
+      ]
+    ],
+    "notes": [
+      [
+        "Avant la lecture",
+        "Le système cible vérifie l’accès à l’hôtel et au dossier. Les courriels restent des données non fiables. Les filtres Bedrock Guardrails sont une intégration envisagée."
+      ],
+      [
+        "Avant un engagement",
+        "Un accord humain autorise le contenu relu. Une confirmation de réservation exige aussi un retour transactionnel du PMS avec une référence vérifiable."
+      ],
+      [
+        "Après la soumission",
+        "Le registre conserve décision, révision et reçu. Une réponse client ou une clôture annule l’éligibilité de la relance prévue."
+      ]
+    ],
+    "legend": [
+      [
+        "Exercé",
+        "vérifié sur le projet"
+      ],
+      [
+        "Partiel",
+        "intégration restante"
+      ],
+      [
+        "Cible",
+        "conception proposée"
+      ]
+    ]
+  },
+  "qualite": {
+    "id": "qualite",
+    "tab": "Évaluation et évolution",
+    "title": "De la trace à la prochaine version",
+    "summary": "Le réviseur examine les décisions et propose un changement. Les évaluations et l’équipe de livraison déterminent ensuite quelle version peut être promue.",
+    "height": 510,
+    "nodes": [
+      {
+        "id": "signals",
+        "x": 32,
+        "y": 52,
+        "kind": "observe",
+        "status": "Partiel",
+        "name": "Traces et corrections",
+        "line1": "Spans OTel · appels d’outils",
+        "line2": "Réponses, feedback, révisions",
+        "detail": "L’analyse rapproche les traces expurgées et les corrections métier par dossier, tour et version. L’outil local accepte du feedback sur des cas annotés. L’association automatique des traces de production et de la revue commerciale est à connecter.",
+        "source": "evals/review_turn.py · observability/capture.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "assert",
+        "x": 344,
+        "y": 52,
+        "kind": "guard",
+        "status": "Exercé",
+        "name": "Vérifier la trajectoire",
+        "line1": "Ordre, portée, preuves",
+        "line2": "Autorisation avant l’effet",
+        "detail": "Le code compare outils, arguments, dépendances causales, mémoire et décision aux annotations du cas. Deux lectures indépendantes peuvent changer d’ordre. Une trace incomplète donne un résultat indéterminé sur le critère concerné.",
+        "source": "src/meetings_agent/reviewer.py · evals/review_cases.json",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "auditor",
+        "x": 656,
+        "y": 52,
+        "kind": "model",
+        "status": "Exercé",
+        "name": "Agent réviseur",
+        "line1": "Écarts, preuve, gravité",
+        "line2": "Diagnostic et piste de correction",
+        "detail": "Le second graphe inspecte une trajectoire normalisée et rattache chaque anomalie à ses preuves. Il peut demander au modèle de formuler une proposition à relire. Les permissions de publication appartiennent à l’équipe de livraison.",
+        "source": "src/meetings_agent/reviewer.py · evals/review_turn.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "proposal",
+        "x": 968,
+        "y": 52,
+        "kind": "model",
+        "status": "Partiel",
+        "name": "Proposer un changement",
+        "line1": "Instruction, règle ou jeu de test",
+        "line2": "Preuves et cas de régression",
+        "detail": "Le réviseur produit un brouillon avec des références de spans. Le processus cible transforme une anomalie confirmée en modification de prompt, de code ou de grille, accompagnée d’un cas anonymisé. Un évaluateur indépendant garde la réserve de test.",
+        "source": "docs/evaluation/AMELIORATION.md · tests/unit/test_reviewer.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "judge",
+        "x": 344,
+        "y": 232,
+        "kind": "human",
+        "status": "Cible",
+        "name": "Juge LLM calibré",
+        "line1": "Fidélité, utilité et langue",
+        "line2": "Score, justification et preuves",
+        "detail": "Un juge distinct examine demande, sources autorisées, réponse et grille. Étalonner ses scores sur des jugements humains FR/EN et faire arbitrer les désaccords. DeepEval est une option hors ligne. AgentCore Evaluations est envisagé en ligne sur un échantillon de traces.",
+        "source": "docs/exploitation/CI_CD.md · docs/evaluation/QUALITE.md · docs/evaluation/AMELIORATION.md",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "pr",
+        "x": 968,
+        "y": 232,
+        "kind": "human",
+        "status": "Partiel",
+        "name": "Faire relire la PR",
+        "line1": "Ingénieur et référent métier",
+        "line2": "Diff et cas annoté",
+        "detail": "Le responsable du code relit le changement et les preuves. Le métier valide la règle d’autonomie. La proposition du réviseur doit passer la revue et les tests avant promotion. Les protections de branche et d’environnement restent à activer sur le dépôt distant.",
+        "source": "docs/exploitation/CI_CD.md · docs/evaluation/AMELIORATION.md",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "offline",
+        "x": 656,
+        "y": 384,
+        "kind": "guard",
+        "status": "Partiel",
+        "name": "Évaluer hors ligne",
+        "line1": "pytest · corpus FR/EN",
+        "line2": "Référence contre candidat",
+        "detail": "Rejouer les deux versions sur les mêmes cas et répéter les scénarios sensibles. Contrôler les erreurs critiques, examiner les résultats par langue et conserver le rapport. Le lot comparatif de qualification est défini dans le dépôt. La promotion exige un verdict favorable.",
+        "source": "evals/qualification_gate.py · tests/live/test_prompt_regression.py",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "release",
+        "x": 344,
+        "y": 384,
+        "kind": "agent",
+        "status": "Partiel",
+        "name": "Promouvoir la version",
+        "line1": "Artefact et modèle identifiés",
+        "line2": "STAGING → LIVE ou retour",
+        "detail": "Le workflow GitHub Actions décrit l’évaluation du candidat, le test de l’endpoint de staging et la promotion de la même version. Une défaillance du contrôle LIVE déclenche la restauration prévue. L’exécution hébergée reste à valider.",
+        "source": "scripts/release_runtime.py · .github/workflows/release.yml",
+        "w": 239,
+        "h": 87
+      },
+      {
+        "id": "online",
+        "x": 32,
+        "y": 384,
+        "kind": "observe",
+        "status": "Cible",
+        "name": "Évaluer en ligne",
+        "line1": "Échantillon par langue et risque",
+        "line2": "Alertes et retour du commercial",
+        "detail": "Suivre p95, coût, taux d’escalade, corrections et incidents avec leurs dénominateurs. Examiner les désaccords juge–commercial et enrichir le corpus après anonymisation. Un incident critique peut suspendre l’envoi ou déclencher un retour à une version validée.",
+        "source": "docs/evaluation/QUALITE.md · docs/evaluation/AMELIORATION.md · observability/metrics_catalog.csv",
+        "w": 239,
+        "h": 87
+      }
+    ],
+    "edges": [
+      {
+        "from": "signals",
+        "to": "assert",
+        "path": "M271 95H339",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "assert",
+        "to": "auditor",
+        "path": "M583 95H651",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "auditor",
+        "to": "proposal",
+        "path": "M895 95H963",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "signals",
+        "to": "judge",
+        "path": "M151 139V275H339",
+        "label": "échantillon expurgé",
+        "x": 235,
+        "y": 269,
+        "dashed": true
+      },
+      {
+        "from": "judge",
+        "to": "auditor",
+        "path": "M583 275H622V123H651",
+        "label": "score",
+        "x": 622,
+        "y": 211,
+        "dashed": true
+      },
+      {
+        "from": "proposal",
+        "to": "pr",
+        "path": "M1087 139V227",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "pr",
+        "to": "offline",
+        "path": "M1087 319V428H900",
+        "label": "candidat relu",
+        "x": 982,
+        "y": 423,
+        "dashed": false
+      },
+      {
+        "from": "offline",
+        "to": "release",
+        "path": "M656 428H588",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "release",
+        "to": "online",
+        "path": "M344 428H276",
+        "label": "",
+        "x": 0,
+        "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "online",
+        "to": "signals",
+        "path": "M75 384V144",
+        "label": "signaux du pilote",
+        "x": 75,
+        "y": 336,
+        "dashed": true
+      }
+    ],
+    "labels": [],
+    "notes": [
+      [
+        "Assertions critiques",
+        "Un double envoi, une fuite entre dossiers ou une confirmation sans preuve bloque la version. Les notes du juge portent sur des critères sémantiques."
+      ],
+      [
+        "Évaluation hors ligne",
+        "Comparer sur les mêmes données et le même modèle. Archiver les versions, les sorties et les échecs par cas. Un jeu réservé mesure la généralisation."
+      ],
+      [
+        "Évolution supervisée",
+        "Le réviseur propose, l’équipe arbitre, la CI vérifie. En production, suivre l’écart entre le verdict automatique et la décision commerciale."
+      ]
+    ],
+    "legend": [
+      [
+        "Exercé",
+        "vérifié sur le projet"
+      ],
+      [
+        "Partiel",
+        "intégration restante"
+      ],
+      [
+        "Cible",
+        "conception proposée"
+      ]
+    ]
+  }
+}

@@ -12,7 +12,7 @@ The agent qualifies hotel event enquiries, checks meeting-room availability and 
 
 ## Architecture à présenter en entretien
 
-Les trois schémas décrivent la carte des composants, les décisions de l’agent et la boucle d’évaluation. Chaque composant indique son état et les preuves correspondantes dans le dépôt. [Vue interactive](docs/architecture/index.html) · [PDF des trois schémas](docs/architecture/architecture-agent.pdf)
+Les trois schémas décrivent la carte des composants, les décisions de l’agent et la boucle d’évaluation. Chaque composant indique son état et les preuves correspondantes dans le dépôt. [Vue interactive](https://sundaravelss.github.io/reservation_agent/fr.html#runtime) · [PDF des trois schémas](docs/architecture/architecture-agent.pdf)
 
 ## Démarrer la démonstration
 
