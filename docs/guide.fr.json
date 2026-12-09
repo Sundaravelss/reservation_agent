@@ -48,41 +48,76 @@
   },
   "runtime": {
     "title": "Architecture du système",
-    "intro": "Un organisateur soumet une demande. L’agent recueille les détails manquants, consulte les disponibilités et répond dans la langue de l’organisateur. Une option, une réservation ou un tarif négocié déclenche une revue avant tout envoi par courriel.",
+    "intro": "Deux points d’entrée alimentent des environnements Amazon Bedrock AgentCore distincts. La fonction Lambda web traite les échanges du chat et renvoie chaque réponse au navigateur. Step Functions Express exécute la qualification ponctuelle et renvoie un résultat structuré. Les deux agents partagent la logique d’inventaire et les règles. L’agent conversationnel conserve l’état du dossier et contrôle l’envoi des courriels.",
     "points": [
       {
-        "label": "Recevoir la demande",
-        "text": "Le navigateur utilise une session signée. La Lambda web transmet chaque message directement à AgentCore. Un workflow Express séparé traite une qualification ponctuelle à partir d’un texte ou d’un identifiant Outlook autorisé."
+        "label": "Navigateur et fonction Lambda web",
+        "text": "Le navigateur transmet le message de l’organisateur et l’identifiant du dossier à la fonction Lambda web. Celle-ci vérifie la session signée et les droits sur le dossier, appelle directement l’agent conversationnel et renvoie sa réponse au navigateur.",
+        "anchor": "runtime-1"
       },
       {
-        "label": "Interpréter et vérifier les disponibilités",
-        "text": "LangGraph extrait les dates, le lieu et l’effectif, intègre les corrections et demande les détails manquants. L’outil d’inventaire recherche ensuite les hôtels et salles disponibles qui correspondent à la demande."
+        "label": "Step Functions Express et fonction Lambda de traitement",
+        "text": "Step Functions Express transmet le texte à une fonction Lambda de traitement. S’il reçoit un identifiant Outlook, le workflow demande d’abord à cette fonction de lire l’objet et le corps du courriel via Microsoft Graph. La fonction transmet le texte à l’agent de qualification dédié, puis renvoie son résultat structuré à Express.",
+        "anchor": "qualification-runtime"
       },
       {
-        "label": "Conserver le dossier et ancrer la réponse",
-        "text": "DynamoDB conserve les checkpoints et révisions. Le modèle rédige à partir des données d’inventaire autorisées. Les garde-fous Bedrock filtrent le contenu et vérifient que les affirmations s’appuient sur les données fournies."
+        "label": "AgentCore Runtime et LangGraph",
+        "text": "AgentCore héberge l’agent conversationnel. LangGraph rapproche le message des données du dossier, intègre les corrections et décide de demander une précision ou de transmettre les critères de l’événement à l’outil d’inventaire.",
+        "anchor": "runtime-2"
       },
       {
-        "label": "Répondre, valider ou envoyer",
-        "text": "Une clarification ou une disponibilité indicative revient dans le chat. Une demande commerciale attend une revue. Le réviseur confirme le brouillon courant et une adresse autorisée. Microsoft Graph soumet le courriel et un registre empêche les doubles envois."
+        "label": "Dossiers dans DynamoDB",
+        "text": "L’agent enregistre un point de reprise avec les informations recueillies, le brouillon et son numéro de révision. À l’échange suivant, il retrouve cet état par l’identifiant du dossier pour appliquer une correction ou une décision au bon événement.",
+        "anchor": "runtime-3"
       },
       {
-        "label": "Conception de la réception asynchrone",
-        "text": "Le tracé en pointillés montre comment un abonnement Outlook peut déclencher une Lambda qui place des références en file. SQS FIFO regroupe les événements par conversation et EventBridge Pipes les transmet à Express pour traitement et reprise.",
+        "label": "Inventaire hôtelier",
+        "text": "L’outil compare les dates, le lieu et l’effectif aux disponibilités des hôtels et des salles de l’inventaire de démonstration. Il renvoie les options compatibles et leurs conditions indicatives, ou explique l’absence de résultat. L’agent s’appuie sur ces éléments pour répondre.",
+        "anchor": "hotel-inventory"
+      },
+      {
+        "label": "Modèle Claude",
+        "text": "L’agent conversationnel transmet les éléments pertinents du dossier et les résultats de l’inventaire à l’API Claude d’Anthropic. Claude renvoie un texte dans la langue de l’organisateur. L’agent vérifie le texte avant de l’utiliser.",
+        "anchor": "model-provider"
+      },
+      {
+        "label": "Amazon Bedrock Guardrails",
+        "text": "LangGraph appelle ApplyGuardrail pour filtrer les textes entrants et sortants et vérifier si l’inventaire étaye les affirmations du brouillon. L’agent s’appuie sur les résultats de ces contrôles pour décider de poursuivre.",
+        "anchor": "bedrock-guardrails"
+      },
+      {
+        "label": "Validation humaine",
+        "text": "LangGraph suspend le traitement pour une demande d’option, de réservation ou de tarif négocié. La personne chargée du dossier peut modifier le brouillon, puis approuver une révision précise et un destinataire. L’agent vérifie que la révision est à jour avant de transmettre le message au service d’envoi.",
+        "anchor": "runtime-4"
+      },
+      {
+        "label": "Envoi de courriels via Microsoft Graph",
+        "text": "Le service d’envoi transmet le destinataire et le message approuvés à Outlook via Microsoft Graph. Le registre de suivi dans DynamoDB protège contre les soumissions répétées et consigne l’acceptation du message par Graph pour envoi.",
+        "anchor": "graph-send"
+      },
+      {
+        "label": "Schéma de réception asynchrone des courriels",
+        "text": "Dans le circuit distinct représenté en pointillés, une notification de la boîte Outlook arrive dans Lambda. La fonction dépose la référence du message dans une file SQS FIFO qui regroupe les messages par conversation. EventBridge Pipes peut transmettre cette référence au workflow Express.",
         "anchor": "aws-pilot"
       },
       {
-        "label": "Exploiter et observer",
-        "text": "ECR conserve les images et Secrets Manager les identifiants. CloudWatch suit la santé du service. AgentCore et Langfuse relient les traces aux appels du modèle, aux outils et aux scores d’évaluation."
+        "label": "Amazon ECR et AWS Secrets Manager",
+        "text": "ECR fournit les images de conteneur d’AgentCore et de la fonction Lambda web. Secrets Manager fournit les identifiants et les clés de signature aux composants autorisés à les utiliser.",
+        "anchor": "runtime-platform"
+      },
+      {
+        "label": "CloudWatch, AgentCore Observability et Langfuse",
+        "text": "CloudWatch collecte les journaux et les métriques sur les erreurs, les limitations de débit et l’état des files. AgentCore Observability associe les traces applicatives aux sessions d’exécution. Langfuse relie les appels au modèle et aux outils à la latence, à la consommation de jetons et aux scores d’évaluation.",
+        "anchor": "runtime-6"
       }
     ],
     "diagram_link": "Agent et dossier",
     "aws": {
       "aws": [
         "Architecture AWS",
-        "Suivre la demande de gauche à droite, du point d’entrée jusqu’à l’agent, puis aux services de mémoire, de contrôle et de génération. Le parcours du bas montre la validation et l’envoi du courriel."
+        "Les traits pleins représentent le dialogue, la qualification et l’envoi des courriels approuvés. Les pointillés indiquent le circuit distinct prévu pour la réception asynchrone des messages Outlook."
       ],
-      "choices": "Suivre une demande dans le système",
+      "choices": "Composants et flux de données",
       "case": "Agent et gestion du dossier"
     }
   },

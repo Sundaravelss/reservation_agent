@@ -66,6 +66,8 @@ h1, h2, h3 { color: #181818; text-wrap: pretty; font-weight: 600 }
 h1 { font-size: 1.875rem; letter-spacing: -.02em; line-height: 1.4 }
 h2 { font-size: 1.25rem; letter-spacing: -.02em; line-height: 1.3 }
 h3 { font-size: 1.07rem; letter-spacing: -.018em; line-height: 1.45; margin: 22px 0 6px }
+.chapter-heading { display: grid; grid-template-columns: 2ch minmax(0, 1fr); align-items: baseline; gap: .55em }
+.chapter-number { color: #214dac; font-size: .64em; font-variant-numeric: tabular-nums; letter-spacing: 0 }
 .eyebrow { font-size: .78rem; color: var(--muted) }
 .eyebrow { margin-bottom: 10px }
 .chapter p, .capabilities, dd { overflow-wrap: break-word }
@@ -187,7 +189,6 @@ footer { margin-top: 35px; padding-block: 18px 34px; border-top: 1px solid var(-
 .nav-block a { display: grid; grid-template-columns: 2ch minmax(0, 1fr); align-items: baseline; gap: .65rem }
 .nav-number { font-size: .73rem; font-variant-numeric: tabular-nums; color: var(--muted) }
 .nav-block a[aria-current="location"] .nav-number { color: #214dac }
-.architecture-steps { padding-inline-start: 1.65rem; margin-block: 14px 26px }
-.architecture-steps li { padding-inline-start: .35rem; margin-block: 12px }
-.architecture-steps li::marker { color: #214dac; font-weight: 650 }
-.architecture-steps h4 { font-size: 1rem; margin: 0 0 3px; font-weight: 650 }
+.architecture-components { list-style: none; padding: 0; margin-block: 14px 26px }
+.architecture-components li + li { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px }
+.architecture-components h4 { font-size: 1rem; margin: 0 0 3px; font-weight: 650 }

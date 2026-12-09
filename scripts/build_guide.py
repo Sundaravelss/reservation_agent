@@ -96,7 +96,7 @@ def aws_architecture(lang, c, runtime, points, case_diagram):
     heading, intro = content["aws"]
     return (f'<h3 id="aws-architecture" data-outline>{escape(heading)}</h3><p>{escape(intro)}</p>'
             + diagram("aws", lang, c, definition)
-            + f'<h3 id="component-choices">{escape(content["choices"])}</h3>{points}'
+            + f'<h3 id="component-choices" data-outline>{escape(content["choices"])}</h3>{points}'
             + f'<h3 id="case-architecture" data-outline>{escape(content["case"])}</h3>{case_diagram}')
 
 
@@ -120,6 +120,12 @@ def navigation(c):
     )
 
 
+def chapter_heading(level, number, title, heading_id=""):
+    id_attribute = f' id="{heading_id}"' if heading_id else ""
+    return (f'<h{level}{id_attribute} class="chapter-heading">'
+            f'<span class="chapter-number">{number:02}</span> <span>{escape(title)}</span></h{level}>')
+
+
 def overview_section(overview, c, data):
     links = (("workflow", data["workflow"]["diagram_link"]),
              ("aws-architecture", data["runtime"]["aws"]["aws"][0]),
@@ -131,7 +137,7 @@ def overview_section(overview, c, data):
         for point in overview["points"]
     )
     return f'''<section class="chapter overview" id="overview" aria-labelledby="guide-title">
-<h1 id="guide-title">{c["nav"][0]}</h1>
+{chapter_heading(1, 1, c["nav"][0], "guide-title")}
 <p class="lead">{escape(overview["intro"])}</p><p class="mission">{escape(overview["mission"])}</p>
 <p class="diagram-index"><strong>{c["diagram_links"]}</strong> {diagrams} · <a href="architecture/langgraph.html">{c["workflow_guide"]}</a></p>
 <p id="capabilities" data-outline class="subheading"><strong>{c["capabilities"]}</strong></p><ul class="capabilities">{capabilities}</ul>
@@ -152,7 +158,7 @@ def render(lang):
     overview = data["overview"]
     plates = json.loads((DOCS / "architecture" / f"plates.{lang}.json").read_text())
     sections = [overview_section(overview, c, data)]
-    for key in SECTIONS[1:]:
+    for number, key in enumerate(SECTIONS[1:], 2):
         s = data[key]
         title = s["title"]
         points = "".join(
@@ -164,14 +170,15 @@ def render(lang):
             more = f'<aside class="cycle"><h3>{c["test"]}</h3><ol>'+''.join(f'<li>{step}</li>' for step in c["cycle"])+'</ol></aside>'
         illustration = diagram(key, lang, c, plates[PLATES[key]]) if key in PLATES else ""
         if key == "runtime":
-            steps = "".join(
+            components = "".join(
                 f'<li><h4 id="{escape(point.get("anchor", f"runtime-{index}"), quote=True)}" data-outline>'
                 f'{escape(point["label"])}</h4><p>{escape(point["text"])}</p></li>'
                 for index, point in enumerate(s["points"], 1)
             )
-            illustration = aws_architecture(lang, c, s, f'<ol class="architecture-steps">{steps}</ol>', illustration)
+            illustration = aws_architecture(lang, c, s, f'<ul class="architecture-components" role="list">{components}</ul>', illustration)
             points = ""
-        sections.append(f'<section class="chapter" id="{key}"><h2>{escape(title)}</h2><p class="intro">{escape(s["intro"])}</p>{illustration}{points}{more}{section_links(key,c,lang)}</section>')
+        heading = chapter_heading(2, number, title)
+        sections.append(f'<section class="chapter" id="{key}">{heading}<p class="intro">{escape(s["intro"])}</p>{illustration}{points}{more}{section_links(key,c,lang)}</section>')
     langnav = "".join(f'<a href="{file}" lang="{k}" hreflang="{k}" data-lang="{k}" aria-label="{label}"'+(' aria-current="true"' if k==lang else '')+f'>{k.upper()}</a>' for k,file,label in [('en','index.html','English'),('fr','fr.html','Français')])
     return f'''<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(overview["title"])} · Meetings &amp; Events</title><meta name="description" content="{escape(overview["intro"])}"><link rel="alternate" hreflang="en" href="index.html"><link rel="alternate" hreflang="fr" href="fr.html"><link rel="stylesheet" href="{asset_url('assets/guide.css')}"><script defer src="{asset_url('assets/guide.js')}"></script></head><body id="top">

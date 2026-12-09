@@ -44,41 +44,76 @@
   },
   "runtime": {
     "title": "System architecture",
-    "intro": "An organiser asks about an event. The agent gathers missing details, checks hotel availability and replies in the organiser’s language. Requests involving a hold, booking or negotiated rate go to a reviewer, who can approve a reply for email.",
+    "intro": "Two entry points feed separate Amazon Bedrock AgentCore runtimes. Web Lambda serves interactive chat and returns each turn to the browser. Step Functions Express runs one-off qualification and returns a structured result. The runtimes share inventory and policy logic, and the chat runtime keeps case state and controls email submission.",
     "points": [
       {
-        "label": "Request entry",
-        "text": "The browser uses a signed session. Web Lambda serves the chat and forwards each message directly to AgentCore. A separate Express workflow handles one-off qualification from text or an authorised Outlook message ID."
+        "label": "Browser and web Lambda",
+        "text": "The browser sends the organiser’s message and case ID to the web Lambda. Lambda checks the signed session and case ownership, calls the chat runtime directly and returns its answer to the browser.",
+        "anchor": "runtime-1"
       },
       {
-        "label": "Interpret and check availability",
-        "text": "LangGraph extracts dates, location and headcount, merges corrections and asks for missing facts. When details are sufficient, the inventory tool filters hotels and rooms by availability and fit."
+        "label": "Step Functions Express and worker Lambda",
+        "text": "Step Functions Express routes text to a worker Lambda. For an Outlook message ID, the workflow first asks the worker to fetch the subject and body through Microsoft Graph. The worker passes the text to a dedicated qualification runtime and returns its structured result to Express.",
+        "anchor": "qualification-runtime"
       },
       {
-        "label": "Keep the case and ground the reply",
-        "text": "DynamoDB preserves conversation checkpoints and revisions. The model drafts a response using approved inventory data. Bedrock Guardrails screen the content and check that claims are supported by the evidence."
+        "label": "AgentCore Runtime and LangGraph",
+        "text": "AgentCore hosts the chat agent. LangGraph combines the message with the saved enquiry, applies corrections and decides whether to ask for a missing detail or pass the event requirements to the inventory tool.",
+        "anchor": "runtime-2"
       },
       {
-        "label": "Return, review or send",
-        "text": "A clarification or indicative result goes straight back to chat. A commercial request pauses for review. The reviewer confirms the current draft and an allowed address. Microsoft Graph submits the email and a delivery ledger prevents duplicate sends."
+        "label": "DynamoDB case state",
+        "text": "The agent saves a checkpoint with the current facts, draft and revision. On the next turn it reads that checkpoint by case ID, so a correction or reviewer decision applies to the same enquiry.",
+        "anchor": "runtime-3"
       },
       {
-        "label": "Asynchronous email intake design",
-        "text": "The dashed path shows how an Outlook subscription can trigger Lambda to queue message references. SQS FIFO groups work by conversation, and EventBridge Pipes routes each event to Express for processing and retries.",
+        "label": "Hotel inventory",
+        "text": "The tool checks the requested dates, location and group size against the sample hotel and room inventory. It returns matching options and indicative terms, or explains why it found no match. The agent uses that result as evidence for its reply.",
+        "anchor": "hotel-inventory"
+      },
+      {
+        "label": "Claude model provider",
+        "text": "The chat runtime sends selected case facts and inventory results to Anthropic’s Claude API. Claude returns candidate text in the organiser’s language for the runtime to check before use.",
+        "anchor": "model-provider"
+      },
+      {
+        "label": "Amazon Bedrock Guardrails",
+        "text": "LangGraph calls ApplyGuardrail to screen input and output and assess draft claims against inventory evidence. The runtime uses the returned policy assessments to decide whether it can continue.",
+        "anchor": "bedrock-guardrails"
+      },
+      {
+        "label": "Human approval",
+        "text": "LangGraph pauses when a request involves a hold, a booking or a negotiated rate. The reviewer can edit the draft and submit the exact revision and recipient for approval. The runtime checks that the revision is current before handing it to the sender.",
+        "anchor": "runtime-4"
+      },
+      {
+        "label": "Microsoft Graph email submission",
+        "text": "The sender passes the approved recipient and message to Outlook through Microsoft Graph. A DynamoDB delivery record guards against repeat submissions and records Graph’s acceptance. Acceptance confirms submission for sending.",
+        "anchor": "graph-send"
+      },
+      {
+        "label": "Asynchronous Outlook intake design",
+        "text": "In the separate design shown by dashed lines, a mailbox notification reaches Lambda. Lambda puts a message reference on an SQS FIFO queue grouped by conversation. EventBridge Pipes can pass that reference to the Express workflow.",
         "anchor": "aws-pilot"
       },
       {
-        "label": "Operate and observe",
-        "text": "ECR stores container images and Secrets Manager holds credentials. CloudWatch tracks service health. AgentCore and Langfuse connect request traces with model calls, tool calls and evaluation scores."
+        "label": "Amazon ECR and AWS Secrets Manager",
+        "text": "ECR supplies the container images for AgentCore and the web Lambda. Secrets Manager supplies credentials and signing keys to the components authorised to use them.",
+        "anchor": "runtime-platform"
+      },
+      {
+        "label": "CloudWatch, AgentCore Observability and Langfuse",
+        "text": "CloudWatch collects service logs and metrics for errors, throttling and queue health. AgentCore Observability associates application spans with runtime sessions. Langfuse links model and tool calls to latency, token use and evaluation scores.",
+        "anchor": "runtime-6"
       }
     ],
     "diagram_link": "Agent and case architecture",
     "aws": {
       "aws": [
         "AWS architecture",
-        "Read from the request on the left through AWS and the agent to state, safeguards and model services on the right. The lower path shows how a reviewed draft becomes an authorised email."
+        "Solid lines show chat, qualification and approved email submission. Dashed lines show the separate design for asynchronous Outlook intake."
       ],
-      "choices": "Follow a request through the system",
+      "choices": "Components and data flow",
       "case": "Agent and case architecture"
     }
   },
