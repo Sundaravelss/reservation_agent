@@ -18,7 +18,7 @@ COPY = {
         "capabilities": "What the agent can do", "scope": "Prototype scope",
         "read_flow": "Follow an enquiry", "read_atlas": "View architecture diagrams",
         "nav": ["Overview", "How it works", "System architecture", "State and memory", "Commercial controls", "Evaluation and feedback", "Run and observe", "Interview questions"],
-        "interactive": "Explore the diagram", "full_size": "Open full-size SVG", "prototype": "Independent prototype",
+        "interactive": "Explore the diagram", "full_size": "Download full-size SVG", "prototype": "Independent prototype",
         "component": "Component", "all": "All components", "prev": "Previous", "next": "Next",
         "notes": "Design notes", "pdf": "Three-diagram PDF (French)",
         "diagram_links": "Diagrams", "toc": "In this section", "diagrams": "System architecture", "manual": "Engineering handbook",
@@ -36,7 +36,7 @@ COPY = {
         "capabilities": "Ce que l’agent peut faire", "scope": "Périmètre du prototype",
         "read_flow": "Suivre une demande", "read_atlas": "Voir les schémas d’architecture",
         "nav": ["Vue d’ensemble", "Fonctionnement de l’agent", "Architecture du système", "État et mémoire", "Contrôles commerciaux", "Évaluation et retours", "Exécution et observabilité", "Questions d’entretien"],
-        "interactive": "Explorer le schéma", "full_size": "Ouvrir le SVG en taille réelle", "prototype": "Prototype indépendant",
+        "interactive": "Explorer le schéma", "full_size": "Télécharger le SVG en taille réelle", "prototype": "Prototype indépendant",
         "component": "Composant", "all": "Tous les composants", "prev": "Précédent", "next": "Suivant",
         "notes": "Notes de conception", "pdf": "PDF des trois schémas",
         "diagram_links": "Schémas", "toc": "Dans cette section", "diagrams": "Architecture du système", "manual": "Manuel technique",
@@ -85,7 +85,7 @@ def diagram(section, lang, c, definition):
         for n in nodes
     )
     notes = "".join(f'<dt>{escape(label)}</dt><dd>{escape(note)}</dd>' for label, note in definition["notes"])
-    pdf = f'<a href="architecture/architecture-agent.pdf" hreflang="fr">{c["pdf"]}</a>' if section == "runtime" else ""
+    pdf = f'<a href="architecture/architecture-agent.pdf" hreflang="fr" download>{c["pdf"]}</a>' if section == "runtime" else ""
     return f'''<figure class="technical-figure" id="diagram-{section}">
 <div class="diagram-scroll" role="region" tabindex="0" aria-label="{escape(title)}">{data.decode("utf-8").strip()}</div>
 <figcaption>{escape(summary)}</figcaption>
@@ -94,7 +94,7 @@ def diagram(section, lang, c, definition):
 <button type="button" data-step="-1">{c["prev"]}</button><button type="button" data-step="1">{c["next"]}</button></div>
 <div class="component-list">{entries}</div></details>
 <details class="diagram-notes"><summary>{c["notes"]}</summary><dl>{notes}</dl></details>
-<div class="figure-links"><a href="{file}?v={version}">{c["full_size"]}</a>{pdf}</div></figure>'''
+<div class="figure-links"><a href="{file}?v={version}" download>{c["full_size"]}</a>{pdf}</div></figure>'''
 
 
 def section_links(key, c, lang):
@@ -135,6 +135,11 @@ def overview_section(overview, c, data):
 <p class="scope"><strong id="prototype-scope" data-outline>{c["scope"]}</strong> {escape(overview["scope"])}</p></section>'''
 
 
+def asset_url(path):
+    digest = sha256((DOCS / path).read_bytes()).hexdigest()[:12]
+    return f"{path}?v={digest}"
+
+
 def render(lang):
     c = COPY[lang]
     data = json.loads((DOCS / f"guide.{lang}.json").read_text())
@@ -167,7 +172,7 @@ ENGINE=simulation .venv/bin/python -m demo.local_api</code></pre><p>{c["offline"
     manual_link = f'<a href="{BLOB}docs/preparation/ENGINEERING-GUIDE.{lang}.md">{c["manual"]}</a>'
     reference_links = f'<a href="#runtime">{c["diagrams"]}</a>{manual_link}'
     return f'''<!doctype html>
-<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(overview["title"])} · Meetings &amp; Events</title><meta name="description" content="{escape(overview["intro"])}"><link rel="alternate" hreflang="en" href="index.html"><link rel="alternate" hreflang="fr" href="fr.html"><link rel="stylesheet" href="assets/guide.css"><script defer src="assets/guide.js"></script></head><body id="top">
+<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(overview["title"])} · Meetings &amp; Events</title><meta name="description" content="{escape(overview["intro"])}"><link rel="alternate" hreflang="en" href="index.html"><link rel="alternate" hreflang="fr" href="fr.html"><link rel="stylesheet" href="{asset_url('assets/guide.css')}"><script defer src="{asset_url('assets/guide.js')}"></script></head><body id="top">
 <a class="skip" href="#content">{c["skip"]}</a><header class="site-header"><div class="bar"><a class="brand" href="#top"><img class="corporate-logo" src="{ACCOR_LOGO}" width="94" height="77" alt="Accor"><span class="brand-copy"><strong>Meetings &amp; Events</strong><small>{c["prototype"]}</small></span></a><div class="head-links"><nav aria-label="{c["controls"]}" class="language">{langnav}</nav><a class="source" href="{REPO}">GitHub <span aria-hidden="true">↗</span></a></div></div><nav class="edition" aria-label="{c["brand"]}"><a href="#overview" aria-current="page">{c["nav"][0]}</a>{reference_links}</nav></header>
 <div class="layout"><aside class="rail"><div class="nav-group"><nav aria-label="{c["navtitle"]}">{nav}</nav></div></aside><main id="content">
 <details class="mobile-nav"><summary>{c["mobile"]}</summary><nav aria-label="{c["navtitle"]}">{nav}<div class="nav-block"><p>{c["further"]}</p>{manual_link}</div></nav></details>
