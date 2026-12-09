@@ -57,12 +57,16 @@ run "anthropic_with_graph" {
 }
 
 run "configured_chat_send" {
-  command = plan
+  command = apply
   variables {
     engine                   = "anthropic"
     anthropic_secret_arn     = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:anthropic-example"
     graph_send_secret_arn    = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:graph-send-example"
     graph_allowed_recipients = ["reviewer@example.test"]
+  }
+  assert {
+    condition     = aws_bedrockagentcore_agent_runtime.chat[0].environment_variables["GRAPH_SEND_AUTH_MODE"] == "application" && !strcontains(aws_iam_role_policy.chat_sender[0].policy, "secretsmanager:PutSecretValue")
+    error_message = "The application sender must only read its own credential."
   }
   assert {
     condition     = length(aws_iam_role.chat_sender) == 1 && aws_dynamodb_table.chat_delivery[0].hash_key == "delivery_id" && aws_bedrockagentcore_agent_runtime.chat[0].environment_variables["GRAPH_ALLOWED_RECIPIENTS"] == "reviewer@example.test"
@@ -71,5 +75,37 @@ run "configured_chat_send" {
   assert {
     condition     = !strcontains(aws_iam_role_policy.runtime.policy, var.graph_send_secret_arn) && !contains(keys(aws_bedrockagentcore_agent_runtime.meetings.environment_variables), "GRAPH_SEND_SECRET_ARN")
     error_message = "The qualification runtime must stay isolated from the sending credential."
+  }
+}
+
+run "personal_outlook" {
+  command = apply
+  variables {
+    engine                   = "anthropic"
+    anthropic_secret_arn     = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:anthropic-example"
+    graph_send_auth_mode     = "delegated"
+    graph_send_secret_arn    = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:owner-mailbox-example"
+    graph_allowed_recipients = ["reviewer@example.test"]
+  }
+  assert {
+    condition = aws_bedrockagentcore_agent_runtime.chat[0].environment_variables["GRAPH_SEND_AUTH_MODE"] == "delegated" && alltrue([
+      for action in ["secretsmanager:PutSecretValue", "secretsmanager:UpdateSecretVersionStage"] :
+      length([for rule in jsondecode(aws_iam_role_policy.chat_sender[0].policy).Statement : rule if try(contains(rule.Action, action), false) && try(one(rule.Resource), "") == var.graph_send_secret_arn]) == 1
+    ])
+    error_message = "Only the personal sender's exact token-cache secret may be rotated."
+  }
+}
+
+run "personal_outlook_awaiting_consent" {
+  command = apply
+  variables {
+    engine                = "anthropic"
+    anthropic_secret_arn  = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:anthropic-example"
+    graph_send_auth_mode  = "delegated"
+    graph_send_secret_arn = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:owner-mailbox-example"
+  }
+  assert {
+    condition     = length(aws_dynamodb_table.chat_delivery) == 1 && !strcontains(aws_iam_role_policy.chat_sender[0].policy, var.graph_send_secret_arn) && !contains(keys(aws_bedrockagentcore_agent_runtime.chat[0].environment_variables), "GRAPH_SEND_SECRET_ARN")
+    error_message = "Staging the empty owner credential must preserve the ledger without enabling mailbox permissions."
   }
 }

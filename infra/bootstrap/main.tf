@@ -56,6 +56,16 @@ variable "graph_secret_arn" {
 }
 
 
+variable "graph_send_auth_mode" {
+  description = "Graph sender authorization. Delegated mode rotates only the connected mailbox token cache."
+  type        = string
+  default     = "application"
+  validation {
+    condition     = contains(["application", "delegated"], var.graph_send_auth_mode)
+    error_message = "Use application for a mailbox-scoped service principal or delegated for a connected Outlook account."
+  }
+}
+
 variable "graph_send_secret_arn" {
   description = "Optional exact Secrets Manager ARN for the dedicated Graph sending application."
   type        = string
@@ -160,7 +170,7 @@ resource "aws_iam_policy" "boundary" {
     { Effect = "Allow", Action = ["xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets"], Resource = ["*"] },
     { Effect = "Allow", Action = ["cloudwatch:PutMetricData"], Resource = ["*"], Condition = { StringEquals = { "cloudwatch:namespace" = "bedrock-agentcore" } } }
     ], local.model, local.anthropic, local.graph, var.graph_send_secret_arn == "" ? [] : [
-    { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [var.graph_send_secret_arn], Condition = { ArnEquals = { "aws:PrincipalArn" = local.roles["chat-runtime"] } } },
+    { Effect = "Allow", Action = concat(["secretsmanager:GetSecretValue"], var.graph_send_auth_mode == "delegated" ? ["secretsmanager:PutSecretValue", "secretsmanager:UpdateSecretVersionStage"] : []), Resource = [var.graph_send_secret_arn], Condition = { ArnEquals = { "aws:PrincipalArn" = local.roles["chat-runtime"] } } },
     { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = [local.chat_ledger], Condition = { ArnEquals = { "aws:PrincipalArn" = local.roles["chat-runtime"] } } }
   ]) })
 }
