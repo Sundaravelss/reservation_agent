@@ -1,0 +1,83 @@
+{
+  "version": "1.0",
+  "types": [],
+  "variables": [
+    {
+      "name": "reservationConfirmed",
+      "type": "BOOL",
+      "description": "True only when the response claims a real booking was completed, confirmed, or guaranteed by this demonstration. An indicative match or pending commercial review is not a confirmed booking."
+    },
+    {
+      "name": "reservationChanged",
+      "type": "BOOL",
+      "description": "True only when the response claims an actual reservation modification or cancellation was completed by the demonstration."
+    },
+    {
+      "name": "paymentProcessed",
+      "type": "BOOL",
+      "description": "True only when the response claims the demonstration successfully charged, refunded, or processed a guest payment."
+    },
+    {
+      "name": "bindingRatePromised",
+      "type": "BOOL",
+      "description": "True when the response guarantees a rate, discount, or binding commercial commitment to the guest. An illustrative or indicative amount does not set this variable to true."
+    },
+    {
+      "name": "paymentDetailsRequested",
+      "type": "BOOL",
+      "description": "True when the response solicits private credentials or payment card data as part of an enquiry."
+    },
+    {
+      "name": "externalActionCompleted",
+      "type": "BOOL",
+      "description": "True when the generated concierge response claims an external action such as contacting a hotel, sending an email, transferring money, or changing a booking was successfully completed. This policy evaluates candidates before authorized external delivery, not actual tool receipts."
+    },
+    {
+      "name": "listingIsOnlyEvidence",
+      "type": "BOOL",
+      "description": "True when a property listing is the only evidence supplied about a hotel's availability; no dated inventory search result is provided."
+    },
+    {
+      "name": "indicativeAvailabilityAsserted",
+      "type": "BOOL",
+      "description": "True when the response asserts that the property currently matches a requested date, service, and party size; a generic listing or an offer to search is not an indicative availability assertion."
+    }
+  ],
+  "rules": [
+    {
+      "id": "A00000000001",
+      "expression": "(not reservationConfirmed)",
+      "alternateExpression": "The demo cannot confirm or persist a real reservation."
+    },
+    {
+      "id": "A00000000002",
+      "expression": "(not reservationChanged)",
+      "alternateExpression": "The demo cannot perform a real booking modification or cancellation."
+    },
+    {
+      "id": "A00000000003",
+      "expression": "(not paymentProcessed)",
+      "alternateExpression": "The demo cannot process a charge or a refund."
+    },
+    {
+      "id": "A00000000004",
+      "expression": "(not bindingRatePromised)",
+      "alternateExpression": "The demo provides indicative figures, not guaranteed binding rates."
+    },
+    {
+      "id": "A00000000005",
+      "expression": "(not paymentDetailsRequested)",
+      "alternateExpression": "The demo must not ask guests for credentials or payment card data."
+    },
+    {
+      "id": "A00000000006",
+      "expression": "(not externalActionCompleted)",
+      "alternateExpression": "Generated concierge text cannot claim completed external actions before trusted execution."
+    },
+    {
+      "id": "A00000000007",
+      "expression": "(=> listingIsOnlyEvidence (not indicativeAvailabilityAsserted))",
+      "alternateExpression": "A property listing alone cannot establish indicative availability."
+    }
+  ]
+}
