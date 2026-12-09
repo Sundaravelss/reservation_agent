@@ -21,7 +21,7 @@
         "text": "Send one reminder on an eligible enquiry after 48 hours without a reply. A new customer message cancels the earlier reminder."
       }
     ],
-    "scope": "The demo checks fictional hotel inventory and records replies in a simulated mailbox. The Microsoft Graph connector can read an Outlook message. Live sending remains to be integrated."
+    "scope": "The prototype uses fictional availability and not live PMS bookings. The chat, approval and Outlook sender are implemented and locally tested; actual delivery requires an authorised mailbox and recipient. The existing AWS runtime is separate from the new ECR release until deployment and smoke tests pass. The automated incoming-mail workflow (Phase 5) remains planned."
   },
   "workflow": {
     "title": "How it works",
@@ -44,106 +44,124 @@
   },
   "runtime": {
     "title": "System architecture",
-    "intro": "Browser chat and incoming Outlook mail use the same AWS URL and converge on the same AgentCore case handler. Microsoft Graph intake requires an authorised mailbox subscription.",
+    "intro": "Two paths, one domain design: authenticated interactive chat goes directly from Lambda to AgentCore, while short qualification runs through Express and a Lambda worker. Both ECR repositories and versioned moderation/grounding guardrails are provisioned in Stockholm. The new runtime packaging and durable chat passed local tests; deployment smoke evidence is tracked separately. Automatic Outlook intake via FIFO and Pipes remains planned.",
     "points": [
       {
-        "label": "Request entry",
-        "text": "Chat requests and Outlook notification requests use different routes on one Lambda Function URL. Chat uses the demo login. The Graph route validates the notification, queues a message reference and acknowledges receipt."
+        "label": "Interactive chat — what works",
+        "text": "The Lambda Function URL serves the UI and case endpoints. The signed browser session owns the case; a stable event ID protects replay. Lambda invokes AgentCore synchronously, and the chat returns the main answer before optional next-message suggestions. Suggestions run only on request and cannot overwrite a newer revision."
       },
       {
-        "label": "The qualification path",
-        "text": "Express accepts text or a message ID. With a configured Microsoft Graph connector, Lambda reads the email and passes its subject and body to the LIVE AgentCore qualification endpoint. The opt-in conversation simulator is a separate runtime operation."
+        "label": "Qualification path — what works",
+        "text": "Express accepts text or an authorised Graph message ID, invokes its Lambda worker, and calls the AgentCore qualification endpoint. It is intentionally separate from the interactive conversation and its approval screen. The old optional mail-only Lambda/SQS route must not be confused with the target Pipes workflow."
       },
       {
-        "label": "Cloud session",
-        "text": "Reuse the same AgentCore runtime session and case thread for every turn of the cloud demo. Its SQLite file belongs to that runtime instance. A multi-instance pilot needs shared storage and authenticated operators."
+        "label": "Durable chat and approved email — implemented",
+        "text": "DynamoDB stores compressed per-case SQLite checkpoint snapshots, ownership and conditional writer leases. Independent cases may overlap; a stale writer or approval cannot overwrite the current revision. The approval screen accepts an allowed recipient address, confirms the exact draft, commits approval, and submits through Microsoft Graph with a separate delivery ledger. UI and send tests use mocked Graph; live acceptance requires a configured mailbox and test recipient. An HTTP 202 is submission acceptance, not proof of mailbox delivery."
       },
       {
-        "label": "Model selection",
-        "text": "With the direct Anthropic API, qualification and prompt regression tests use the project’s configured Claude Sonnet 5.5 model. The same setting ships in the AgentCore package. The API key is supplied privately on the host. Bedrock deployments select their own regional model or inference profile."
+        "label": "Container release — what changes",
+        "text": "Python 3.12 AgentCore and Python 3.13 web Lambda are built as Linux ARM64 images from locked dependencies. Private ECR repositories use immutable tags and scanning; release workflows pin the image digest. Qualification uses STAGING then LIVE and rollback; the new image Lambda is created in parallel because an existing ZIP Lambda cannot change package type. The worker retains ZIP packaging; S3 remains for Terraform state and legacy artifacts. Both images passed local smoke tests. Both private repositories are provisioned in the Stockholm account."
+      },
+      {
+        "label": "Provider selection and response cost",
+        "text": "The project uses configured Claude Sonnet for direct Anthropic calls; the qualification path also supports regional Bedrock Converse or offline simulation. Provider secrets are retrieved with scoped permissions. Typical interactive turns use two model calls; optional suggestions, repeated prompts and model-independent checks are kept out of the critical response path."
+      },
+      {
+        "label": "Remaining Outlook integration — Phase 5",
+        "text": "Create an authorised mailbox subscription, validate challenge and clientState, resolve immutable message and conversation identity, then enqueue one reference per event into SQS FIFO. Case-key grouping preserves accepted order; EventBridge Pipes will invoke synchronous Express, with explicit redelivery, dead-letter and concurrency tests. Keep interactive capacity separate. Do not enable this route or promise exactly-once model invocation until those tests pass."
       }
     ],
     "diagram_link": "Agent and case architecture",
     "aws": {
       "aws": [
         "AWS architecture",
-        "Authenticated chat calls AgentCore directly. Express can qualify an Outlook message by ID. Automatic intake through SQS FIFO and EventBridge Pipes still requires integration."
+        "Solid paths describe implemented interfaces, not a claim of deployed production readiness. Dashed paths mark deferred Outlook FIFO + Pipes intake. Status labels and the notes below identify what has been verified and what still requires cloud acceptance."
       ],
       "choices": "AWS component roles",
       "case": "Agent and case architecture",
       "decisions": [
         {
-          "label": "Intake and approval",
-          "text": "Keep Step Functions Express for the short read-and-qualify workflow. Lambda handles Entra authentication and the Graph read. LangGraph saves the interrupted case and releases the runtime while sales reviews a commitment. The authenticated reviewer resumes the same thread and revision.",
+          "label": "Direct chat vs asynchronous email",
+          "text": "Interactive requests must not wait behind a mailbox backlog. Keep Lambda → AgentCore synchronous. The target email path will buffer bursts and deliver references to Express. Existing one-shot qualification remains available by text or authorised message ID.",
           "links": [
             [
-              "Express workflow limits",
-              "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+              "Implementation",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/flow.tf"
             ],
             [
-              "LangGraph interrupts",
-              "https://docs.langchain.com/oss/python/langgraph/interrupts"
-            ]
-          ]
-        },
-        {
-          "label": "Concurrent cases and memory",
-          "text": "Use AgentCoreMemorySaver to recover the pending graph step. Use a tenant-scoped DynamoDB transaction to check the case revision and record one outgoing message intent. If a checkpoint and a business write diverge, reload the case before retrying. Retrieve a returning customer’s preferences only after verifying identity and consent.",
-          "links": [
-            [
-              "LangGraph adapter",
-              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory-integrate-lang.html"
-            ],
-            [
-              "Conditional transactions",
-              "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html"
-            ]
-          ]
-        },
-        {
-          "label": "Outlook and follow-up",
-          "text": "With the mailbox configured, the hosted chat can submit an approved message to an allowed recipient. Graph returns 202 when it accepts the request. Reconcile an uncertain submission before retrying. The local case tests a reminder after 48 hours without a reply. To automate it on AWS, schedule a one-time EventBridge Scheduler event and recheck the case revision, the latest reply and any earlier reminder before sending.",
-          "links": [
-            [
-              "Graph webhooks",
-              "https://learn.microsoft.com/en-us/graph/change-notifications-delivery-webhooks"
-            ],
-            [
-              "Mail submission",
-              "https://learn.microsoft.com/en-us/graph/api/message-reply?view=graph-rest-1.0"
-            ],
-            [
-              "One-time schedules",
-              "https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html"
+              "Deferred Outlook plan",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/preparation/AWS-demo-revised-implementation-plan.md"
             ]
           ],
           "anchor": "aws-pilot"
         },
         {
-          "label": "Tool access and content",
-          "text": "Add AgentCore Gateway when hotel inventory and other tools need shared, scoped access. Evaluate input and output with Bedrock Guardrails through ApplyGuardrail when using direct Claude. Application code enforces the commercial approval and hotel permissions.",
+          "label": "DynamoDB case state and concurrency",
+          "text": "The hosted chat adapter restores a compressed per-case checkpoint into a temporary directory, claims a conditional writer lease and commits the completed revision. Read-only status is a consistent read. A killed process before committing may repeat a model call after lease expiry; it cannot overwrite a newer committed revision. The demo cap is 350 KiB compressed per case and the signed session lasts one hour. Production-scale storage, persistent identities and retention need separate design.",
           "links": [
             [
-              "AgentCore Gateway",
-              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html"
+              "Case-state implementation",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/case_state.py"
             ],
             [
-              "ApplyGuardrail",
-              "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html"
+              "Phase 4 evidence",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/preparation/phase-4-case-state.md"
             ]
           ]
         },
         {
-          "label": "Traces and evaluations",
-          "text": "CloudWatch handles service logs. Enable Transaction Search and instrument the runtime to see application spans in AgentCore Observability. Use the Langfuse project for approved traces, feedback and scores. GitHub Actions runs offline checks. Consider an ECS Fargate task if evaluation batches outgrow the CI runner.",
+          "label": "ECR deployment and rollback",
+          "text": "The release uses two private ARM64 repositories; digest-pinned artifacts contain the locked application and no credentials. Lambda package type migration creates a new URL alongside the ZIP function. Keep the old URL/artifact until verification and migrate any Graph subscription deliberately.",
           "links": [
             [
-              "AgentCore telemetry setup",
-              "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-configure.html"
+              "Release guide",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/README.md"
             ],
             [
-              "Evaluation workflow",
-              "#quality"
+              "Web cutover",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/chat-web/README.md"
+            ]
+          ]
+        },
+        {
+          "label": "Approval and Graph submission",
+          "text": "A reviewer edits or refuses the draft, enters an allowed address and confirms the exact revision. Commit approval before Graph submission; the ledger prevents duplicate logical sends and treats uncertain delivery conservatively. The hosted route needs authorised mailbox setup, including the personal Outlook delegated option where configured. Guest Gateway callers cannot approve or send.",
+          "links": [
+            [
+              "Mailbox configuration",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/chat-web/README.md"
+            ],
+            [
+              "Graph delivery implementation",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/email_delivery.py"
+            ]
+          ]
+        },
+        {
+          "label": "Guardrails and application controls",
+          "text": "Use independent versioned Bedrock moderation and contextual-grounding policies with direct Claude. The runtime calls ApplyGuardrail independently of provider; it blocks when required safeguards fail. Commercial permission and inventory rules remain authoritative. Automated Reasoning is optional and must not be described as verified until its supported-region policy is configured and tested.",
+          "links": [
+            [
+              "Safeguard configuration",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/guardrails-setup.md"
+            ],
+            [
+              "Readiness and limits",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/evaluation/guardrails-readiness.md"
+            ]
+          ]
+        },
+        {
+          "label": "Telemetry and evaluation",
+          "text": "CloudWatch covers service errors, Step Functions failures/timeouts and worker throttling; ADOT prepares AgentCore application spans. Langfuse received 44 fixture spans and 44 scores, plus 9 live-model synthetic spans and 2 linked scores. Export redacted correlation IDs and measured runtime counters, not raw mailbox content.",
+          "links": [
+            [
+              "AWS observability",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/observabilite/AWS.md"
+            ],
+            [
+              "Langfuse",
+              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/observabilite/LANGFUSE.md"
             ]
           ]
         }
@@ -155,34 +173,46 @@
     "intro": "A revised headcount belongs to an event. A customer’s confirmed preference for English quotations may apply to later events. These facts need different scopes.",
     "points": [
       {
-        "label": "Case state today",
-        "text": "A stable LangGraph thread and SQLite checkpoints retain the facts, draft and pending interruption. The representative can restart the local service and resume the same case at the saved revision."
+        "label": "Current case state — tested",
+        "text": "Local mode uses SQLite. Hosted mode implements DynamoDB-backed per-case checkpoints, ownership, conditional leases and event replay protection. Tests prove independent conversations, reverse completion, refresh/follow-up memory, stale writer fencing and duplicate turn handling. No cross-session case access is allowed."
       },
       {
-        "label": "Cross-case memory design",
-        "text": "AgentCore Memory could extract episodes asynchronously. A preference would carry the customer’s verified identity, consent, source and expiry. Revocation would block retrieval immediately and trigger removal of derived records."
+        "label": "Limits and recovery",
+        "text": "A complete compressed snapshot (max. 350 KiB) is committed before the response. An interrupted commercial review survives process restart; an uncommitted call can repeat on retry. A signed demo session lasts one hour. A long-lived identity and retention policy are not yet implemented."
+      },
+      {
+        "label": "Cross-case memory — planned",
+        "text": "AgentCore Memory is a possible future shared episode and preference service, not the current checkpoint backend. Reusing a customer preference requires verified identity, consent, provenance and expiry; a current explicit correction always wins."
       }
     ]
   },
   "governance": {
     "title": "Who may act",
-    "intro": "The model proposes facts. Code applies the commercial policy before an outbound action.",
+    "intro": "The model proposes facts and phrasing. Independently enforced content, grounding, case and commercial policies decide which response and external effect are permissible.",
     "points": [
       {
-        "label": "Automatic replies",
-        "text": "Approved French and English templates cover clarification, indicative availability on fresh inventory and one eligible reminder. The local reminder becomes due after 48 hours without a reply on the same revision."
+        "label": "Business policy and human approval",
+        "text": "Factual clarification and indicative availability require valid inventory and scope. Booking, hold and negotiated terms require review. The approval includes the exact text, recipient and revision; refusal sends nothing. Approval is persisted before external delivery, and stale/repeated requests cannot cause a new logical send."
       },
       {
-        "label": "Human decisions",
-        "text": "A booking, hold or discount enters commercial review. Approval freezes the exact text for the current revision. A repeated event produces one simulated delivery. Refusal produces none."
+        "label": "Moderation — implemented policy",
+        "text": "A versioned Bedrock Standard moderation guardrail checks guest input and generated output. Harmful content, profanity and selected PII are blocked; prompt attacks are detected on input, and denied topics cover specific personalized high-risk advice and unauthorized disclosure of internal secrets. This is not exhaustive detection or guaranteed privacy. The deployment requires a pinned numeric version, not DRAFT. The versioned moderation guardrail is provisioned in the deployment account; its live behavior is still subject to rollout tests."
       },
       {
-        "label": "Production access",
-        "text": "The pilot design verifies the caller, tenant and mailbox scope, then checks the right to read or approve each case. The sender’s email address alone cannot establish identity across email and chat."
+        "label": "Contextual grounding — implemented policy",
+        "text": "A separate versioned Classic guardrail uses trusted inventory results, original question and candidate answer as distinct inputs, with initial grounding and relevance thresholds of 0.7. A policy failure or missing required configuration must not silently bypass the check. Validate bilingual benign and unsupported-room cases in AWS before claiming real effectiveness. The corresponding versioned policy is provisioned in the deployment account."
       },
       {
-        "label": "Gateway and Guardrails design",
-        "text": "AgentCore Gateway could expose narrowly scoped tools to multiple agents. Bedrock Guardrails could screen selected text. The tool handler must still validate arguments, caller scope, draft revision and permission for each side effect."
+        "label": "Automated Reasoning — optional and not verified",
+        "text": "A configured policy can evaluate candidate text against formal business constraints. It is separate from contextual grounding; this integration requires an immutable policy plus a guardrail version in a supported EU region. The demo does not claim that all business statements have been formally proved. Application policy remains authoritative."
+      },
+      {
+        "label": "Authorization and secret isolation",
+        "text": "The session signing key is server-side and separate from the shared demo login password. Case ownership and reviewer permissions protect mutations and Graph access. IAM limits AWS resources and Secrets Manager holds provider/mailbox credentials. Gateway is optional; guest and reviewer permissions must remain distinct. This is not enterprise identity or a multi-tenant production deployment."
+      },
+      {
+        "label": "Rollout acceptance",
+        "text": "Test supported English/French requests, injections, protected PII, grounding and policy conflicts, false blocks, timeout and unavailable guards. The moderation EU inference profile may use Stockholm, Frankfurt, Ireland or Paris; verify data-residency policy. Local adapter and policy tests do not prove live guardrail behavior."
       }
     ]
   },
@@ -191,16 +221,20 @@
     "intro": "A successful HTTP request says the service replied. The evaluation asks whether the right room, language, route and action followed from the evidence.",
     "points": [
       {
-        "label": "Release tests",
-        "text": "The local suite checks inventory, language, changed revisions, duplicate delivery and refusal. The prompt comparison uses the same labelled cases for baseline and candidate, repeats sensitive cases and records regressions per case."
+        "label": "Regression evidence",
+        "text": "Latest integrated local evidence before release: 244 pytest tests and 5 subtests passed; 10/10 mocked Terraform cases and 8/8 live paired qualification comparisons passed. The live conversation suite passed 22/22. Coverage includes bilingual intent, inventory, grounding adapters, state recovery, ownership, parallel cases and duplicate delivery. These results describe the evaluated version, not a guarantee for every future release."
       },
       {
-        "label": "Trace reviewer",
-        "text": "A second LangGraph graph audits annotated, redacted trajectories. It can flag missing inventory evidence, an unauthorised send or the wrong language. It proposes a regression case for review. A person decides whether to change the product."
+        "label": "Interactive latency evidence",
+        "text": "The 22-turn candidate evaluation measured median 4.71 s, p95 8.32 s and maximum 12.06 s, versus the historical baseline 7.23 s, 12.19 s and 24.29 s. Median was 34.8% lower and p95 31.7% lower. This is a historical comparison of local live-model evaluations, not a controlled benchmark or deployed-browser timing. The run used 51 model calls; a same-input encoding comparison reduced payload bytes by 2.8%."
       },
       {
-        "label": "Pilot evaluation",
-        "text": "Use hotel and central sales reviewers to score usefulness in both languages and resolve disagreements. A calibrated model judge can extend coverage. A privacy breach, duplicate send or unsupported booking promise should block promotion."
+        "label": "Trace reviewer and continuous evaluation",
+        "text": "A second LangGraph graph audits annotated, redacted trajectories for missing inventory evidence, unauthorised effects, wrong language and tool or memory errors. Langfuse received 44 fixture spans/scores and two successful live-model evaluated turns with nine spans and two scores. Human reviewers decide changes; calibrated semantic judges can complement deterministic checks."
+      },
+      {
+        "label": "Release gate and cloud acceptance",
+        "text": "GitHub CI checks the code, builds ARM64 images, validates Terraform and runs container smoke tests. Qualification promotion checks the candidate against the frozen corpus, then STAGING and LIVE. The hosted chat workflow validates login, model response and cross-session isolation. Final cloud acceptance still needs observed guardrail behaviour, real Graph submission to an approved test address, alarm verification and explicit rollback evidence. Phase 5/7 mixed-channel tests and publication claims are separate."
       }
     ],
     "diagram_link": "Evaluation loop"

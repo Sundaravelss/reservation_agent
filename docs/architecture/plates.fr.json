@@ -3,7 +3,7 @@
     "id": "systeme",
     "tab": "Composants",
     "title": "Les composants et leurs frontières",
-    "summary": "Deux entrées distinctes. Le chat FastAPI utilise le graphe de dossier local. Sur AWS, Terraform décrit une qualification ponctuelle de texte ou de courriel, à vérifier dans un compte autorisé.",
+    "summary": "Le chat authentifié direct et la qualification ponctuelle partagent la logique métier. Checkpoints hébergés, ECR et validation Graph sont implémentés et testés localement ; la recette cloud est distincte.",
     "height": 495,
     "nodes": [
       {
@@ -12,11 +12,11 @@
         "y": 50,
         "kind": "data",
         "status": "Partiel",
-        "name": "Chat client local",
-        "line1": "FastAPI · chat bilingue",
-        "line2": "Messages, choix et revue",
-        "detail": "Le navigateur local appelle les routes de dossier FastAPI. Le client écrit ou choisit une prochaine réplique. Le commercial approuve, modifie ou refuse un brouillon séparément. Ces interfaces locales ne fournissent pas l’identité de production.",
-        "source": "demo/local_api.py · demo/local_flow.py",
+        "name": "Chat authentifié",
+        "line1": "Session navigateur signée",
+        "line2": "Messages, choix et validation",
+        "detail": "L’API locale permet chat et revue. Lambda hébergée authentifie et appelle AgentCore directement ; la propriété refuse les accès entre sessions.",
+        "source": "demo/web_proxy.py · demo/local_api.py",
         "w": 239,
         "h": 87
       },
@@ -26,10 +26,10 @@
         "y": 50,
         "kind": "data",
         "status": "Partiel",
-        "name": "Entrée cloud",
-        "line1": "Texte ou identifiant Graph",
+        "name": "Entrée qualification cloud",
+        "line1": "Texte ou ID message Graph",
         "line2": "Lecture Graph si configurée",
-        "detail": "L’état Source du workflow Express accepte du texte synthétique ou un identifiant de message. La Lambda configurée charge le secret de la boîte autorisée et lit l’objet et le corps du message. Sans secret, cette branche échoue explicitement. Les notifications et les envois Graph restent à intégrer.",
+        "detail": "Express accepte texte ou identifiant autorisé. Réception automatique FIFO/Pipes reportée.",
         "source": "infra/flow.tf · demo/worker.py",
         "w": 239,
         "h": 87
@@ -43,7 +43,7 @@
         "name": "Qualification Express",
         "line1": "Step Functions → Lambda",
         "line2": "Endpoint AgentCore LIVE",
-        "detail": "Le texte arrive directement à Qualify. Un identifiant passe d’abord par ReadGraph. Lambda transmet le texte au runtime dans une nouvelle session. LIVE désigne l’endpoint configuré. Ce parcours n’exécute ni le chat local, ni sa revue, ni ses suggestions.",
+        "detail": "La qualification utilise un endpoint dédié. Le chat synchrone et son contrôle commercial sont distincts.",
         "source": "infra/flow.tf · demo/worker.py",
         "w": 239,
         "h": 87
@@ -54,11 +54,11 @@
         "y": 50,
         "kind": "agent",
         "status": "Partiel",
-        "name": "Graphe de dossier local",
-        "line1": "LangGraph · SQLite",
-        "line2": "Simulateur runtime facultatif",
-        "detail": "L’API locale reprend le fil par identifiant de dossier. L’archive du runtime propose aussi une opération demo_case sur activation, avec SQLite propre à la session. Ses actions sont plus limitées que celles de l’API locale. L’exécution hébergée et la persistance partagée restent à vérifier.",
-        "source": "demo/local_graph.py · demo/runtime.py · scripts/package_runtime.sh",
+        "name": "Graphe AgentCore",
+        "line1": "LangGraph · interruption",
+        "line2": "Runtime ECR ARM64",
+        "detail": "SQLite local et adaptateur hébergé durable partagent les règles. Images testées localement ; vérifier le digest et la recette cloud.",
+        "source": "demo/runtime.py · docker/runtime.Dockerfile",
         "w": 239,
         "h": 87
       },
@@ -69,10 +69,10 @@
         "kind": "model",
         "status": "Partiel",
         "name": "Modèles de langage",
-        "line1": "Qualification ou conciergerie",
-        "line2": "Interpréter, rédiger, suggérer",
-        "detail": "La qualification utilise la simulation, Claude direct ou Bedrock. En conciergerie locale, Claude interprète la demande, rédige à partir des faits fournis et propose des messages pour le client. Le code contrôle les tarifs et les engagements. Un échec du modèle peut donner un brouillon hors ligne ou une liste de suggestions vide.",
-        "source": "demo/agent.py · demo/concierge_model.py",
+        "line1": "Claude ou Bedrock qualification",
+        "line2": "Suggestions à la demande",
+        "detail": "Claude direct évalué. Les suggestions facultatives ne bloquent pas la réponse. Modération, ancrage et règles applicatives contrôlent le texte généré.",
+        "source": "demo/concierge_model.py · src/meetings_agent/guardrails.py",
         "w": 239,
         "h": 87
       },
@@ -83,10 +83,10 @@
         "kind": "guard",
         "status": "Partiel",
         "name": "Inventaire et envoi",
-        "line1": "Catalogue hôtelier synthétique",
-        "line2": "Boîte SQLite · envoi simulé",
-        "detail": "L’inventaire recherche des salles dans le périmètre autorisé. Le concierge utilise des offres hôtelières fictives. L’envoi crée une sortie locale dédupliquée. Graph intervient en lecture à l’entrée du parcours cloud. Envoi Graph, réservation PMS, Gateway et autorisations liées à l’identité restent à intégrer.",
-        "source": "demo/local_graph.py · demo/local_flow.py · src/meetings_agent/inventory.py",
+        "line1": "Catalogue hôtelier fictif",
+        "line2": "Soumission Graph validée",
+        "detail": "L’inventaire local est fictif. Les règles contrôlent périmètre, révision et destinataire. L’accord est enregistré avant soumission ; registre anti-doublon et vérification des envois incertains. Recette boîte réelle indispensable.",
+        "source": "src/meetings_agent/email_delivery.py · demo/chat_actions.py",
         "w": 239,
         "h": 87
       },
@@ -97,10 +97,10 @@
         "kind": "agent",
         "status": "Partiel",
         "name": "État et registre métier",
-        "line1": "Checkpoint · dossier · révision",
-        "line2": "Historique, options et envois",
-        "detail": "Le checkpoint SQLite conserve faits, échanges récents, propositions pour le client et revue en attente. Le registre conserve les identifiants entrants et déduplique les envois. Un choix doit correspondre à la révision et au texte proposés. La persistance partagée et l’isolation cloud restent à intégrer.",
-        "source": "demo/local_flow.py · docs/conception/MEMOIRE.md",
+        "line1": "DynamoDB · propriétaire",
+        "line2": "Checkpoint, verrou et envoi",
+        "detail": "Instantanés hébergés préservent les checkpoints LangGraph SQLite par dossier, verrou conditionnel, révision et rejeu. SQLite local conservé ; pas d’accès entre sessions ni d’appel modèle unique garanti.",
+        "source": "infra/case_state.tf · src/meetings_agent/case_state.py",
         "w": 239,
         "h": 87
       },
@@ -125,10 +125,10 @@
         "kind": "observe",
         "status": "Partiel",
         "name": "Observabilité des décisions",
-        "line1": "OpenTelemetry → Langfuse",
-        "line2": "CloudWatch et évaluations AWS en cible",
-        "detail": "Les spans décrivent requêtes, inventaire, décisions et générations. Le dashboard Langfuse a reçu des traces et scores synthétiques. Le pilote corrélera aussi les événements d’entrée, validations et effets Graph par des identifiants opaques, avec accès et rétention définis.",
-        "source": "src/meetings_agent/telemetry.py · docs/observabilite/LANGFUSE.md · docs/observabilite/AWS.md",
+        "line1": "OTel → AWS et Langfuse",
+        "line2": "Appels expurgés, octets et scores",
+        "detail": "44 spans/scores de fixtures puis 9 spans réels et deux scores acceptés. ADOT et alarmes CloudWatch implémentés ; vérifier traces AWS et alarmes du compte cible.",
+        "source": "src/meetings_agent/telemetry.py · infra/alarms.tf",
         "w": 1175,
         "h": 85
       }
@@ -235,16 +235,16 @@
     ],
     "notes": [
       [
-        "Isolation",
-        "La cible associe tenant, dossier et acteur vérifié avant tout accès à l’inventaire, au checkpoint ou aux préférences."
+        "Interfaces",
+        "Chat direct ; qualification ponctuelle Express. Deux images ARM64 testées localement utilisent ECR après livraison."
       ],
       [
-        "Concurrence",
-        "Les dossiers distincts peuvent avancer en parallèle. Une écriture conditionnelle sur la révision protège deux décisions concurrentes."
+        "État durable",
+        "Checkpoints par dossier, propriétaire, verrou et envois distincts des préférences futures."
       ],
       [
-        "Périmètre exercé",
-        "Dialogue, inventaire fictif, validation, boîte locale et traces synthétiques ont été testés. Les services cibles demandent une validation sur AWS et Microsoft 365."
+        "Contrôles et effets",
+        "Modération et ancrage versionnés implémentés. Raisonnement optionnel. Tests Graph et garde-fous AWS distincts."
       ]
     ],
     "legend": [
@@ -266,7 +266,7 @@
     "id": "parcours",
     "tab": "Flux de décision",
     "title": "Du message à la réponse autorisée",
-    "summary": "Parcours local du concierge. Le statut décide de la revue ou de la sortie simulée. Les suggestions proposent le prochain message du client.",
+    "summary": "Le concierge qualifie la demande, vérifie les preuves et prépare la réponse. La validation dépend de la révision ; les suggestions restent hors du chemin principal.",
     "height": 530,
     "nodes": [
       {
@@ -304,10 +304,10 @@
         "kind": "guard",
         "status": "Exercé",
         "name": "Rédiger la réponse",
-        "line1": "Faits et données du catalogue",
-        "line2": "Branche selon le statut",
-        "detail": "En mode concierge, compose demande à Claude de formuler la réponse. Le code vérifie tarifs, équipements et engagements. En cas d’échec, il utilise le brouillon étayé ou une clarification. Le statut du dossier détermine la revue ou l’envoi. Le modèle ne peut pas approuver.",
-        "source": "demo/local_graph.py · demo/concierge_model.py",
+        "line1": "Faits fiables et inventaire",
+        "line2": "Modération et ancrage",
+        "detail": "Vérifications applicatives contre tarifs sans preuve et engagements interdits. Le chat hébergé exige modération Bedrock et ancrage contextualisé versionnés ; raisonnement automatisé optionnel.",
+        "source": "demo/concierge_model.py · src/meetings_agent/guardrails.py · src/meetings_agent/grounding.py",
         "w": 239,
         "h": 87
       },
@@ -332,10 +332,10 @@
         "kind": "model",
         "status": "Exercé",
         "name": "Suggérer des répliques",
-        "line1": "Facultatif · 2 à 3 choix",
-        "line2": "Ni réservation ni validation",
-        "detail": "L’endpoint local de suggestions ou un tour automatique livré peut entrer dans suggest. Claude propose deux ou trois messages distincts pour le client, contrôlés puis mémorisés. En cas d’échec, la liste est vide. Une revue suspendue masque les choix. Seule la sélection crée un nouveau message.",
-        "source": "demo/concierge_model.py · demo/local_api.py · tests/unit/test_concierge_suggestions.py",
+        "line1": "Facultatif · à la demande",
+        "line2": "Ne bloque pas la réponse",
+        "detail": "Deux ou trois choix sur demande après réponse principale. Instantané privé ; résultat rejeté si une autre révision a avancé.",
+        "source": "demo/local_graph.py · demo/web/chat.js",
         "w": 239,
         "h": 87
       },
@@ -373,11 +373,11 @@
         "y": 232,
         "kind": "data",
         "status": "Partiel",
-        "name": "Écrire la sortie locale",
-        "line1": "Un reçu par envoi",
-        "line2": "Mémoriser le dialogue récent",
-        "detail": "Le nœud dispatch inscrit le brouillon autorisé dans la boîte locale et actualise l’historique. Une approbation termine le graphe. Les autres tours livrés enchaînent sur suggest. L’envoi Graph réel, la vérification des destinataires et le rapprochement des issues incertaines restent à réaliser.",
-        "source": "demo/local_graph.py · demo/local_flow.py",
+        "name": "Enregistrer et soumettre",
+        "line1": "Révision et texte validés",
+        "line2": "Graph ou boîte simulée",
+        "detail": "Le mode local enregistre une sortie simulée. L’envoi confirmé accepte une adresse autorisée et persiste la validation avant soumission Graph. Pas de second envoi logique ; vérifier les issues incertaines. Simulation ne prouve pas la livraison.",
+        "source": "demo/chat_actions.py · src/meetings_agent/email_delivery.py",
         "w": 239,
         "h": 87
       },
@@ -442,7 +442,7 @@
         "from": "send",
         "to": "filters",
         "path": "M1087 319V332H151V324",
-        "label": "après un tour automatique",
+        "label": "à la demande",
         "x": 463,
         "y": 329,
         "dashed": true
@@ -538,16 +538,16 @@
     ],
     "notes": [
       [
-        "Avant la lecture",
-        "Le système cible vérifie l’accès à l’hôtel et au dossier. Les courriels restent des données non fiables. Les filtres Bedrock Guardrails sont une intégration envisagée."
+        "Avant génération",
+        "Le code contrôle le propriétaire du dossier et le périmètre hôtelier. La modération obligatoire du chat hébergé filtre les entrées séparément."
       ],
       [
-        "Avant un engagement",
-        "Un accord humain autorise le contenu relu. Une confirmation de réservation exige aussi un retour transactionnel du PMS avec une référence vérifiable."
+        "Avant un effet externe",
+        "Révision, commercial et adresse autorisée doivent être valides. Ancrage et modération en sortie sont indépendants. Une réservation PMS exige une intégration transactionnelle distincte."
       ],
       [
-        "Après la soumission",
-        "Le registre conserve décision, révision et reçu. Une réponse client ou une clôture annule l’éligibilité de la relance prévue."
+        "Après validation",
+        "Enregistrer le brouillon relu avant soumission Graph puis le statut accepté ou incertain. Les tests locaux simulent Graph. Un nouveau message invalide une ancienne relance."
       ]
     ],
     "legend": [
@@ -662,11 +662,11 @@
         "y": 384,
         "kind": "guard",
         "status": "Partiel",
-        "name": "Évaluer hors ligne",
+        "name": "Évaluer avant livraison",
         "line1": "pytest · corpus FR/EN",
-        "line2": "Référence contre candidat",
-        "detail": "Rejouer les deux versions sur les mêmes cas et répéter les scénarios sensibles. Contrôler les erreurs critiques, examiner les résultats par langue et conserver le rapport. Le lot comparatif de qualification est défini dans le dépôt. La promotion exige un verdict favorable.",
-        "source": "evals/qualification_gate.py · tests/live/test_prompt_regression.py",
+        "line2": "Comparaison appariée réelle",
+        "detail": "244 tests locaux et 5 sous-tests, 10 cas Terraform simulés, 22/22 tours réels et 8/8 comparaisons de qualification dans les preuves. Résultats liés à la version évaluée.",
+        "source": "evals/qualification_gate.py · evals/conversation_gate.py",
         "w": 239,
         "h": 87
       },
@@ -677,10 +677,10 @@
         "kind": "agent",
         "status": "Partiel",
         "name": "Promouvoir la version",
-        "line1": "Artefact et modèle identifiés",
+        "line1": "Digest ECR et tests modèle",
         "line2": "STAGING → LIVE ou retour",
-        "detail": "Le workflow GitHub Actions décrit l’évaluation du candidat, le test de l’endpoint de staging et la promotion de la même version. Une défaillance du contrôle LIVE déclenche la restauration prévue. L’exécution hébergée reste à valider.",
-        "source": "scripts/release_runtime.py · .github/workflows/release.yml",
+        "detail": "Construire et tester les deux images ARM64. Qualification STAGING puis LIVE avec retour arrière. Lambda image en parallèle du ZIP jusqu’à vérification.",
+        "source": "scripts/release_runtime.py · scripts/release_chat.py",
         "w": 239,
         "h": 87
       },

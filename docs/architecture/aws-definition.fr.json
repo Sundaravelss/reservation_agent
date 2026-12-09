@@ -1,163 +1,203 @@
 {
   "id": "aws",
-  "title": "Architecture AWS de qualification",
-  "summary": "Le chat authentifié appelle directement AgentCore. Express peut qualifier un courriel Outlook à partir de son identifiant. La réception automatique via SQS FIFO et EventBridge Pipes reste à intégrer.",
+  "title": "Architecture AWS : implémentation et cible",
+  "summary": "Le chat direct, la qualification ponctuelle et les composants locaux validés sont distingués de la réception Outlook FIFO/Pipes reportée. Les traits pleins montrent des interfaces implémentées, non une recette cloud acquise.",
   "nodes": [
     {
       "id": "browser",
-      "name": "Chat",
-      "line1": "Saisir une demande",
-      "line2": "Conserver l’ID du dossier",
-      "detail": "Soumettre le message pour un dossier autorisé et afficher la réponse directe. En cas de saturation temporaire, réessayer avec le même identifiant d’événement.",
-      "status": "Architecture cible",
+      "name": "Chat navigateur",
+      "line1": "Session signée",
+      "line2": "Réponse directe",
+      "detail": "L’identifiant stable d’événement protège le rejeu ; l’accès entre sessions est refusé. Les suggestions ne retardent pas la réponse.",
+      "status": "Testé localement",
       "source": "demo/web_proxy.py",
-      "line3": "Afficher le résultat"
+      "line3": "Suggestions à la demande"
     },
     {
       "id": "graph",
       "name": "Microsoft Graph · réception",
-      "line1": "Surveiller la boîte",
-      "line2": "Signaler le nouvel e-mail",
-      "detail": "Notification Outlook · Résoudre l’ID de conversation",
-      "status": "Architecture cible",
+      "line1": "Notification de boîte",
+      "line2": "ID message immuable",
+      "detail": "Phase 5 : abonnement autorisé, challenge/clientState et association au dossier avant le groupement FIFO.",
+      "status": "Prévu · phase 5",
       "source": "demo/graph_intake.py",
-      "line3": "Identifier la conversation"
+      "line3": "Identité conversation"
     },
     {
       "id": "proxy",
-      "name": "Lambda de réception",
-      "line1": "Vérifier identité et dossier",
-      "line2": "Transmettre le chat en direct",
-      "detail": "Le chat renvoie la réponse du dossier à l’appelant authentifié. La route Outlook valide la notification et acquitte sa réception après acceptation durable.",
-      "status": "Architecture cible",
+      "name": "Lambda web",
+      "line1": "Connexion et droits",
+      "line2": "Appel chat direct",
+      "detail": "Chat direct en synchrone. La nouvelle Lambda image sera déployée en parallèle du ZIP jusqu’à sa recette.",
+      "status": "Existant · à revérifier",
       "source": "demo/web_proxy.py",
-      "line3": "Mettre les e-mails en file"
+      "line3": "Réception future"
     },
     {
       "id": "queue",
       "name": "Amazon SQS FIFO",
-      "line1": "Mettre les e-mails en file",
-      "line2": "Ordonner par dossier",
-      "detail": "EventBridge Pipes transmet chaque événement à un workflow Step Functions Express synchrone.",
-      "status": "Architecture cible",
+      "line1": "Absorber les courriels",
+      "line2": "Grouper par dossier",
+      "detail": "Le chemin FIFO/Pipes est reporté. Pas de consommateur FIFO actif ni de garantie d’appel unique.",
+      "status": "Prévu · phase 5",
       "source": "infra/chat-web/template.yaml",
-      "line3": "Relivrer en cas d’échec"
+      "line3": "Tests reprise et DLQ"
     },
     {
       "id": "flow",
       "name": "Step Functions Express",
-      "line1": "Lire le message Outlook",
-      "line2": "Réessayer la lecture si limitée",
-      "detail": "Pour un e-mail en file, lire le message autorisé et reprendre une lecture en échec avant d’appeler l’agent commun. En cas d’erreur temporaire d’écriture, reprendre avec le résultat existant dans la même exécution.",
-      "status": "Architecture cible",
+      "line1": "Texte / ID courriel Graph",
+      "line2": "Invocation worker Lambda",
+      "detail": "La qualification ponctuelle existante invoque le runtime dédié. Le parcours Pipes synchrone proposé traitera séparément les événements de dossier.",
+      "status": "Existant · à revérifier",
       "source": "infra/flow.tf",
-      "line3": "Appeler l’agent et enregistrer"
+      "line3": "Réception future"
     },
     {
       "id": "runtime",
       "name": "AgentCore / LangGraph",
-      "line1": "Qualifier la demande",
-      "line2": "Limiter les appels simultanés",
-      "detail": "Pour le chat, l’agent répond directement via Lambda. Pour les e-mails, il renvoie le brouillon à Express, qui enregistre la version à valider.",
-      "status": "Architecture cible",
+      "line1": "Chat ou qualification",
+      "line2": "Brouillon / interruption",
+      "detail": "Les runtimes qualification et chat partagent la logique métier. La réponse principale précède les suggestions facultatives.",
+      "status": "Testé localement",
       "source": "demo/chat_actions.py",
-      "line3": "Rédiger un brouillon"
+      "line3": "Appels modèle + contrôles"
     },
     {
       "id": "store",
       "name": "DynamoDB",
-      "line1": "Suivre la demande",
-      "line2": "Sauver brouillon et révision",
-      "detail": "Révision et résultat par demande · Déduplication et validation",
-      "status": "Architecture cible",
-      "source": "infra/chat_delivery.tf",
-      "line3": "Identifier les doublons"
+      "line1": "Checkpoint dossier",
+      "line2": "Propriétaire, verrou",
+      "detail": "Instantanés compressés des checkpoints par dossier, propriété et verrous conditionnels ; registre Graph distinct. État de réception Outlook reporté.",
+      "status": "Testé localement",
+      "source": "infra/case_state.tf",
+      "line3": "Registre d’envoi"
     },
     {
       "id": "review",
-      "name": "Validation par l’hôtelier",
-      "line1": "Relire ou modifier le brouillon",
-      "line2": "Valider destinataire et version",
-      "line3": "Refuser pour annuler l’envoi",
-      "detail": "Relire ou modifier le brouillon · Valider destinataire et version · Refuser pour annuler l’envoi",
+      "name": "Validation humaine",
+      "line1": "Relire / modifier",
+      "line2": "Saisir adresse autorisée",
+      "line3": "Confirmer la révision",
+      "detail": "Interface validée localement avec Graph simulé ; le refus n’envoie rien, une révision périmée est rejetée.",
       "source": "demo/chat_actions.py",
-      "status": "Architecture cible"
+      "status": "Testé localement"
     },
     {
       "id": "delivery",
       "name": "Microsoft Graph · envoi",
-      "line1": "Envoyer le suivi validé",
-      "line2": "Enregistrer le statut",
-      "line3": "Vérifier tout envoi incertain",
-      "detail": "La validation déclenche l’envoi du courriel de suivi via Microsoft Graph et enregistre le statut de soumission.",
+      "line1": "Courriel validé seulement",
+      "line2": "Statut de soumission",
+      "line3": "Vérifier envoi incertain",
+      "detail": "Envoi et registre implémentés. Soumission réelle nécessite une boîte et une adresse autorisées. HTTP 202 ne garantit pas réception.",
       "source": "src/meetings_agent/email_delivery.py",
-      "status": "Architecture cible"
+      "status": "Testé localement"
     },
     {
       "id": "secrets",
       "name": "AWS Secrets Manager",
-      "line1": "Garder les accès à la boîte",
-      "line2": "Protéger le secret du webhook",
-      "detail": "Identifiants Graph, webhook et modèle · Accès limité par rôle IAM",
-      "status": "Architecture cible",
+      "line1": "Clés du modèle",
+      "line2": "Clé de signature session",
+      "detail": "Rôles limités aux secrets nécessaires ; aucune valeur dans les images ni traces.",
+      "status": "Existant · à revérifier",
       "source": "infra/chat-web/template.yaml",
-      "line3": "Fournir la clé du modèle"
+      "line3": "Identifiants Graph"
     },
     {
       "id": "ecr",
       "name": "Amazon ECR",
-      "line1": "Stocker les images",
-      "line2": "Déployer par empreinte",
-      "detail": "Stocker les images · Déployer par empreinte · Conserver la version précédente",
-      "status": "Architecture cible",
-      "source": "docs/preparation/AWS-demo-revised-implementation-plan.md",
-      "line3": "Conserver la version précédente"
+      "line1": "Images ARM64 privées",
+      "line2": "Épingler le digest SHA-256",
+      "detail": "Deux images construites et testées localement. Registre et déploiement à vérifier séparément. S3 reste pour état Terraform et anciens ZIP. Les deux dépôts privés sont créés à Stockholm ; le digest déployé reste à vérifier.",
+      "status": "Dépôts créés · à déployer",
+      "source": "scripts/build_images.sh",
+      "line3": "Conserver le retour arrière"
     },
     {
       "id": "logs",
       "name": "Amazon CloudWatch",
-      "line1": "Suivre l’âge en file",
-      "line2": "Mesurer le délai de réponse",
-      "detail": "Âge en file, échecs de traitement · Latence, limitations et usage de jetons",
-      "status": "Architecture cible",
-      "source": "infra/flow.tf",
-      "line3": "Alerter sur les échecs"
+      "line1": "Erreurs / délais Express",
+      "line2": "Erreurs / limites Lambda",
+      "detail": "Alarmes Terraform ; recette cloud et destination d’alerte à vérifier. Les métriques FIFO/Pipes attendent la phase 5.",
+      "status": "Implémenté · à déployer",
+      "source": "infra/alarms.tf",
+      "line3": "File en phase 5"
     },
     {
       "id": "agentobs",
       "name": "AgentCore Observability",
-      "line1": "Examiner les sessions",
-      "line2": "Tracer les appels lents",
-      "line3": "Repérer les spans en erreur",
-      "detail": "Examiner les sessions · Tracer les appels lents · Repérer les spans en erreur",
+      "line1": "Spans applicatifs ADOT",
+      "line2": "Traces du runtime",
+      "line3": "Vérifier dans le compte",
+      "detail": "Lanceur ADOT et traces expurgées configurés. Vérifier les traces AWS applicatives après déploiement.",
       "source": "docs/observabilite/AWS.md",
-      "status": "Architecture cible"
+      "status": "Implémenté · à déployer"
     },
     {
       "id": "langfuse",
       "name": "Langfuse",
-      "line1": "Tracer modèle et outils",
-      "line2": "Suivre jetons et latence",
-      "line3": "Évaluer les décisions",
-      "detail": "Tracer modèle et outils · Suivre jetons et latence · Évaluer les décisions",
+      "line1": "Appels modèle et latence",
+      "line2": "Tokens et taille du payload",
+      "line3": "Scores liés aux traces",
+      "detail": "44 spans et scores de jeux de tests, puis 9 spans du modèle réel et 2 scores synthétiques acceptés. Pas de contenu brut.",
       "source": "docs/observabilite/LANGFUSE.md",
-      "status": "Architecture cible"
+      "status": "Vérifié sur service"
+    },
+    {
+      "id": "guardrails",
+      "name": "Bedrock Guardrails",
+      "line1": "Modération + ancrage",
+      "line2": "Versions numériques",
+      "line3": "Raisonnement facultatif",
+      "detail": "Modération Standard et ancrage Classic indépendants via ApplyGuardrail, y compris Claude direct. Raisonnement automatisé facultatif ; valider le comportement réel et les faux blocages. Les deux garde-fous versionnés sont créés dans le compte de déploiement.",
+      "status": "Créé · recette restante",
+      "source": "infra/guardrails-setup.md"
+    },
+    {
+      "id": "model",
+      "name": "Fournisseur modèle",
+      "line1": "API Claude directe",
+      "line2": "Qualification Bedrock possible",
+      "line3": "Secrets et compteurs",
+      "detail": "Claude direct évalué localement ; qualification également sur Bedrock. Les suggestions sont hors du chemin critique.",
+      "status": "Testé localement",
+      "source": "demo/concierge_model.py"
     }
   ],
   "notes": [
     [
-      "Implémentation actuelle",
-      "Le chat appelle le traitement du dossier de façon synchrone. Si une boîte est configurée, Express peut demander à Lambda de lire un message par identifiant puis de transmettre son contenu à AgentCore. La file FIFO et le raccordement à Pipes illustrent le déclenchement de ce workflow à la réception d’un courriel."
+      "Périmètre des preuves",
+      "Les traits pleins représentent les interfaces implémentées, sans présumer une recette AWS. L’ancien stack ZIP existe ; la nouvelle version ECR doit être vérifiée. ECR et les deux garde-fous versionnés sont créés dans le compte cible."
     ],
     [
-      "Après validation",
-      "La validation déclenche l’envoi du courriel de suivi via Microsoft Graph et enregistre le statut de soumission."
+      "Garde-fous et validation",
+      "Modération et ancrage requis pour chat hébergé ; raisonnement automatisé facultatif. Autorisation applicative, révision et adresse font autorité."
+    ],
+    [
+      "Phase 5",
+      "FIFO/Pipes et réception automatique reportés. La qualification par ID reste séparée. Un test simulé Graph ne prouve pas l’envoi réel."
     ]
   ],
   "legend": [
     [
-      "Architecture cible",
-      "Le chat authentifié appelle directement AgentCore. Express peut qualifier un courriel Outlook à partir de son identifiant. La réception automatique via SQS FIFO et EventBridge Pipes reste à intégrer."
+      "Testé localement",
+      "tests locaux ou conteneurs"
+    ],
+    [
+      "Existant · à revérifier",
+      "ressource existante, nouvelle version à vérifier"
+    ],
+    [
+      "Implémenté · à déployer",
+      "code prêt, recette cloud restante"
+    ],
+    [
+      "Prévu · phase 5",
+      "chemin futur en pointillés"
+    ],
+    [
+      "Vérifié sur service",
+      "service externe testé"
     ]
   ],
   "captions": {
@@ -168,12 +208,15 @@
     "direct": "appel HTTPS direct",
     "worker": "appel",
     "runtime": "LIVE",
-    "model": "variante",
+    "model": "Appeler le modèle",
     "eyebrow": "DEMANDES DE RÉUNION",
-    "invoke": "Appeler le dossier",
-    "draft": "Brouillon e-mail à valider",
-    "approved": "Validé",
-    "save": "Enregistrer la version",
-    "direct_chat": "Chat · requête / réponse directe"
+    "invoke": "Qualifier",
+    "draft": "Brouillon à valider",
+    "approved": "Valider / envoyer",
+    "save": "État futur",
+    "direct_chat": "Requête / réponse directe",
+    "checkpoint": "Checkpoint dossier",
+    "legend": "Pleins : interfaces implémentées   ·   Pointillés : future réception   ·   Statuts : preuves",
+    "guard": "Filtrer le contenu"
   }
 }

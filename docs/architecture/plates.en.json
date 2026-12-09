@@ -3,7 +3,7 @@
     "id": "systeme",
     "tab": "Components",
     "title": "Components and system boundaries",
-    "summary": "Two independent entry points. FastAPI chat uses the local case graph. Terraform defines a one-shot AWS qualification path for text or email, pending verification in an authorized account.",
+    "summary": "Direct authenticated chat and independent one-shot qualification share domain logic. New hosted case checkpoints, ECR packaging and Graph approval are implemented and locally tested; cloud acceptance remains separate.",
     "height": 495,
     "nodes": [
       {
@@ -12,11 +12,11 @@
         "y": 50,
         "kind": "data",
         "status": "Partial",
-        "name": "Local guest chat",
-        "line1": "FastAPI · bilingual chat",
+        "name": "Authenticated chat",
+        "line1": "Signed browser session",
         "line2": "Messages, options and review",
-        "detail": "The local browser talks to FastAPI case endpoints. Guests enter a message or select an offered next turn. Staff approve, edit or refuse a draft separately. These local interfaces do not provide production identity.",
-        "source": "demo/local_api.py · demo/local_flow.py",
+        "detail": "The local API supports chat and review. Hosted Lambda authenticates and forwards directly to AgentCore; owner-bound state rejects cross-session access.",
+        "source": "demo/web_proxy.py · demo/local_api.py",
         "w": 239,
         "h": 87
       },
@@ -28,8 +28,8 @@
         "status": "Partial",
         "name": "Cloud qualification input",
         "line1": "Text or Graph message ID",
-        "line2": "Graph read only, if configured",
-        "detail": "The Express Source choice accepts synthetic text or a message ID. A configured Lambda loads a scoped mailbox credential and reads the subject and body by ID. With no Graph secret, the message-ID branch fails explicitly. Webhook ingestion and outbound Graph mail remain planned.",
+        "line2": "Graph read if configured",
+        "detail": "Express accepts text or an authorised message ID. Automatic incoming mail through FIFO/Pipes is deferred.",
         "source": "infra/flow.tf · demo/worker.py",
         "w": 239,
         "h": 87
@@ -43,7 +43,7 @@
         "name": "Express qualification",
         "line1": "Step Functions → Lambda",
         "line2": "AgentCore endpoint LIVE",
-        "detail": "Text goes directly to Qualify. Message IDs go through ReadGraph first. Lambda sends only the resulting message to the runtime with a new session ID. LIVE names the configured endpoint. This path does not run the local case UI, approval workflow or suggestions.",
+        "detail": "Qualification uses a dedicated AgentCore endpoint. It is separate from synchronous chat and its reviewer workflow.",
         "source": "infra/flow.tf · demo/worker.py",
         "w": 239,
         "h": 87
@@ -54,11 +54,11 @@
         "y": 50,
         "kind": "agent",
         "status": "Partial",
-        "name": "Local case graph",
-        "line1": "LangGraph · SQLite",
-        "line2": "Optional runtime simulator",
-        "detail": "The local API resumes the same thread by case ID. The direct-code archive also offers an opt-in demo_case operation with a session-local SQLite file. The cloud operation exposes a narrower action set than the local API. Hosted behavior and shared persistence require validation.",
-        "source": "demo/local_graph.py · demo/runtime.py · scripts/package_runtime.sh",
+        "name": "AgentCore case graph",
+        "line1": "LangGraph · interrupt",
+        "line2": "ECR ARM64 runtime",
+        "detail": "Local SQLite and new durable hosted case adapters share business logic. ECR images built locally; verify deployed digest and smoke.",
+        "source": "demo/runtime.py · docker/runtime.Dockerfile",
         "w": 239,
         "h": 87
       },
@@ -69,10 +69,10 @@
         "kind": "model",
         "status": "Partial",
         "name": "Language models",
-        "line1": "Qualification or concierge",
-        "line2": "Interpret, compose, suggest",
-        "detail": "Qualification supports simulation, direct Claude or Bedrock. In local concierge mode, Claude interprets the guest turn, drafts from supplied facts and proposes next guest messages. Local checks reject unsupported rates and commitments. A failed model call can fall back to an offline draft or empty suggestions.",
-        "source": "demo/agent.py · demo/concierge_model.py",
+        "line1": "Claude or qualification Bedrock",
+        "line2": "Suggestions on request",
+        "detail": "Direct Claude mode is evaluated. Optional suggestion generation does not block the main answer. Independent moderation, grounding and application policy guard generated content.",
+        "source": "demo/concierge_model.py · src/meetings_agent/guardrails.py",
         "w": 239,
         "h": 87
       },
@@ -84,9 +84,9 @@
         "status": "Partial",
         "name": "Inventory and dispatch",
         "line1": "Synthetic hotel catalogue",
-        "line2": "SQLite outbox · no Graph send",
-        "detail": "Local inventory supplies scoped meeting-room availability and the concierge uses synthetic hotel offers. Dispatch writes a deduplicated local record. Graph reads belong to the initial cloud input branch. Outbound Graph, PMS booking, Gateway and identity-backed tool authorization are future integrations.",
-        "source": "demo/local_graph.py · demo/local_flow.py · src/meetings_agent/inventory.py",
+        "line2": "Approved Graph submission",
+        "detail": "Local inventory is fictional. Application rules validate scope, revision and allowed recipient. The sender persists approval before Graph submission and records acceptance, duplicates and uncertain outcomes. Live mailbox acceptance must be verified.",
+        "source": "src/meetings_agent/email_delivery.py · demo/chat_actions.py",
         "w": 239,
         "h": 87
       },
@@ -97,10 +97,10 @@
         "kind": "agent",
         "status": "Partial",
         "name": "State and case ledger",
-        "line1": "Checkpoint · case · revision",
-        "line2": "History, options and outbox",
-        "detail": "The SQLite checkpointer stores case facts, recent dialogue, offered guest messages and pending review. The case ledger records inbound event IDs and deduplicated dispatches. Selections must match the current revision and offered text. Shared cloud persistence and tenant isolation remain planned.",
-        "source": "demo/local_flow.py · docs/conception/MEMOIRE.md",
+        "line1": "DynamoDB · owner · lease",
+        "line2": "Checkpoint and delivery",
+        "detail": "Hosted snapshots preserve SQLite LangGraph checkpoints per case, conditional lease, version and replay protections. Local mode retains SQLite. No cross-session case access, no claim of exactly-once provider calls.",
+        "source": "infra/case_state.tf · src/meetings_agent/case_state.py",
         "w": 239,
         "h": 87
       },
@@ -125,10 +125,10 @@
         "kind": "observe",
         "status": "Partial",
         "name": "Decision observability",
-        "line1": "OpenTelemetry → Langfuse",
-        "line2": "AWS telemetry and evaluations planned",
-        "detail": "Spans record requests, inventory reads, decisions and generations. Langfuse has received synthetic traces and scores. The proposed pilot links intake, approvals and Graph effects using opaque IDs, access controls and defined retention.",
-        "source": "src/meetings_agent/telemetry.py · docs/observabilite/LANGFUSE.md · docs/observabilite/AWS.md",
+        "line1": "OTel → AWS and Langfuse",
+        "line2": "Redacted calls, bytes, tokens, scores",
+        "detail": "Local evidence includes 44 fixture spans/scores plus 9 live-model spans and two scores. ADOT and CloudWatch alarms implemented; verify application telemetry and alarm state in target AWS.",
+        "source": "src/meetings_agent/telemetry.py · infra/alarms.tf",
         "w": 1175,
         "h": 85
       }
@@ -235,16 +235,16 @@
     ],
     "notes": [
       [
-        "Isolation",
-        "The target checks tenant, case and verified actor before granting access to inventory, checkpoints or preferences."
+        "Current interface",
+        "Interactive chat is direct; one-shot qualification runs in Express. Two locally verified ARM64 images use ECR after deployment."
       ],
       [
-        "Concurrency",
-        "Separate cases can progress in parallel. A conditional revision check protects against concurrent decisions."
+        "Durable case state",
+        "Per-case checkpoints, owner, lease and delivery ledger are separate from proposed cross-case preferences."
       ],
       [
-        "Tested scope",
-        "Tests cover conversation, synthetic inventory, approval, local outbox and synthetic traces. Target services require verification on AWS and Microsoft 365."
+        "Safety and external effects",
+        "Versioned moderation and grounding policies are implemented. Reasoning is optional. Real Graph acceptance and cloud guardrail smoke are separate gates."
       ]
     ],
     "legend": [
@@ -266,7 +266,7 @@
     "id": "parcours",
     "tab": "Decision flow",
     "title": "From message to authorized reply",
-    "summary": "The local concierge updates a case per turn. Its status controls review or simulated dispatch. Suggestions propose the guest’s next message.",
+    "summary": "A concierge turn qualifies the request, checks evidence and prepares a response. Approval is revision-bound; optional suggestions stay off the main response path.",
     "height": 530,
     "nodes": [
       {
@@ -305,9 +305,9 @@
         "status": "Tested",
         "name": "Compose the reply",
         "line1": "Ground in facts and inventory",
-        "line2": "Branch on the case status",
-        "detail": "In concierge mode, compose asks Claude to phrase the current outcome. Checks cover ungrounded rates, unsupported amenities and booking claims. A failure uses the existing grounded draft or a clarification. Case status routes the draft to review or dispatch. The model cannot approve it.",
-        "source": "demo/local_graph.py · demo/concierge_model.py",
+        "line2": "Moderation and grounding",
+        "detail": "Compose from trusted facts; application checks reject unsupported rates and unsafe commitments. Hosted configuration requires versioned Bedrock moderation and contextual grounding. Optional Automated Reasoning remains unverified.",
+        "source": "demo/concierge_model.py · src/meetings_agent/guardrails.py · src/meetings_agent/grounding.py",
         "w": 239,
         "h": 87
       },
@@ -332,10 +332,10 @@
         "kind": "model",
         "status": "Tested",
         "name": "Suggest guest turns",
-        "line1": "Optional · 2–3 short choices",
-        "line2": "No booking or approval",
-        "detail": "The local suggestions endpoint or a completed automatic turn can enter the suggest node. Claude proposes two or three distinct guest messages, validated and checkpointed. On failure it returns no suggestions. A pending review hides options. A choice only becomes a new message when selected.",
-        "source": "demo/concierge_model.py · demo/local_api.py · tests/unit/test_concierge_suggestions.py",
+        "line1": "Optional · on request",
+        "line2": "No blocking main response",
+        "detail": "Generate two or three choices with explicit request after the main answer. Use a private snapshot; reject the result if a newer case revision wins.",
+        "source": "demo/local_graph.py · demo/web/chat.js",
         "w": 239,
         "h": 87
       },
@@ -373,11 +373,11 @@
         "y": 232,
         "kind": "data",
         "status": "Partial",
-        "name": "Write local outbox",
-        "line1": "One entry per dispatch",
-        "line2": "Record recent dialogue",
-        "detail": "Dispatch records the authorized draft locally and updates conversation history. An approved send ends the graph. Other delivered turns continue to suggest. Real outbound Graph mail, recipient rechecks and reconciliation after uncertain submissions remain pilot work.",
-        "source": "demo/local_graph.py · demo/local_flow.py",
+        "name": "Persist and submit",
+        "line1": "Approved revision and text",
+        "line2": "Graph ledger or local outbox",
+        "detail": "Local mode records a simulated outbox. Explicit confirmed send accepts an allowed address and persists approval before Graph submission. Repeated approval cannot create a second logical send; uncertain outcomes require reconciliation. Actual Graph delivery not tested by mocked UI.",
+        "source": "demo/chat_actions.py · src/meetings_agent/email_delivery.py",
         "w": 239,
         "h": 87
       },
@@ -442,7 +442,7 @@
         "from": "send",
         "to": "filters",
         "path": "M1087 319V332H151V324",
-        "label": "after an automatic turn",
+        "label": "on request",
         "x": 463,
         "y": 329,
         "dashed": true
@@ -538,16 +538,16 @@
     ],
     "notes": [
       [
-        "Before reading",
-        "The target checks hotel and case access. Treat inbound emails as untrusted data. Bedrock Guardrails filters are planned."
+        "Before generation",
+        "The application verifies case ownership and authorised hotel scope. Required hosted moderation filters input independently."
       ],
       [
-        "Before making a commitment",
-        "Human approval authorizes the reviewed content. A booking confirmation also requires a transactional PMS response with a verifiable reference."
+        "Before external effects",
+        "The current revision, reviewer and allowed recipient must be valid. Grounding and output moderation are independent safeguards. PMS bookings require a separate transactional integration."
       ],
       [
-        "After submission",
-        "The ledger retains the decision, revision and receipt. A customer reply or closure cancels the planned follow-up."
+        "After approval",
+        "Persist the reviewed draft before Graph submission; record accepted or uncertain status. Local tests simulate Graph. A new reply invalidates an older reminder."
       ]
     ],
     "legend": [
@@ -662,11 +662,11 @@
         "y": 384,
         "kind": "guard",
         "status": "Partial",
-        "name": "Evaluate offline",
+        "name": "Evaluate before release",
         "line1": "pytest · FR/EN corpus",
-        "line2": "Baseline against candidate",
-        "detail": "Replay both versions on identical cases and repeat sensitive scenarios. Check critical errors and results by language and retain the report. The repository defines the paired qualification dataset. Promotion requires a passing verdict.",
-        "source": "evals/qualification_gate.py · tests/live/test_prompt_regression.py",
+        "line2": "Paired live comparison",
+        "detail": "Integrated local suite 244 passed plus five subtests, ten mocked Terraform cases, 22/22 live conversation turns and 8/8 paired qualification comparisons in recorded evidence. These are version-specific, not a deployed-service guarantee.",
+        "source": "evals/qualification_gate.py · evals/conversation_gate.py",
         "w": 239,
         "h": 87
       },
@@ -677,10 +677,10 @@
         "kind": "agent",
         "status": "Partial",
         "name": "Promote a version",
-        "line1": "Identified artifact and model",
+        "line1": "ECR digest and model gates",
         "line2": "STAGING → LIVE or rollback",
-        "detail": "The GitHub Actions workflow evaluates the candidate, tests the staging endpoint and promotes that version. A failed LIVE check triggers rollback. Hosted execution still requires validation.",
-        "source": "scripts/release_runtime.py · .github/workflows/release.yml",
+        "detail": "Build and smoke both ARM64 images; qualification uses staging and live health checks with rollback. New image Lambda is deployed alongside ZIP until verified.",
+        "source": "scripts/release_runtime.py · scripts/release_chat.py",
         "w": 239,
         "h": 87
       },

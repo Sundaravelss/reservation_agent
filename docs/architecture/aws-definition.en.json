@@ -1,163 +1,203 @@
 {
   "id": "aws",
-  "title": "AWS qualification architecture",
-  "summary": "Authenticated chat calls AgentCore directly. Express can qualify an Outlook message by ID. Automatic intake through SQS FIFO and EventBridge Pipes still requires integration.",
+  "title": "AWS architecture: implementation and target",
+  "summary": "Direct chat, one-shot qualification and locally verified components are distinguished from deferred Outlook FIFO/Pipes intake. Solid links show implemented interfaces, not completed cloud acceptance.",
   "nodes": [
     {
       "id": "browser",
-      "name": "Chat",
-      "line1": "Submit a message",
-      "line2": "Keep the case ID",
-      "detail": "Submit a turn against an authorised case and display the direct reply. Retry temporary capacity errors with the same event ID.",
-      "status": "Target design",
+      "name": "Browser chat",
+      "line1": "Signed session",
+      "line2": "Direct answer",
+      "detail": "Stable event IDs protect completed-turn replay; cross-session case access is rejected. Suggestions do not delay the answer.",
+      "status": "Locally tested",
       "source": "demo/web_proxy.py",
-      "line3": "Display the result"
+      "line3": "Suggestions on request"
     },
     {
       "id": "graph",
       "name": "Microsoft Graph · receive",
-      "line1": "Watch the inbox",
-      "line2": "Notify on new email",
-      "detail": "Inbox change notification · Resolve conversation ID",
-      "status": "Target design",
+      "line1": "Mailbox notification",
+      "line2": "Immutable message ID",
+      "detail": "Phase 5 requires authorised subscription, challenge/clientState checks and case mapping before FIFO grouping.",
+      "status": "Planned · Phase 5",
       "source": "demo/graph_intake.py",
-      "line3": "Identify the conversation"
+      "line3": "Conversation identity"
     },
     {
       "id": "proxy",
-      "name": "Intake Lambda",
-      "line1": "Check identity and case",
-      "line2": "Forward chat directly",
-      "detail": "Chat returns the case handler response to the authenticated caller. Outlook validates the notification and receives a receipt after durable acceptance.",
-      "status": "Target design",
+      "name": "Web Lambda",
+      "line1": "Login and case access",
+      "line2": "Direct chat invocation",
+      "detail": "The current runtime uses direct invocation for interactive chat. The new image Lambda runs alongside the legacy ZIP until accepted.",
+      "status": "Existing · recheck rollout",
       "source": "demo/web_proxy.py",
-      "line3": "Enqueue Outlook mail"
+      "line3": "Future mail intake"
     },
     {
       "id": "queue",
       "name": "Amazon SQS FIFO",
-      "line1": "Buffer Outlook enquiries",
-      "line2": "Preserve order per case",
-      "detail": "EventBridge Pipes delivers one queued event to synchronous Step Functions Express.",
-      "status": "Target design",
+      "line1": "Buffer incoming mail",
+      "line2": "Case-key group order",
+      "detail": "The FIFO/Pipes path is deferred. Do not claim a deployed FIFO consumer or an exactly-once model invocation.",
+      "status": "Planned · Phase 5",
       "source": "infra/chat-web/template.yaml",
-      "line3": "Retry failed deliveries"
+      "line3": "Retry and DLQ tests"
     },
     {
       "id": "flow",
       "name": "Step Functions Express",
-      "line1": "Load Outlook message",
-      "line2": "Retry throttled Outlook reads",
-      "detail": "For a queued Outlook enquiry, read the authorised message and retry a transient read before calling the shared agent. Retry a transient save with the existing result within the same execution.",
-      "status": "Target design",
+      "line1": "Text / Graph message ID",
+      "line2": "Lambda worker invocation",
+      "detail": "Existing one-shot qualification invokes the dedicated qualification runtime. Proposed synchronous Pipes target will orchestrate case event handling separately.",
+      "status": "Existing · recheck rollout",
       "source": "infra/flow.tf",
-      "line3": "Run agent and save draft"
+      "line3": "Future queued intake"
     },
     {
       "id": "runtime",
       "name": "AgentCore / LangGraph",
-      "line1": "Qualify the enquiry",
-      "line2": "Limit concurrent model calls",
-      "detail": "For chat, the agent returns the response directly through Lambda. For email, the agent returns the draft to Express, which saves the revision for review.",
-      "status": "Target design",
+      "line1": "Chat or qualification",
+      "line2": "Draft / interrupt",
+      "detail": "Separate qualification and chat runtimes use common domain logic. The main conversation answer returns before optional suggestions.",
+      "status": "Locally tested",
       "source": "demo/chat_actions.py",
-      "line3": "Draft a reply"
+      "line3": "Model calls + controls"
     },
     {
       "id": "store",
       "name": "DynamoDB",
-      "line1": "Track request status",
-      "line2": "Save draft and revision",
-      "detail": "Case revision and request result · Deduplication and approval state",
-      "status": "Target design",
-      "source": "infra/chat_delivery.tf",
-      "line3": "Detect duplicate events"
+      "line1": "Case checkpoint",
+      "line2": "Owner, lease, revision",
+      "detail": "Compressed per-case LangGraph checkpoint snapshots, ownership and conditional writer leases. Separate delivery ledger for Graph; future Outlook event receipts deferred.",
+      "status": "Locally tested",
+      "source": "infra/case_state.tf",
+      "line3": "Delivery ledger"
     },
     {
       "id": "review",
-      "name": "Hotelier approval",
-      "line1": "Review or edit the draft",
-      "line2": "Confirm recipient and revision",
-      "line3": "Decline to stop delivery",
-      "detail": "Review or edit the draft · Confirm recipient and revision · Decline to stop delivery",
+      "name": "Human approval",
+      "line1": "Read or edit draft",
+      "line2": "Enter allowed email",
+      "line3": "Confirm exact revision",
+      "detail": "Locally verified browser review with simulated Graph; decline sends nothing and an old revision must be rejected.",
       "source": "demo/chat_actions.py",
-      "status": "Target design"
+      "status": "Locally tested"
     },
     {
       "id": "delivery",
       "name": "Microsoft Graph · send",
-      "line1": "Send approved follow-up email",
-      "line2": "Record the delivery status",
-      "line3": "Reconcile uncertain sends",
-      "detail": "Approval submits the reviewed follow-up email to Microsoft Graph and records the submission status.",
+      "line1": "Approved message only",
+      "line2": "Record acceptance",
+      "line3": "Reconcile uncertain send",
+      "detail": "Graph sender and durable ledger implemented; actual accepted submission requires authorised mailbox and recipient. HTTP 202 is not proof of delivery.",
       "source": "src/meetings_agent/email_delivery.py",
-      "status": "Target design"
+      "status": "Locally tested"
     },
     {
       "id": "secrets",
       "name": "AWS Secrets Manager",
-      "line1": "Store mailbox credentials",
-      "line2": "Protect webhook secrets",
-      "detail": "Mailbox, webhook and model credentials · Read through scoped IAM roles",
-      "status": "Target design",
+      "line1": "Model credentials",
+      "line2": "Session signing key",
+      "detail": "Runtime and web roles retrieve only scoped secrets. No values in ECR image or trace.",
+      "status": "Existing · recheck rollout",
       "source": "infra/chat-web/template.yaml",
-      "line3": "Supply the model key"
+      "line3": "Graph credentials"
     },
     {
       "id": "ecr",
       "name": "Amazon ECR",
-      "line1": "Store container images",
-      "line2": "Pin releases by digest",
-      "detail": "Store container images · Pin releases by digest · Retain rollback images",
-      "status": "Target design",
-      "source": "docs/preparation/AWS-demo-revised-implementation-plan.md",
-      "line3": "Retain rollback images"
+      "line1": "Private ARM64 images",
+      "line2": "Pin by SHA-256 digest",
+      "detail": "Both images built locally and smoke tested. Registry and release deployment are verified separately. S3 remains for Terraform state and legacy ZIPs. Both private repositories are provisioned in Stockholm; verify deployed digest separately.",
+      "status": "Repos provisioned",
+      "source": "scripts/build_images.sh",
+      "line3": "Keep rollback artifacts"
     },
     {
       "id": "logs",
       "name": "Amazon CloudWatch",
-      "line1": "Track queue age",
-      "line2": "Measure response time",
-      "detail": "Queue age, DLQ depth, workflow failures · Latency, throttling and token usage",
-      "status": "Target design",
-      "source": "infra/flow.tf",
-      "line3": "Alert on failures"
+      "line1": "Express errors / timeouts",
+      "line2": "Lambda errors / throttles",
+      "detail": "Terraform adds service alarms; cloud alarm acceptance and alert destination need verification. FIFO/Pipes metrics await Phase 5.",
+      "status": "Implemented · rollout pending",
+      "source": "infra/alarms.tf",
+      "line3": "Queue metrics in phase 5"
     },
     {
       "id": "agentobs",
       "name": "AgentCore Observability",
-      "line1": "Inspect runtime sessions",
-      "line2": "Trace slow invocations",
-      "line3": "Find failing spans",
-      "detail": "Inspect runtime sessions · Trace slow invocations · Find failing spans",
+      "line1": "ADOT application spans",
+      "line2": "Runtime traces",
+      "line3": "Verify in target account",
+      "detail": "ADOT launcher and sanitized application tracing configured. Full AWS application telemetry must be checked after rollout.",
       "source": "docs/observabilite/AWS.md",
-      "status": "Target design"
+      "status": "Implemented · rollout pending"
     },
     {
       "id": "langfuse",
       "name": "Langfuse",
-      "line1": "Trace model and tool calls",
-      "line2": "Track tokens and latency",
-      "line3": "Score agent decisions",
-      "detail": "Trace model and tool calls · Track tokens and latency · Score agent decisions",
+      "line1": "Model calls and latency",
+      "line2": "Tokens and payload bytes",
+      "line3": "Linked evaluation scores",
+      "detail": "Verified fixture upload (44 spans and 44 scores) and live-model synthetic samples (9 spans and 2 scores). No raw mailbox text exported.",
       "source": "docs/observabilite/LANGFUSE.md",
-      "status": "Target design"
+      "status": "Service verified"
+    },
+    {
+      "id": "guardrails",
+      "name": "Bedrock Guardrails",
+      "line1": "Moderation + grounding",
+      "line2": "Pinned numeric versions",
+      "line3": "Reasoning optional",
+      "detail": "Independent Standard moderation and Classic contextual grounding, called through ApplyGuardrail even for direct Claude. Automated Reasoning is optional; live behaviour and false blocks must be assessed. Both versioned guardrails are provisioned in the deployment account.",
+      "status": "Provisioned · test pending",
+      "source": "infra/guardrails-setup.md"
+    },
+    {
+      "id": "model",
+      "name": "Model provider",
+      "line1": "Direct Claude API",
+      "line2": "Bedrock qualification option",
+      "line3": "Secrets + usage counters",
+      "detail": "Direct Anthropic model path evaluated locally; qualification also supports Bedrock. Optional next-message generation is out of the critical path.",
+      "status": "Locally tested",
+      "source": "demo/concierge_model.py"
     }
   ],
   "notes": [
     [
-      "Current implementation",
-      "The chat invokes the case handler synchronously. When a mailbox is configured, the Express workflow can ask Lambda to read a message by ID and pass its contents to AgentCore. The FIFO queue and Pipes connection in the diagram show how incoming mail would trigger this workflow."
+      "Evidence boundary",
+      "The diagram shows implemented interfaces and explicitly deferred target paths. Locally tested does not mean this version has been deployed to AWS. The existing ZIP stack is available; new ECR rollout requires verification. ECR and the two versioned guardrails are provisioned in the target account."
     ],
     [
-      "After approval",
-      "Approval submits the reviewed follow-up email to Microsoft Graph and records the submission status."
+      "Safety and approval",
+      "Moderation and contextual grounding are required for the hosted chat; Automated Reasoning is optional. Application authorization, current revision and recipient checks remain authoritative."
+    ],
+    [
+      "Phase 5",
+      "FIFO / Pipes and automatic Outlook intake are deferred. Current qualification by message ID remains a separate path; real Graph submission is not proven by a mock test."
     ]
   ],
   "legend": [
     [
-      "Target design",
-      "Authenticated chat calls AgentCore directly. Express can qualify an Outlook message by ID. Automatic intake through SQS FIFO and EventBridge Pipes still requires integration."
+      "Locally tested",
+      "local tests or image smoke"
+    ],
+    [
+      "Existing · recheck rollout",
+      "existing resource, new release not presumed"
+    ],
+    [
+      "Implemented · rollout pending",
+      "code prepared, cloud acceptance pending"
+    ],
+    [
+      "Planned · Phase 5",
+      "dashed future path"
+    ],
+    [
+      "Service verified",
+      "external service accepted test evidence"
     ]
   ],
   "captions": {
@@ -168,12 +208,15 @@
     "direct": "direct HTTPS request",
     "worker": "invoke",
     "runtime": "LIVE",
-    "model": "alternative",
+    "model": "Call model",
     "eyebrow": "MEETING ENQUIRIES",
-    "invoke": "Invoke case handler",
-    "draft": "Email draft for review",
-    "approved": "Approved",
-    "save": "Save revision",
-    "direct_chat": "Chat · direct request / reply"
+    "invoke": "Qualify",
+    "draft": "Review draft",
+    "approved": "Approve / send",
+    "save": "Future event state",
+    "direct_chat": "Direct chat request / reply",
+    "checkpoint": "Case checkpoint",
+    "legend": "Solid: implemented interface   ·   Dashed: future email path   ·   Labels: evidence status",
+    "guard": "Check content"
   }
 }
