@@ -15,11 +15,11 @@ SECTIONS = ("overview", "workflow", "runtime", "memory", "governance", "quality"
 
 COPY = {
     "en": {
-        "groups": ["Getting started", "Agent design", "Evaluation"],
+        "groups": ["Understand the agent", "System design", "Quality and operations"],
         "capabilities": "What the agent can do", "scope": "Prototype scope",
         "read_flow": "Follow an enquiry", "read_atlas": "View architecture diagrams",
-        "nav": ["Overview", "How it works", "System architecture", "State and memory", "Commercial controls", "Evaluation and feedback"],
-        "interactive": "Explore the diagram", "full_size": "Download full-size SVG", "prototype": "Independent prototype",
+        "nav": ["Overview", "Enquiry workflow", "System architecture", "Case state and memory", "Guardrails and commercial controls", "Evaluation and observability"],
+        "interactive": "Explore the diagram", "prototype": "Independent prototype",
         "component": "Component", "all": "All components", "prev": "Previous", "next": "Next",
         "notes": "Design notes", "pdf": "Three-diagram PDF (French)",
         "diagram_links": "Diagrams", "toc": "In this section", "diagrams": "System architecture",
@@ -29,11 +29,11 @@ COPY = {
         "test": "Evaluation cycle", "cycle": ["Label example enquiries", "Compare baseline and candidate", "Inspect regressions", "Review changes before release"],
     },
     "fr": {
-        "groups": ["Prise en main", "Conception de l’agent", "Évaluation"],
+        "groups": ["Comprendre l’agent", "Conception du système", "Qualité et exploitation"],
         "capabilities": "Ce que l’agent peut faire", "scope": "Périmètre du prototype",
         "read_flow": "Suivre une demande", "read_atlas": "Voir les schémas d’architecture",
-        "nav": ["Vue d’ensemble", "Fonctionnement de l’agent", "Architecture du système", "État et mémoire", "Contrôles commerciaux", "Évaluation et retours"],
-        "interactive": "Explorer le schéma", "full_size": "Télécharger le SVG en taille réelle", "prototype": "Prototype indépendant",
+        "nav": ["Vue d’ensemble", "Parcours d’une demande", "Architecture du système", "État et mémoire du dossier", "Garde-fous et règles commerciales", "Évaluation et observabilité"],
+        "interactive": "Explorer le schéma", "prototype": "Prototype indépendant",
         "component": "Composant", "all": "Tous les composants", "prev": "Précédent", "next": "Suivant",
         "notes": "Notes de conception", "pdf": "PDF des trois schémas",
         "diagram_links": "Schémas", "toc": "Dans cette section", "diagrams": "Architecture du système",
@@ -46,9 +46,9 @@ COPY = {
 
 EVIDENCE = {
     "workflow": [("demo/local_graph.py", "LangGraph"), ("src/meetings_agent/inventory.py", "Inventory")],
-    "runtime": [("infra/flow.tf", "Step Functions"), ("demo/runtime.py", "AgentCore"), ("demo/worker.py", "Microsoft Graph")],
+    "runtime": [("infra/flow.tf", "Step Functions"), ("demo/runtime.py", "AgentCore"), ("src/meetings_agent/email_delivery.py", "Microsoft Graph")],
     "memory": [("demo/local_flow.py", "SQLite"), ("demo/local_graph.py", "LangGraph")],
-    "governance": [("src/meetings_agent/policy.py", "Policy"), ("src/meetings_agent/language.py", "FR / EN")],
+    "governance": [("infra/guardrails-setup.md", "Bedrock Guardrails"), ("src/meetings_agent/policy.py", "Policy"), ("demo/chat_actions.py", "Review")],
     "quality": [("src/meetings_agent/reviewer.py", "Reviewer"), ("evals/qualification_gate.py", "Evaluations"), (".github/workflows/release.yml", "CI/CD")],
 }
 
@@ -69,7 +69,6 @@ def diagram(section, lang, c, definition):
     drawing_ids = [group.get("data-node") for group in svg.iter() if "data-node" in group.attrib]
     if drawing_ids != [node["id"] for node in nodes]:
         raise ValueError(f"{file} differs from its component list; regenerate the diagrams")
-    version = sha256(data).hexdigest()[:12]
     # Standalone SVG styles become document-wide when inserted into an HTML page.
     inline_svg = data.decode("utf-8").strip().replace("<style>", f"<style>@scope (#diagram-{section}) {{").replace("</style>", "}</style>")
     options = "".join(f'<option value="{escape(n["id"])}">{escape(n["name"])}</option>' for n in nodes)
@@ -79,50 +78,41 @@ def diagram(section, lang, c, definition):
         for n in nodes
     )
     notes = "".join(f'<dt>{escape(label)}</dt><dd>{escape(note)}</dd>' for label, note in definition["notes"])
-    pdf = f'<a href="architecture/architecture-agent.pdf" hreflang="fr" download>{c["pdf"]}</a>' if section == "runtime" else ""
-    download = "" if section == "workflow" else f'<div class="figure-links"><a href="{file}?v={version}" download>{c["full_size"]}</a>{pdf}</div>'
-    view = ""
-    if section == "aws":
-        label = "Open full-size diagram" if lang == "en" else "Ouvrir le schéma en grand"
-        hint = "Scroll sideways to read all components" if lang == "en" else "Faites défiler le schéma horizontalement"
-        view = f'<div class="figure-tools"><span>{hint}</span><a href="{file}?v={version}" target="_blank" rel="noopener">{label} ↗</a></div>'
+    pdf = f'<div class="figure-links"><a href="architecture/architecture-agent.pdf" hreflang="fr" download>{c["pdf"]}</a></div>' if section == "runtime" else ""
     return f'''<figure class="technical-figure" id="diagram-{section}">
-{view}<div class="diagram-scroll" role="region" tabindex="0" aria-label="{escape(title)}">{inline_svg}</div>
+<div class="diagram-scroll" role="region" tabindex="0" aria-label="{escape(title)}">{inline_svg}</div>
 <figcaption>{escape(summary)}</figcaption>
 <details class="diagram-reader"><summary>{c["interactive"]}</summary>
 <div class="component-toolbar" hidden><label>{c["component"]} <select><option value="">{c["all"]}</option>{options}</select></label>
 <button type="button" data-step="-1">{c["prev"]}</button><button type="button" data-step="1">{c["next"]}</button></div>
 <div class="component-list">{entries}</div></details>
 <details class="diagram-notes"><summary>{c["notes"]}</summary><dl>{notes}</dl></details>
-{download}</figure>'''
+{pdf}</figure>'''
 
 
-def aws_architecture(lang, c, runtime):
+def aws_architecture(lang, c, runtime, points, case_diagram):
     content = runtime["aws"]
     definition = json.loads((DOCS / "architecture" / f"aws-definition.{lang}.json").read_text())
     heading, intro = content["aws"]
-    parts = [f'<h3 id="aws-architecture" data-outline>{escape(heading)}</h3><p>{escape(intro)}</p>',
-             diagram("aws", lang, c, definition)]
-    parts.append(f'<h3 id="component-choices" data-outline>{escape(content["choices"])}</h3>')
-    parts.append('<dl class="component-choices">')
-    for item in content["decisions"]:
-        links = " · ".join(f'<a href="{escape(url, quote=True)}">{escape(label)}</a>' for label, url in item["links"])
-        anchor = f' id="{escape(item["anchor"], quote=True)}"' if "anchor" in item else ""
-        parts.append(f'<div{anchor}><dt>{escape(item["label"])}</dt><dd>{escape(item["text"])} <span>{links}</span></dd></div>')
-    parts.append(f'</dl><h3 id="case-architecture" data-outline>{escape(content["case"])}</h3>')
-    return "".join(parts)
+    return (f'<h3 id="aws-architecture" data-outline>{escape(heading)}</h3><p>{escape(intro)}</p>'
+            + diagram("aws", lang, c, definition)
+            + f'<h3 id="component-choices">{escape(content["choices"])}</h3>{points}'
+            + f'<h3 id="case-architecture" data-outline>{escape(content["case"])}</h3>{case_diagram}')
 
 
 def section_links(key, c, lang):
     assets = EVIDENCE.get(key, [])
     if not assets:
         return ""
-    translations = {"Inventory":"Inventaire", "Policy":"Politique", "Reviewer":"Réviseur", "Evaluations":"Évaluations"}
+    translations = {"Inventory":"Inventaire", "Policy":"Politique", "Reviewer":"Réviseur", "Review":"Validation", "Bedrock Guardrails":"Garde-fous Bedrock", "Evaluations":"Évaluations"}
     links = "".join(f'<a href="{BLOB}{path}">{escape(translations.get(label,label) if lang=="fr" else label)} ↗</a>' for path,label in assets)
     return f'<div class="evidence"><span>{c["evidence"]}</span>{links}</div>'
 
 def navigation(c):
-    links = [f'<a href="#{key}">{label}</a>' for key, label in zip(SECTIONS, c["nav"])]
+    links = [
+        f'<a href="#{key}"><span class="nav-number" aria-hidden="true">{i:02}</span><span>{escape(label)}</span></a>'
+        for i, (key, label) in enumerate(zip(SECTIONS, c["nav"]), 1)
+    ]
     groups = (links[:2], links[2:5], links[5:])
     return "".join(
         f'<div class="nav-block"><p>{label}</p>{"".join(items)}</div>'
@@ -174,7 +164,13 @@ def render(lang):
             more = f'<aside class="cycle"><h3>{c["test"]}</h3><ol>'+''.join(f'<li>{step}</li>' for step in c["cycle"])+'</ol></aside>'
         illustration = diagram(key, lang, c, plates[PLATES[key]]) if key in PLATES else ""
         if key == "runtime":
-            illustration = aws_architecture(lang, c, s) + illustration
+            steps = "".join(
+                f'<li><h4 id="{escape(point.get("anchor", f"runtime-{index}"), quote=True)}" data-outline>'
+                f'{escape(point["label"])}</h4><p>{escape(point["text"])}</p></li>'
+                for index, point in enumerate(s["points"], 1)
+            )
+            illustration = aws_architecture(lang, c, s, f'<ol class="architecture-steps">{steps}</ol>', illustration)
+            points = ""
         sections.append(f'<section class="chapter" id="{key}"><h2>{escape(title)}</h2><p class="intro">{escape(s["intro"])}</p>{illustration}{points}{more}{section_links(key,c,lang)}</section>')
     langnav = "".join(f'<a href="{file}" lang="{k}" hreflang="{k}" data-lang="{k}" aria-label="{label}"'+(' aria-current="true"' if k==lang else '')+f'>{k.upper()}</a>' for k,file,label in [('en','index.html','English'),('fr','fr.html','Français')])
     return f'''<!doctype html>

@@ -24,7 +24,7 @@
     "scope": "The application uses a fictional availability catalogue rather than a live property-management booking system. Email submission requires a connected, authorised Microsoft Graph mailbox, an allowed recipient and human approval. The Outlook intake architecture describes an asynchronous integration; the interactive chat path does not depend on it."
   },
   "workflow": {
-    "title": "How it works",
+    "title": "Enquiry workflow",
     "intro": "Each incoming event updates one case. The agent extracts facts, checks what is missing and chooses a permissible next action.",
     "points": [
       {
@@ -44,133 +44,47 @@
   },
   "runtime": {
     "title": "System architecture",
-    "intro": "Interactive chat and short qualification share domain logic while using different entry points. Authenticated browser requests invoke AgentCore directly through Lambda. Express orchestrates qualification via a worker Lambda. ECR stores container images, DynamoDB preserves case state and Bedrock Guardrails assess content independently of the model provider.",
+    "intro": "An organiser asks about an event. The agent gathers missing details, checks hotel availability and replies in the organiser’s language. Requests involving a hold, booking or negotiated rate go to a reviewer, who can approve a reply for email.",
     "points": [
       {
-        "label": "Interactive chat",
-        "text": "The Lambda Function URL serves the UI and case endpoints. The signed browser session owns the case; a stable event ID protects replay. Lambda invokes AgentCore synchronously, and the chat returns the main answer before optional next-message suggestions. Suggestions run only on request and cannot overwrite a newer revision."
+        "label": "Request entry",
+        "text": "The browser uses a signed session. Web Lambda serves the chat and forwards each message directly to AgentCore. A separate Express workflow handles one-off qualification from text or an authorised Outlook message ID."
       },
       {
-        "label": "Qualification workflow",
-        "text": "Express accepts text or an authorised Graph message ID, invokes its Lambda worker and calls the AgentCore qualification endpoint. Interactive conversations use the separate chat runtime and preserve case context."
+        "label": "Interpret and check availability",
+        "text": "LangGraph extracts dates, location and headcount, merges corrections and asks for missing facts. When details are sufficient, the inventory tool filters hotels and rooms by availability and fit."
       },
       {
-        "label": "Durable chat and email approval",
-        "text": "DynamoDB stores compressed per-case SQLite checkpoint snapshots, ownership and conditional writer leases. Independent cases may overlap; stale writes and approvals cannot overwrite the current revision. The review box accepts an allowed recipient, confirms the exact draft and revision, persists approval, and submits through a separate Microsoft Graph delivery ledger. HTTP 202 means submission acceptance, not proof of mailbox delivery."
+        "label": "Keep the case and ground the reply",
+        "text": "DynamoDB preserves conversation checkpoints and revisions. The model drafts a response using approved inventory data. Bedrock Guardrails screen the content and check that claims are supported by the evidence."
       },
       {
-        "label": "Container release",
-        "text": "AgentCore Python 3.12 and web Lambda Python 3.13 use locked Linux ARM64 images in private ECR repositories. Immutable tags, image scanning and digest-pinned releases support traceable deployments and rollback. Qualification uses STAGING and LIVE endpoints. ZIP-to-image migration creates a separate Lambda and AgentCore runtime because package type cannot change in place. S3 holds Terraform state and legacy archives; the worker uses ZIP packaging."
+        "label": "Return, review or send",
+        "text": "A clarification or indicative result goes straight back to chat. A commercial request pauses for review. The reviewer confirms the current draft and an allowed address. Microsoft Graph submits the email and a delivery ledger prevents duplicate sends."
       },
       {
-        "label": "Provider selection and response cost",
-        "text": "Direct Anthropic Claude Sonnet is the chat provider. Qualification supports regional Bedrock Converse or offline simulation. Secrets are retrieved with scoped permissions. Typical turns use typed extraction and grounded composition. Optional suggestions run separately; compact JSON and reusable connections reduce transport overhead without disabling safeguards."
+        "label": "Asynchronous email intake design",
+        "text": "The dashed path shows how an Outlook subscription can trigger Lambda to queue message references. SQS FIFO groups work by conversation, and EventBridge Pipes routes each event to Express for processing and retries.",
+        "anchor": "aws-pilot"
       },
       {
-        "label": "Asynchronous Outlook intake design",
-        "text": "An authorised mailbox subscription supplies immutable message and conversation identifiers. The intake Lambda validates the subscription challenge and clientState before placing a reference into SQS FIFO. Case-key grouping preserves accepted order; EventBridge Pipes can invoke Express synchronously. Redelivery, dead-letter routing and durable event identity handle retries without duplicating logical outcomes. Interactive capacity remains independent."
+        "label": "Operate and observe",
+        "text": "ECR stores container images and Secrets Manager holds credentials. CloudWatch tracks service health. AgentCore and Langfuse connect request traces with model calls, tool calls and evaluation scores."
       }
     ],
     "diagram_link": "Agent and case architecture",
     "aws": {
       "aws": [
         "AWS architecture",
-        "The diagram shows the service interfaces and their relationships. Dashed lines identify the asynchronous Outlook intake design."
+        "Read from the request on the left through AWS and the agent to state, safeguards and model services on the right. The lower path shows how a reviewed draft becomes an authorised email."
       ],
-      "choices": "AWS component roles",
-      "case": "Agent and case architecture",
-      "decisions": [
-        {
-          "label": "Direct chat vs asynchronous email",
-          "text": "Interactive requests must not wait behind a mailbox backlog. Lambda invokes AgentCore synchronously for chat; the asynchronous email design buffers bursts and delivers references to Express. One-shot qualification also accepts text or an authorised message ID.",
-          "links": [
-            [
-              "Workflow source",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/flow.tf"
-            ],
-            [
-              "Graph notifications",
-              "https://learn.microsoft.com/en-us/graph/change-notifications-overview"
-            ]
-          ],
-          "anchor": "aws-pilot"
-        },
-        {
-          "label": "DynamoDB case state and concurrency",
-          "text": "The hosted chat adapter restores a compressed per-case checkpoint into a temporary directory, claims a conditional writer lease and commits the completed revision. Read-only status is a consistent read. A killed process before committing may repeat a model call after lease expiry; it cannot overwrite a newer committed revision. The demo cap is 350 KiB compressed per case and the signed session lasts one hour. Production-scale storage, persistent identities and retention need separate design.",
-          "links": [
-            [
-              "Case-state source",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/case_state.py"
-            ],
-            [
-              "DynamoDB table source",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/case_state.tf"
-            ]
-          ]
-        },
-        {
-          "label": "ECR deployment and rollback",
-          "text": "Two private ARM64 repositories provide digest-pinned artifacts containing the locked application and no credentials. Changing Lambda package type requires a new function URL; changing AgentCore artifact type requires a separate runtime. Versioned endpoints, immutable artifacts and controlled routing support rollback.",
-          "links": [
-            [
-              "Release guide",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/README.md"
-            ],
-            [
-              "Web cutover",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/chat-web/README.md"
-            ]
-          ]
-        },
-        {
-          "label": "Approval and Graph submission",
-          "text": "A reviewer edits or refuses the draft, enters an allowed address and confirms the exact revision. Commit approval before Graph submission; the ledger prevents duplicate logical sends and treats uncertain delivery conservatively. The hosted route needs authorised mailbox setup, including the personal Outlook delegated option where configured. Guest Gateway callers cannot approve or send.",
-          "links": [
-            [
-              "Mailbox configuration",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/chat-web/README.md"
-            ],
-            [
-              "Graph delivery source",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/email_delivery.py"
-            ]
-          ]
-        },
-        {
-          "label": "Guardrails and application controls",
-          "text": "Independent versioned Bedrock moderation and contextual-grounding policies use ApplyGuardrail with direct Claude or another provider. Mandatory safeguard errors fail closed. Commercial permission and inventory rules remain authoritative. Automated Reasoning evaluates formal policy constraints when the corresponding immutable policy and guardrail are configured.",
-          "links": [
-            [
-              "Safeguard configuration",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/guardrails-setup.md"
-            ],
-            [
-              "Grounding source",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/grounding.py"
-            ]
-          ]
-        },
-        {
-          "label": "Telemetry and evaluation",
-          "text": "CloudWatch records service errors, Express failures/timeouts, worker throttling and queue health. ADOT emits application spans; Langfuse links model and tool observations with latency, token counts, payload bytes and evaluation scores. Opaque correlation IDs connect case and event traces without exporting raw mailbox content.",
-          "links": [
-            [
-              "AWS observability",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/observabilite/AWS.md"
-            ],
-            [
-              "Langfuse",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/observabilite/LANGFUSE.md"
-            ]
-          ]
-        }
-      ]
+      "choices": "Follow a request through the system",
+      "case": "Agent and case architecture"
     }
   },
   "memory": {
-    "title": "Remember the right facts",
-    "intro": "A revised headcount belongs to an event. A customer’s confirmed preference for English quotations may apply to later events. These facts need different scopes.",
+    "title": "Case state and memory",
+    "intro": "DynamoDB preserves the facts, draft and review step for each conversation. A running enquiry keeps its own context when another organiser sends a message at the same time.",
     "points": [
       {
         "label": "Case checkpoints",
@@ -187,54 +101,50 @@
     ]
   },
   "governance": {
-    "title": "Who may act",
-    "intro": "The model proposes facts and phrasing. Independently enforced content, grounding, case and commercial policies decide which response and external effect are permissible.",
+    "title": "Guardrails and commercial controls",
+    "intro": "Bedrock Guardrails assess what the agent receives and writes. Commercial rules and human approval decide whether the application can take an external action.",
     "points": [
       {
-        "label": "Business policy and human approval",
-        "text": "Factual clarification and indicative availability require valid inventory and scope. Booking, hold and negotiated terms require review. The approval includes the exact text, recipient and revision; refusal sends nothing. Approval is persisted before external delivery, and stale/repeated requests cannot cause a new logical send."
+        "label": "Content moderation",
+        "text": "Bedrock screens incoming messages and generated replies for harmful content, sensitive data and configured topics. Input checks also look for prompt attacks. The application stops a request if a required check is unavailable."
       },
       {
-        "label": "Bedrock Guardrails: moderation",
-        "text": "A versioned Bedrock Standard moderation guardrail screens guest input and generated output for harmful content, profanity, prompt attacks, selected PII and configured denied topics. It uses a pinned numeric version rather than DRAFT, and is not a substitute for authorization or comprehensive privacy protection."
-      },
-      {
-        "label": "Bedrock Guardrails: contextual grounding",
-        "text": "A separate versioned Classic guardrail assesses grounding and relevance using trusted inventory results, the original question and candidate answer as distinct inputs, with initial thresholds of 0.7. Missing mandatory configuration or a failed safeguard is not permission to bypass it."
+        "label": "Contextual grounding",
+        "text": "A separate Bedrock guardrail compares the draft with the question and trusted inventory results. An unsupported availability claim can trigger a safer response."
       },
       {
         "label": "Automated Reasoning",
-        "text": "A versioned formal business policy evaluates candidate text for consistency with stated constraints. Automated Reasoning differs from contextual grounding: it checks logical policy consistency, not factual support alone. Configure the immutable policy and guardrail in a supported EU region. Application authorization remains authoritative."
+        "text": "When configured, Automated Reasoning checks candidate text against a formal business policy. Application code enforces the decision and controls external actions."
       },
       {
-        "label": "Authorization and secret isolation",
-        "text": "The session signing key is server-side and separate from the shared demo login password. Case ownership and reviewer permissions protect mutations and Graph access. IAM limits AWS resources and Secrets Manager holds provider/mailbox credentials. Gateway is optional; guest and reviewer permissions must remain distinct. This is not enterprise identity or a multi-tenant production deployment."
+        "label": "Commercial rules and human approval",
+        "text": "The agent can ask for details and share indicative availability. Holds, bookings and negotiated rates require review. The reviewer may edit, approve or decline the current draft. Sending requires separate confirmation of an allowed email address."
       },
       {
-        "label": "Safeguard evaluation",
-        "text": "Evaluate supported French and English enquiries, prompt attacks, sensitive data, unsupported inventory claims, false blocks, timeouts and unavailable safeguards. The EU moderation profile can process requests across Stockholm, Frankfurt, Ireland and Paris; choose the applicable data-residency policy."
+        "label": "Access and data protection",
+        "text": "Signed sessions scope access to each case. IAM restricts AWS permissions and Secrets Manager stores credentials. The Gateway configuration can separate guest access from reviewer actions."
       }
     ]
   },
   "quality": {
-    "title": "Prove the behaviour",
-    "intro": "A successful HTTP request says the service replied. The evaluation asks whether the right room, language, route and action followed from the evidence.",
+    "title": "Evaluation and observability",
+    "intro": "Use labelled enquiries and traces to judge the answer, inspect the agent’s decisions and measure latency.",
     "points": [
       {
-        "label": "Regression evaluation",
-        "text": "Use labelled cases to check bilingual intent, grounded inventory, ownership, concurrent case recovery, current revision approval and duplicate delivery. Compare candidate and frozen baseline on the same corpus and retain failure-level evidence."
+        "label": "Bilingual scenarios and regressions",
+        "text": "Run the same enquiries against a baseline and candidate. Check that French and English answers use the supplied details, respect the inventory and route commercial decisions to review. Include corrections, concurrent conversations and duplicate requests."
       },
       {
-        "label": "Response latency and cost",
-        "text": "Measure median and tail response latency, model call count, input/output tokens and serialized payload bytes. Separate provider duration, cold startup, queue wait and browser display. Defer optional suggestions and reuse safe connections; preserve typed extraction, grounded composition and mandatory safety checks."
+        "label": "Latency and model usage",
+        "text": "Measure end-to-end response time alongside model calls and token use. Identify whether the delay comes from the model, startup, queue or browser. Fetch optional suggestions after the main response."
       },
       {
-        "label": "Trace reviewer and continuous evaluation",
-        "text": "A second LangGraph graph audits annotated, redacted trajectories for missing inventory evidence, unauthorised effects, wrong language and tool or memory errors. Langfuse links observations to scores. Human reviewers decide changes; calibrated semantic judges complement deterministic checks."
+        "label": "Trace review and failure analysis",
+        "text": "Use Langfuse traces to inspect the model call, the inventory lookup and the final decision. A separate LangGraph reviewer checks redacted examples for unsupported claims, lost context or unauthorised actions. Human reviewers decide which changes to adopt."
       },
       {
-        "label": "Release gates",
-        "text": "GitHub Actions runs regression evaluations, validates Terraform, builds ARM64 images and checks container health. Qualification promotion evaluates a frozen corpus, then checks STAGING and LIVE. Hosted chat checks login, model response and case isolation. External email verification uses an authorised test mailbox and explicit recipient consent."
+        "label": "Release checks",
+        "text": "GitHub Actions runs the evaluation suite and checks that the infrastructure and containers work. A hosted smoke test checks login, an agent response and case isolation. Email delivery is checked against an authorised inbox."
       }
     ],
     "diagram_link": "Evaluation loop"

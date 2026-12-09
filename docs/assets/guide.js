@@ -15,6 +15,7 @@ function updateOutline(chapter, offset) {
       const link = document.createElement("a");
       link.href = "#" + target.id;
       link.textContent = target.textContent;
+      link.classList.toggle("outline-step", target.tagName === "H4");
       return link;
     });
     outline.replaceChildren(...links);

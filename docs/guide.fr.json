@@ -24,7 +24,7 @@
     "scope": "Le prototype utilise un catalogue de disponibilités fictif, sans connexion à un PMS de réservation. L’envoi de courriels exige une boîte Microsoft Graph autorisée, un destinataire permis et une validation humaine. Le schéma de réception Outlook décrit une intégration asynchrone indépendante du chat interactif."
   },
   "workflow": {
-    "title": "Fonctionnement de l’agent",
+    "title": "Parcours d’une demande",
     "intro": "Chaque tour reprend le dossier à sa dernière révision. La réponse dépend des éléments apportés par le client, de l’état du planning et du type d’engagement demandé.",
     "points": [
       {
@@ -48,133 +48,47 @@
   },
   "runtime": {
     "title": "Architecture du système",
-    "intro": "Le chat et la qualification courte partagent la logique métier via deux entrées distinctes. Le navigateur authentifié appelle AgentCore directement depuis Lambda. Express orchestre la qualification avec un worker Lambda. ECR conserve les images, DynamoDB les dossiers et les garde-fous Bedrock contrôlent le contenu indépendamment du fournisseur.",
+    "intro": "Un organisateur soumet une demande. L’agent recueille les détails manquants, consulte les disponibilités et répond dans la langue de l’organisateur. Une option, une réservation ou un tarif négocié déclenche une revue avant tout envoi par courriel.",
     "points": [
       {
-        "label": "Chat interactif",
-        "text": "L’URL Lambda sert l’interface et les routes du dossier. Une session navigateur signée possède le dossier ; un identifiant d’événement stable protège contre le rejeu. Lambda invoque AgentCore de façon synchrone et la réponse principale précède les suggestions. Celles-ci sont demandées explicitement et ne peuvent écraser une révision plus récente."
+        "label": "Recevoir la demande",
+        "text": "Le navigateur utilise une session signée. La Lambda web transmet chaque message directement à AgentCore. Un workflow Express séparé traite une qualification ponctuelle à partir d’un texte ou d’un identifiant Outlook autorisé."
       },
       {
-        "label": "Qualification Express",
-        "text": "Express accepte du texte ou l’identifiant autorisé d’un courriel Graph, invoque son worker Lambda puis le moteur de qualification AgentCore. Le chat utilise un runtime distinct et conserve le contexte du dossier."
+        "label": "Interpréter et vérifier les disponibilités",
+        "text": "LangGraph extrait les dates, le lieu et l’effectif, intègre les corrections et demande les détails manquants. L’outil d’inventaire recherche ensuite les hôtels et salles disponibles qui correspondent à la demande."
       },
       {
-        "label": "Persistance et validation du courriel",
-        "text": "DynamoDB conserve un instantané SQLite compressé des checkpoints LangGraph par dossier, le propriétaire et les verrous conditionnels. Des dossiers indépendants avancent en parallèle ; une écriture ou validation périmée ne remplace pas la révision courante. La zone de validation accepte une adresse autorisée, confirme le texte et la révision, conserve l’accord puis soumet le courriel via Graph avec un registre distinct. HTTP 202 signifie soumission acceptée, non réception garantie."
+        "label": "Conserver le dossier et ancrer la réponse",
+        "text": "DynamoDB conserve les checkpoints et révisions. Le modèle rédige à partir des données d’inventaire autorisées. Les garde-fous Bedrock filtrent le contenu et vérifient que les affirmations s’appuient sur les données fournies."
       },
       {
-        "label": "Déploiement conteneur",
-        "text": "AgentCore Python 3.12 et Lambda web Python 3.13 utilisent des images Linux ARM64 aux dépendances verrouillées. Les dépôts ECR privés activent les tags immuables et le scan ; les digests identifient les livraisons. La qualification utilise STAGING et LIVE. La conversion ZIP vers image exige une Lambda et un runtime AgentCore distincts. S3 conserve l’état Terraform et les anciennes archives ; le worker reste en ZIP."
+        "label": "Répondre, valider ou envoyer",
+        "text": "Une clarification ou une disponibilité indicative revient dans le chat. Une demande commerciale attend une revue. Le réviseur confirme le brouillon courant et une adresse autorisée. Microsoft Graph soumet le courriel et un registre empêche les doubles envois."
       },
       {
-        "label": "Modèle et coût de réponse",
-        "text": "Le chat utilise Claude Sonnet via l’API Anthropic directe. La qualification accepte aussi Bedrock Converse ou la simulation. Les secrets sont lus avec des permissions restreintes. Un tour typique associe extraction structurée et rédaction ancrée ; les suggestions sont indépendantes, le JSON compact et les connexions réutilisées."
+        "label": "Conception de la réception asynchrone",
+        "text": "Le tracé en pointillés montre comment un abonnement Outlook peut déclencher une Lambda qui place des références en file. SQS FIFO regroupe les événements par conversation et EventBridge Pipes les transmet à Express pour traitement et reprise.",
+        "anchor": "aws-pilot"
       },
       {
-        "label": "Conception de la réception Outlook asynchrone",
-        "text": "Un abonnement à une boîte autorisée fournit les identifiants immuables de message et de conversation. Lambda valide le challenge et clientState avant de mettre une référence dans SQS FIFO. Le regroupement par dossier conserve l’ordre accepté ; EventBridge Pipes peut invoquer Express de façon synchrone. Rejeu, file morte et identifiant durable évitent les effets logiques répétés. La capacité interactive reste indépendante."
+        "label": "Exploiter et observer",
+        "text": "ECR conserve les images et Secrets Manager les identifiants. CloudWatch suit la santé du service. AgentCore et Langfuse relient les traces aux appels du modèle, aux outils et aux scores d’évaluation."
       }
     ],
     "diagram_link": "Agent et dossier",
     "aws": {
       "aws": [
         "Architecture AWS",
-        "Le schéma présente les interfaces et leurs relations ; les pointillés identifient la conception de réception Outlook asynchrone."
+        "Suivre la demande de gauche à droite, du point d’entrée jusqu’à l’agent, puis aux services de mémoire, de contrôle et de génération. Le parcours du bas montre la validation et l’envoi du courriel."
       ],
-      "choices": "Rôle des composants AWS",
-      "case": "Agent et gestion du dossier",
-      "decisions": [
-        {
-          "label": "Chat direct et courriel asynchrone",
-          "text": "Le chat interactif ne doit pas attendre derrière la file des courriels. Lambda appelle AgentCore directement ; la conception asynchrone absorbe les rafales de messages et transmet les références à Express. La qualification ponctuelle accepte aussi du texte ou un identifiant de message autorisé.",
-          "links": [
-            [
-              "Source du workflow",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/flow.tf"
-            ],
-            [
-              "Notifications Graph",
-              "https://learn.microsoft.com/en-us/graph/change-notifications-overview"
-            ]
-          ],
-          "anchor": "aws-pilot"
-        },
-        {
-          "label": "DynamoDB, concurrence et dossier",
-          "text": "L’adaptateur hébergé restaure un checkpoint compressé par dossier dans un répertoire temporaire, prend un verrou conditionnel et enregistre la révision terminée. Une consultation utilise une lecture cohérente. Un processus interrompu avant écriture peut répéter un appel modèle après expiration du verrou mais ne remplace pas une révision récente. Limite démo : 350 Kio compressés par dossier, session signée d’une heure. Rétention, identité persistante et stockage à l’échelle sont à concevoir séparément.",
-          "links": [
-            [
-              "État métier",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/case_state.py"
-            ],
-            [
-              "Table DynamoDB",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/case_state.tf"
-            ]
-          ]
-        },
-        {
-          "label": "ECR, déploiement et retour arrière",
-          "text": "Deux dépôts ARM64 privés conservent les artefacts identifiés par digest, avec dépendances verrouillées et sans secrets. Le changement de type Lambda exige une nouvelle URL ; celui d’AgentCore exige un runtime distinct. Les versions, artefacts immuables et le routage contrôlé permettent le retour arrière.",
-          "links": [
-            [
-              "Guide de livraison",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/README.md"
-            ],
-            [
-              "Migration web",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/chat-web/README.md"
-            ]
-          ]
-        },
-        {
-          "label": "Validation et soumission Graph",
-          "text": "Le commercial modifie ou refuse le brouillon, saisit une adresse autorisée et confirme la révision exacte. Enregistrer l’accord avant de soumettre à Graph ; le registre empêche les doublons logiques et une soumission incertaine exige une vérification. La boîte autorisée est nécessaire, y compris l’option Outlook personnel déléguée si configurée. Les invités Gateway ne peuvent approuver ni envoyer.",
-          "links": [
-            [
-              "Configuration boîte",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/chat-web/README.md"
-            ],
-            [
-              "Envoi Graph",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/email_delivery.py"
-            ]
-          ]
-        },
-        {
-          "label": "Garde-fous et règles métier",
-          "text": "Deux politiques Bedrock versionnées de modération et d’ancrage contextuel utilisent ApplyGuardrail indépendamment du fournisseur. Une erreur de protection obligatoire bloque le traitement. Les règles d’inventaire et d’autorisation commerciale restent déterminantes. Le raisonnement automatisé évalue les contraintes formelles lorsqu’une politique et un garde-fou immuables sont configurés.",
-          "links": [
-            [
-              "Configuration des garde-fous",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/infra/guardrails-setup.md"
-            ],
-            [
-              "Contrôle d’ancrage",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/src/meetings_agent/grounding.py"
-            ]
-          ]
-        },
-        {
-          "label": "Télémétrie et évaluation",
-          "text": "CloudWatch collecte erreurs, échecs et délais Express, limitations du worker et métriques de file. ADOT émet les spans applicatifs ; Langfuse relie les appels modèle et outils à la latence, aux jetons, aux octets et aux scores. Des identifiants opaques corrèlent dossiers et événements sans exporter le contenu brut des courriels.",
-          "links": [
-            [
-              "Observabilité AWS",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/observabilite/AWS.md"
-            ],
-            [
-              "Langfuse",
-              "https://github.com/Sundaravelss/reservation_agent/blob/main/docs/observabilite/LANGFUSE.md"
-            ]
-          ]
-        }
-      ]
+      "choices": "Suivre une demande dans le système",
+      "case": "Agent et gestion du dossier"
     }
   },
   "memory": {
-    "title": "Séparer le dossier, l’expérience passée et les préférences",
-    "intro": "« Nous serons 45 » concerne un événement précis. « Envoyez mes futurs devis en anglais » peut s’appliquer aux prochains dossiers si le client le confirme. Ces informations ont des durées de vie et des règles d’accès différentes.",
+    "title": "État et mémoire du dossier",
+    "intro": "DynamoDB conserve les faits, le brouillon et l’étape de revue de chaque conversation. Une demande garde son contexte quand un autre organisateur envoie un message en parallèle.",
     "points": [
       {
         "label": "Checkpoints du dossier",
@@ -191,54 +105,50 @@
     ]
   },
   "governance": {
-    "title": "Encadrer les réponses automatiques",
-    "intro": "Le modèle propose des faits et une formulation. Des politiques indépendantes de contenu, d’ancrage, de dossier et de validation commerciale déterminent les réponses et effets autorisés.",
+    "title": "Garde-fous et règles commerciales",
+    "intro": "Les garde-fous Bedrock analysent les messages et les réponses. Les règles commerciales et la validation humaine déterminent quelles actions externes sont autorisées.",
     "points": [
       {
-        "label": "Politique métier et validation humaine",
-        "text": "La clarification et les disponibilités indicatives nécessitent inventaire et périmètre valides. Les réservations, options et conditions négociées imposent une revue. La validation comprend texte exact, destinataire et révision ; un refus n’envoie rien. L’accord est enregistré avant tout envoi externe et une demande périmée ou répétée ne provoque pas un nouvel envoi logique."
+        "label": "Modération du contenu",
+        "text": "Bedrock filtre les messages entrants et les réponses pour détecter les contenus nocifs, les données sensibles et les sujets configurés. Les contrôles d’entrée détectent aussi les attaques par prompt. Une demande s’arrête si un contrôle obligatoire est indisponible."
       },
       {
-        "label": "Garde-fous Bedrock : modération",
-        "text": "Un garde-fou Bedrock Standard versionné filtre le message et la sortie générée : contenus nocifs, grossièretés, attaques par prompt, certaines PII et sujets interdits configurés. Une version numérique remplace DRAFT ; ce contrôle ne remplace ni l’autorisation ni une protection exhaustive des données."
-      },
-      {
-        "label": "Garde-fous Bedrock : ancrage contextuel",
-        "text": "Un garde-fou Classic distinct et versionné évalue grounding et relevance avec les résultats fiables d’inventaire, la question et la réponse candidate séparément, aux seuils initiaux de 0,7. Une configuration obligatoire absente ou un contrôle en échec n’autorise pas son contournement."
+        "label": "Ancrage contextuel",
+        "text": "Un garde-fou Bedrock distinct compare le brouillon à la question et aux résultats d’inventaire fiables. Une disponibilité sans preuve peut entraîner une réponse plus prudente."
       },
       {
         "label": "Raisonnement automatisé",
-        "text": "Une politique métier formelle et versionnée évalue la cohérence logique des réponses avec les contraintes déclarées. Le raisonnement automatisé est distinct de l’ancrage factuel. Configurer une politique et un garde-fou immuables dans une région UE prise en charge. L’autorisation applicative reste déterminante."
+        "text": "Lorsque la fonction est configurée, le raisonnement automatisé vérifie la cohérence du texte avec une politique métier formelle. L’application applique les décisions et contrôle les actions externes."
       },
       {
-        "label": "Autorisations et secrets",
-        "text": "La clé de signature de session côté serveur est distincte du mot de passe de démonstration partagé. La propriété du dossier et les droits de revue contrôlent les mutations et l’accès Graph. IAM limite les ressources et Secrets Manager conserve les clés. Gateway est facultatif ; séparer invités et commerciaux. Il ne s’agit pas d’une identité d’entreprise ou d’une production multi-tenant."
+        "label": "Règles commerciales et validation humaine",
+        "text": "L’agent peut demander des précisions et présenter une disponibilité indicative. Les options, réservations et tarifs négociés passent en revue. Le réviseur peut modifier, approuver ou refuser le brouillon. L’envoi exige la confirmation distincte d’une adresse autorisée."
       },
       {
-        "label": "Évaluation des protections",
-        "text": "Évaluer les demandes françaises et anglaises, attaques par prompt, données sensibles, affirmations d’inventaire non étayées, faux blocages, délais et indisponibilité. Le profil de modération UE peut traiter les demandes à Stockholm, Francfort, Dublin et Paris ; choisir la politique de résidence applicable."
+        "label": "Accès et protection des données",
+        "text": "Les sessions signées isolent les dossiers. IAM limite les permissions AWS et Secrets Manager conserve les identifiants. La configuration Gateway peut distinguer les accès invités des actions de revue."
       }
     ]
   },
   "quality": {
-    "title": "Évaluer une décision et sa trajectoire",
-    "intro": "Une réponse peut sembler plausible alors que la salle était indisponible ou que le commercial n’a jamais approuvé l’engagement. Les évaluations examinent à la fois le texte produit et les actions qui l’ont précédé.",
+    "title": "Évaluation et observabilité",
+    "intro": "Les demandes annotées et les traces servent à évaluer la réponse, examiner les décisions de l’agent et mesurer la latence.",
     "points": [
       {
-        "label": "Évaluation de non-régression",
-        "text": "Les cas annotés vérifient intention bilingue, inventaire, propriétaire, reprise des dossiers concurrents, validation de révision et absence d’envois en double. Comparer candidat et référence figée sur le même corpus et conserver les résultats par cas."
+        "label": "Scénarios bilingues et régressions",
+        "text": "Soumettre les mêmes demandes à une version de référence et à la version candidate. Vérifier que les réponses en français et en anglais reprennent les détails fournis, suivent l’inventaire et orientent les décisions commerciales vers la revue. Inclure les corrections, les conversations simultanées et les demandes répétées."
       },
       {
-        "label": "Latence et coût de réponse",
-        "text": "Mesurer médiane et percentiles de latence, nombre d’appels modèle, jetons et taille du payload. Distinguer durée du fournisseur, démarrage à froid, attente en file et affichage. Isoler les suggestions et réutiliser les connexions sans supprimer extraction structurée, ancrage ni protections obligatoires."
+        "label": "Latence et usage du modèle",
+        "text": "Mesurer le temps de réponse de bout en bout, le nombre d’appels au modèle et les jetons. Identifier si le délai vient du modèle, du démarrage, de la file ou du navigateur. Les suggestions facultatives suivent la réponse principale."
       },
       {
-        "label": "Agent réviseur et évaluation continue",
-        "text": "Un second graphe LangGraph vérifie les trajectoires annotées et expurgées : inventaire absent, effets non autorisés, langue incorrecte, erreurs d’outils et de mémoire. Langfuse relie observations et scores. L’équipe décide des changements ; un juge sémantique calibré complète les contrôles déterministes."
+        "label": "Analyse des traces et des erreurs",
+        "text": "Les traces Langfuse permettent d’examiner l’appel au modèle, la recherche d’inventaire et la décision finale. Un graphe LangGraph distinct analyse des exemples expurgés pour repérer les affirmations sans preuve, les pertes de contexte et les actions non autorisées. Les réviseurs choisissent les corrections."
       },
       {
-        "label": "Contrôles de livraison",
-        "text": "GitHub Actions exécute les évaluations, valide Terraform, construit les images ARM64 et contrôle leur démarrage. La qualification compare au corpus figé puis vérifie STAGING et LIVE. Le chat contrôle connexion, réponse et isolation. Les essais d’envoi utilisent une boîte autorisée et un destinataire explicitement consenti."
+        "label": "Contrôles avant livraison",
+        "text": "GitHub Actions exécute les évaluations et contrôle l’infrastructure et les conteneurs. Une vérification sur le service hébergé couvre la connexion, la réponse et l’isolation des dossiers. La livraison du courriel se vérifie dans une boîte autorisée."
       }
     ],
     "diagram_link": "Boucle d’évaluation"

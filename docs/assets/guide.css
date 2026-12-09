@@ -54,6 +54,7 @@ a:hover { text-decoration-color: currentColor }
 .on-page { padding: 48px 0 28px }
 #toc { margin-top: 13px; border-inline-start: 1px solid var(--line) }
 #toc a { padding-block: 5px; border-radius: 0; color: var(--muted); font-size: .81rem }
+#toc a.outline-step { padding-inline-start: 20px }
 #toc a:hover, #toc a[aria-current]:not([aria-current=false]) { color: var(--text) }
 #toc a[aria-current]:not([aria-current=false]) { box-shadow: -2px 0 currentColor; font-weight: 600 }
 main { width: min(100%, 872px); min-width: 0; margin-inline: auto; padding-inline: 0; container-type: inline-size }
@@ -108,8 +109,6 @@ dd { margin-top: 3px }
 .component-list small { overflow-wrap: anywhere; color: var(--muted) }
 .diagram-notes dt:not(:first-child) { margin-top: 9px }
 .figure-links a { text-decoration: underline; text-underline-offset: .17em }
-.figure-tools { display: flex; justify-content: flex-end; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: .85rem }
-.figure-tools span { display: none; flex: 1 1 11rem; color: var(--muted) }
 .component-choices { margin-block: 12px 24px }
 .component-choices > div { display: grid; grid-template-columns: minmax(135px, 24%) 1fr; gap: 16px; padding-block: 12px; border-top: 1px solid var(--line) }
 .component-choices dt { font-weight: 600 }
@@ -154,7 +153,6 @@ footer { margin-top: 35px; padding-block: 18px 34px; border-top: 1px solid var(-
   .chapter.overview { padding-top: 28px }
 }
 @media (max-width: 600px) {
-  .figure-tools span { display: block }
   #diagram-aws .diagram-scroll > svg { min-width: 1480px }
   .component-choices > div { display: block }
   .component-choices dd { margin-top: 3px }
@@ -185,3 +183,11 @@ footer { margin-top: 35px; padding-block: 18px 34px; border-top: 1px solid var(-
   .technical-figure, .metrics > div, dl > div { break-inside: avoid }
   .diagram-scroll > svg { min-width: 0 }
 }
+
+.nav-block a { display: grid; grid-template-columns: 2ch minmax(0, 1fr); align-items: baseline; gap: .65rem }
+.nav-number { font-size: .73rem; font-variant-numeric: tabular-nums; color: var(--muted) }
+.nav-block a[aria-current="location"] .nav-number { color: #214dac }
+.architecture-steps { padding-inline-start: 1.65rem; margin-block: 14px 26px }
+.architecture-steps li { padding-inline-start: .35rem; margin-block: 12px }
+.architecture-steps li::marker { color: #214dac; font-weight: 650 }
+.architecture-steps h4 { font-size: 1rem; margin: 0 0 3px; font-weight: 650 }
