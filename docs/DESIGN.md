@@ -1,16 +1,60 @@
-# Documentation design
+---
+name: Meetings and Events Documentation
+colors:
+  primary: '#181818'
+  on-primary: '#ffffff'
+  background: '#ffffff'
+  surface: '#ffffff'
+  surface-container: '#f3f3f3'
+  on-surface: '#282828'
+  on-surface-variant: '#5d5d5d'
+  link: '#101828'
+typography:
+  headline: {size: '30px', line: '42px', weight: 600, tracking: '-0.6px'}
+  section: {size: '20px', line: '26px', weight: 600}
+  lead: {size: '18px', line: '29px', weight: 400}
+  body: {size: '16px', line: '25.6px', weight: 400}
+spacing:
+  header: '64px'
+  contextual-navigation: '48px'
+  article-to-outline: '48px'
+  outline-width: '200px'
+---
 
-The English and French guides serve hotel event teams, central sales and engineers. Both open with the product’s purpose, the people it serves and the decisions it can take. The workflow section introduces the first diagram after the reader knows what is being automated.
+# Meetings and Events documentation design
 
-## Reference sites
+## 1. Reference and visual character
 
-The OpenAI API overview pairs a short first task with a direct action. Its left navigation groups related topics and marks the active page. The Perplexity documentation opens with a quickstart and organises examples around tasks. Both overview pages were inspected on desktop on 9 December 2026. [OpenAI Developers](https://developers.openai.com/api/docs) · [Perplexity API Platform](https://docs.perplexity.ai/docs/getting-started/overview)
+The reference is the **Prompt engineering** article in OpenAI Developers. Its title and short introduction sit on a white reading surface between two navigation rails. Headings, spacing and inline links establish the hierarchy. Bordered surfaces contain examples and controls. [Official article](https://developers.openai.com/api/docs/guides/prompt-engineering)
 
-## Application to this guide
+The Google Labs extraction script rendered the live article in Chrome on 9 December 2026. Computed styles were sampled on the article itself. The desktop and mobile captures were inspected at 1920 × 1080 and 390 × 844. Additional viewport measurements established the navigation breakpoints. [Extraction skill](https://github.com/google-labs-code/stitch-skills/blob/main/plugins/stitch-design/skills/extract-design-md/SKILL.md) · [Desktop reference crop](assets/openai-docs-reference.png)
 
-- **Reading order.** Product name, purpose, mission, next actions, four capabilities and prototype scope. Each capability explains a decision the hotel team can observe. The primary action opens the enquiry workflow. The second opens the diagrams in the current language.
-- **Navigation.** Three groups organise the eight sections in the sidebar. Narrow screens use an expandable contents list. Both editions use stable section anchors so a reader can change language in the middle of the guide.
-- **Typography and colour.** Use the system sans-serif stack with Inter when available, a white reading surface, dark text and a restrained green accent for navigation and actions. Limit introductory prose to approximately 68–72 characters per line. Thin borders separate capabilities in two columns on desktop and one on narrow screens.
-- **Accessibility.** Headings and links carry the information independently of colour. Controls have a visible keyboard focus state. Mobile navigation and primary actions have a minimum touch height of 44 pixels. The guide and its primary links work without JavaScript.
+## 2. Colour and roles
 
-The UI UX Pro Max knowledge-base profile and its typography guidance informed the layout and line length. The two references informed the hierarchy and navigation. The project keeps its own colours, wording and identity. [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
+The frontmatter records colours observed in the reference. The article background and side rails are white. The contextual navigation uses a light grey surface. Near-black headings carry more weight than the dark grey body text. The lead uses secondary grey. Underlines identify links within prose. A pale selection background in the left rail and a dark segment in the right outline show the current location.
+
+## 3. Typography
+
+OpenAI uses OpenAI Sans. This project uses its own locally available sans-serif stack. The measured desktop article title is 30/42 px at weight 600, with −0.6 px tracking. The article’s section headings are 20/26 px. The lead is 18/29 px and body text is 16/25.6 px. The mobile reference title is 26/39 px. Project wordmarks, section names and content remain specific to the hotel agent.
+
+## 4. Components
+
+- **Masthead and tabs.** The masthead carries the project name, language selector and repository link. The contextual strip links to the overview, architecture diagrams and handbook. The active tab has a short underline.
+- **Left navigation.** Group related subjects and give the current section a rounded grey selection. The first two destinations are Overview and How it works.
+- **Article and right outline.** Start with one H1, a short introduction and the mission. Use a simple list for capabilities, followed by the prototype scope. The right rail links to the current section’s subtopics. On smaller screens the contents control exposes the main navigation.
+- **Engineering examples.** Reserve diagrams and code panels for material readers need to inspect. The enquiry diagram belongs in How it works. Keep references as ordinary text links.
+
+## 5. Layout and responsive measurements
+
+| Official article viewport | Observed geometry |
+| --- | --- |
+| 1440 px | A 64 px masthead above a 48 px contextual strip. A 218 px left rail. Article begins at x = 280 px and is 872 px wide. The 200 px right outline starts at x = 1200 px. |
+| 1280 px | Both rails visible, article width 760 px. The right outline disappears at 1279 px. |
+| 1024 px | Left rail and contextual navigation visible. Both disappear at 1023 px. |
+| 390 px | One header and one reading column with 32 px side margins. |
+
+The hotel guide adapts this geometry to its eight sections and two languages. Its mobile contents menu and language links remain usable by keyboard. The reference captures describe the light appearance. Hover, focus and print treatments in this repository are project choices.
+
+## 6. Implementation rules
+
+Keep the English and French editions in the same order. Render **Overview** or **Vue d’ensemble** as the first article heading. Introduce the hotel team, its task and the decisions reserved for sales. Render **How it works** or **Fonctionnement de l’agent** as the next major heading. Preserve stable anchors when changing the copy, and verify both editions after regenerating the HTML.

@@ -1,30 +1,30 @@
 {
   "overview": {
     "title": "L’agent de gestion des demandes événementielles",
-    "intro": "L’agent aide les équipes événementielles des hôtels à proposer une salle adaptée à la demande d’un organisateur. Il précise le besoin, vérifie les disponibilités et répond en français ou en anglais. Le commercial décide de poser une option, de confirmer une réservation ou d’accorder une remise.",
-    "mission": "La mission part du travail des équipes qui traitent les demandes dans chaque hôtel. Leurs retours guideront l’extension aux équipes commerciales centrales, qui coordonnent les demandes portant sur plusieurs établissements.",
+    "intro": "L’agent réunions et événements aide les équipes hôtelières à répondre aux demandes de salles. Il recueille les besoins de l’organisateur, consulte les disponibilités et prépare une réponse en français ou en anglais.",
+    "mission": "La première version s’adresse aux équipes des hôtels. Leurs retours guident l’extension aux équipes commerciales centrales, qui traitent aussi les demandes portant sur plusieurs établissements. Les réservations, les options et les tarifs négociés restent du ressort du commercial.",
     "points": [
       {
-        "label": "Qualifier la demande",
-        "text": "Recueillir la ville, la date, les horaires, l’effectif, la disposition de la salle et les équipements souhaités. Demander les précisions manquantes et tenir compte des corrections de l’organisateur."
+        "label": "Qualifier la demande.",
+        "text": "Demander la date, l’effectif, la disposition ou les équipements manquants et conserver les précisions déjà communiquées."
       },
       {
-        "label": "Vérifier les disponibilités",
-        "text": "Comparer les besoins au planning de l’hôtel, à la capacité des salles et aux équipements. Proposer une salle adaptée en précisant que sa disponibilité reste à confirmer."
+        "label": "Vérifier la disponibilité.",
+        "text": "Comparer les besoins au planning de l’hôtel et indiquer une salle adaptée, sous réserve de confirmation."
       },
       {
-        "label": "Orienter les décisions commerciales",
-        "text": "Signaler les demandes multi-établissements à l’équipe commerciale centrale. Une option, une réservation ou un tarif négocié déclenche une pause. Le commercial peut modifier, approuver ou refuser le brouillon."
+        "label": "Orienter le dossier.",
+        "text": "Signaler les demandes multi-établissements à l’équipe centrale. Une réservation, une option ou une remise suspend le dossier pour permettre au commercial de relire le brouillon."
       },
       {
-        "label": "Relancer une fois",
-        "text": "Après 48 heures sans réponse, une demande éligible peut faire l’objet d’une seule relance. Un nouveau message du client annule la relance prévue pour la version précédente du dossier."
+        "label": "Relancer le client.",
+        "text": "Prévoir une seule relance après 48 heures sans réponse si le dossier y est éligible. Un nouveau message du client annule la relance précédente."
       }
     ],
-    "scope": "Le prototype consulte huit salles dans quatre hôtels fictifs et conserve ses réponses dans une boîte de sortie simulée. Le connecteur Microsoft Graph peut lire un courriel Outlook. L’envoi réel depuis Outlook reste à intégrer."
+    "scope": "La démonstration utilise un inventaire hôtelier fictif et conserve les réponses dans une boîte de sortie simulée. Le connecteur Microsoft Graph peut lire un courriel Outlook. L’envoi réel reste à intégrer."
   },
   "workflow": {
-    "title": "Du courriel entrant à la relance",
+    "title": "Fonctionnement de l’agent",
     "intro": "Chaque tour reprend le dossier à sa dernière révision. La réponse dépend des éléments apportés par le client, de l’état du planning et du type d’engagement demandé.",
     "points": [
       {

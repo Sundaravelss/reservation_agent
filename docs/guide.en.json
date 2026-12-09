@@ -1,30 +1,30 @@
 {
   "overview": {
     "title": "Hotel meetings and events agent",
-    "intro": "The agent helps hotel events teams turn a planner’s enquiry into a room proposal. It asks for missing details, checks which rooms fit and replies in French or English. A sales representative decides whether to hold a room, confirm a booking or offer a discount.",
-    "mission": "The mission starts with the teams handling enquiries at individual hotels. Their feedback will shape how central sales teams use the agent to coordinate requests across several properties.",
+    "intro": "The meetings and events agent helps hotel teams answer enquiries about meeting space. It gathers the organiser’s requirements, checks which rooms fit and prepares a reply in French or English.",
+    "mission": "Hotel teams use the first release. Their feedback guides the extension to central sales, where one enquiry can involve several properties. Sales representatives retain responsibility for reservations, room holds and negotiated rates.",
     "points": [
       {
-        "label": "Qualify the enquiry",
-        "text": "Collect the city, date, time, headcount, room layout and equipment needs. Ask for the missing details and carry the organiser’s corrections into the next reply."
+        "label": "Qualify an enquiry.",
+        "text": "Ask for missing dates, headcount, room layout or equipment. Keep the details the organiser has already supplied."
       },
       {
-        "label": "Check available rooms",
-        "text": "Compare the requirements with the hotel’s calendar, capacity and equipment. Share a suitable room as an indication of availability, subject to confirmation."
+        "label": "Check availability.",
+        "text": "Compare the request with the hotel calendar and report a suitable room, subject to confirmation."
       },
       {
-        "label": "Route commercial decisions",
-        "text": "Flag multi-property requests for central sales. For a hold, booking or negotiated rate, pause with a draft that a sales representative can edit, approve or decline."
+        "label": "Route a decision.",
+        "text": "Flag multi-property requests for central sales. A booking, hold or discount pauses the case for a representative to review the draft."
       },
       {
-        "label": "Follow up once",
-        "text": "After 48 hours without a reply, an eligible enquiry can receive one reminder. A new customer message cancels the reminder for the earlier version of the request."
+        "label": "Follow up.",
+        "text": "Send one reminder on an eligible enquiry after 48 hours without a reply. A new customer message cancels the earlier reminder."
       }
     ],
-    "scope": "The prototype checks eight meeting rooms across four fictional hotels and records outgoing replies in a simulated mailbox. The Microsoft Graph connector can read an Outlook message. Live Outlook sending is a separate integration."
+    "scope": "The demo checks fictional hotel inventory and records replies in a simulated mailbox. The Microsoft Graph connector can read an Outlook message. Live sending remains to be integrated."
   },
   "workflow": {
-    "title": "From enquiry to reply",
+    "title": "How it works",
     "intro": "Each incoming event updates one case. The agent extracts facts, checks what is missing and chooses a permissible next action.",
     "points": [
       {

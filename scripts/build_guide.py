@@ -14,7 +14,8 @@ COPY = {
         "groups": ["Getting started", "Agent design", "Evaluation and operations"],
         "capabilities": "What the agent can do", "scope": "Prototype scope",
         "read_flow": "Follow an enquiry", "read_atlas": "View architecture diagrams",
-        "nav": ["Overview", "Enquiry workflow", "System architecture", "State and memory", "Commercial controls", "Evaluation and feedback", "Run and observe", "Interview questions"],
+        "nav": ["Overview", "How it works", "System architecture", "State and memory", "Commercial controls", "Evaluation and feedback", "Run and observe", "Interview questions"],
+        "toc": "In this section", "diagrams": "Architecture diagrams", "manual": "Engineering handbook",
         "chart": "How a request reaches the right next step", "chart_type": "Decision flow",
         "diagram": [("INPUT", "Customer", "enquiry"), ("LANGGRAPH", "Extract facts", "Update the case"), ("POLICY", "Assess the", "next action"), ("ROUTINE", "Reply automatically", "Clarify or share availability"), ("COMMERCIAL", "Pause for sales review", "Approve, edit or refuse")],
         "caption": "An inventory check supplies evidence when the request is sufficiently detailed. A sales decision resumes the saved case at the version the reviewer approved.",
@@ -31,7 +32,8 @@ COPY = {
         "groups": ["Prise en main", "Conception de l’agent", "Évaluation et exploitation"],
         "capabilities": "Ce que l’agent peut faire", "scope": "Périmètre du prototype",
         "read_flow": "Suivre une demande", "read_atlas": "Voir les schémas d’architecture",
-        "nav": ["Vue d’ensemble", "Parcours de la demande", "Architecture du système", "État et mémoire", "Contrôles commerciaux", "Évaluation et retours", "Exécution et observabilité", "Questions d’entretien"],
+        "nav": ["Vue d’ensemble", "Fonctionnement de l’agent", "Architecture du système", "État et mémoire", "Contrôles commerciaux", "Évaluation et retours", "Exécution et observabilité", "Questions d’entretien"],
+        "toc": "Dans cette section", "diagrams": "Schémas d’architecture", "manual": "Manuel technique",
         "chart": "Comment l’agent choisit la suite à donner", "chart_type": "Circuit de décision",
         "diagram": [("ENTRÉE", "Demande", "du client"), ("LANGGRAPH", "Extraire les faits", "Actualiser le dossier"), ("POLITIQUE", "Déterminer", "la suite"), ("COURANT", "Répondre au client", "Précision ou disponibilité"), ("ENGAGEMENT", "Consulter le commercial", "Valider, corriger ou refuser")],
         "caption": "Lorsque la demande est suffisamment précise, l’agent vérifie le planning. La décision du commercial permet de reprendre le dossier à la version qu’il a validée.",
@@ -95,18 +97,16 @@ def navigation(c):
     )
 
 
-def overview_section(overview, c, lang):
-    cards = []
-    for point in overview["points"]:
-        cards.append(f'<div class="capability"><h3>{escape(point["label"])}</h3><p>{escape(point["text"])}</p></div>')
-    atlas = "architecture/en.html" if lang == "en" else "architecture/index.html"
+def overview_section(overview, c):
+    capabilities = "".join(
+        f'<li><strong>{escape(point["label"])}</strong> {escape(point["text"])}</li>'
+        for point in overview["points"]
+    )
     return f'''<section class="chapter overview" id="overview" aria-labelledby="guide-title">
-<p class="eyebrow">{c["nav"][0]}</p><h1 id="guide-title">{escape(overview["title"])}</h1>
+<h1 id="guide-title">{c["nav"][0]}</h1>
 <p class="lead">{escape(overview["intro"])}</p><p class="mission">{escape(overview["mission"])}</p>
-<div class="read-next"><a class="primary" href="#workflow">{c["read_flow"]} <span aria-hidden="true">→</span></a>
-<a href="{atlas}">{c["read_atlas"]} <span aria-hidden="true">↗</span></a></div>
-<h2>{c["capabilities"]}</h2><div class="capabilities">{"".join(cards)}</div>
-<aside class="scope"><strong>{c["scope"]}</strong><p>{escape(overview["scope"])}</p></aside></section>'''
+<p id="capabilities" data-outline class="subheading"><strong>{c["capabilities"]}</strong></p><ul class="capabilities">{capabilities}</ul>
+<p class="scope"><strong id="prototype-scope" data-outline>{c["scope"]}</strong> {escape(overview["scope"])}</p></section>'''
 
 
 def render(lang):
@@ -116,11 +116,14 @@ def render(lang):
         raise ValueError(f"{lang}: incomplete section list")
     nav = navigation(c)
     overview = data["overview"]
-    sections = [overview_section(overview, c, lang)]
+    sections = [overview_section(overview, c)]
     for key in SECTIONS[1:]:
         s = data[key]
         title = s["title"]
-        points = "".join(f'<div><dt>{escape(p["label"])}</dt><dd>{escape(p["text"])}</dd></div>' for p in s["points"])
+        points = "".join(
+            f'<h3 id="{key}-{index}" data-outline>{escape(point["label"])}</h3><p>{escape(point["text"])}</p>'
+            for index, point in enumerate(s["points"], 1)
+        )
         more = ""
         if key == "quality":
             more = f'<aside class="cycle"><h3>{c["test"]}</h3><ol>'+''.join(f'<li>{step}</li>' for step in c["cycle"])+'</ol></aside>'
@@ -132,16 +135,18 @@ ENGINE=simulation .venv/bin/python -m demo.local_api</code></pre><p>{c["offline"
         elif key == "interview":
             more = resources(c, lang)
         illustration = graphic(c) if key == "workflow" else ""
-        sections.append(f'<section class="chapter" id="{key}"><h2>{escape(title)}</h2><p class="intro">{escape(s["intro"])}</p>{illustration}<dl>{points}</dl>{more}{section_links(key,c,lang)}</section>')
+        sections.append(f'<section class="chapter" id="{key}"><h2>{escape(title)}</h2><p class="intro">{escape(s["intro"])}</p>{illustration}{points}{more}{section_links(key,c,lang)}</section>')
     langnav = "".join(f'<a href="{file}" lang="{k}" hreflang="{k}" data-lang="{k}" aria-label="{label}"'+(' aria-current="true"' if k==lang else '')+f'>{k.upper()}</a>' for k,file,label in [('en','index.html','English'),('fr','fr.html','Français')])
-    brand = '<svg aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1b433e"/><g fill="none" stroke="#d7f0dc" stroke-width="1.6"><path d="M8 22V10h8l6 6v6M8 16h14"/><circle cx="8" cy="10" r="2" fill="#d7f0dc"/><circle cx="8" cy="22" r="2" fill="#d7f0dc"/><circle cx="22" cy="16" r="2" fill="#d7f0dc"/></g></svg>'
+    atlas = "architecture/en.html" if lang == "en" else "architecture/index.html"
+    reference_links = f'<a href="{atlas}">{c["diagrams"]}</a><a href="{BLOB}docs/preparation/ENGINEERING-GUIDE.{lang}.md">{c["manual"]}</a>'
     return f'''<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(overview["title"])} · Meetings &amp; Events</title><meta name="description" content="{escape(overview["intro"])}"><link rel="alternate" hreflang="en" href="index.html"><link rel="alternate" hreflang="fr" href="fr.html"><link rel="stylesheet" href="assets/guide.css"><script defer src="assets/guide.js"></script></head><body id="top">
-<a class="skip" href="#content">{c["skip"]}</a><header><div class="bar"><a class="brand" href="#top">{brand}<span>Meetings &amp; Events</span></a><span class="edition">{c["brand"]}</span><div class="head-links"><nav aria-label="{c["controls"]}" class="language">{langnav}</nav><a class="source" href="{REPO}">GitHub <b aria-hidden="true">↗</b></a></div></div></header>
+<a class="skip" href="#content">{c["skip"]}</a><header class="site-header"><div class="bar"><a class="brand" href="#top">Meetings &amp; Events</a><div class="head-links"><nav aria-label="{c["controls"]}" class="language">{langnav}</nav><a class="source" href="{REPO}">GitHub <span aria-hidden="true">↗</span></a></div></div><nav class="edition" aria-label="{c["brand"]}"><a href="#overview" aria-current="page">{c["nav"][0]}</a>{reference_links}</nav></header>
 <div class="layout"><aside class="rail"><div class="nav-group"><nav aria-label="{c["navtitle"]}">{nav}</nav></div></aside><main id="content">
-<details class="mobile-nav"><summary>{c["mobile"]}</summary><nav aria-label="{c["navtitle"]}">{nav}</nav></details>
+<details class="mobile-nav"><summary>{c["mobile"]}</summary><nav aria-label="{c["navtitle"]}">{nav}<div class="nav-block"><p>{c["further"]}</p>{reference_links}</div></nav></details>
 {''.join(sections)}
-<footer><span>{c["foot"]}</span><a href="#top">{c["top"]} ↑</a></footer></main></div></body></html>
+<footer><span>{c["foot"]}</span><a href="#top">{c["top"]} ↑</a></footer></main>
+<aside class="on-page"><div><p class="toc-name" id="toc-label">{c["toc"]}</p><nav id="toc" aria-labelledby="toc-label"><a href="#capabilities">{c["capabilities"]}</a><a href="#prototype-scope">{c["scope"]}</a></nav></div></aside></div></body></html>
 '''
 
 if __name__ == "__main__":
