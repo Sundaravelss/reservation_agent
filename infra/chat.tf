@@ -22,8 +22,10 @@ resource "aws_bedrockagentcore_agent_runtime" "chat" {
   }
 
   lifecycle {
-    # Update the image and its matching environment atomically. Reusing a
-    # legacy S3 artifact during the role change can fail ZIP validation.
+    # The provider treats artifact type changes as replacement. Keep the
+    # runtime identity; later code releases use the versioned runtime API.
+    prevent_destroy = true
+    ignore_changes  = [agent_runtime_artifact]
     precondition {
       condition     = local.chat_guardrails_valid && local.reasoning_guardrail_valid
       error_message = "Supply versioned moderation and grounding configuration from bootstrap before hosting the chat."
