@@ -44,11 +44,11 @@
   },
   "runtime": {
     "title": "System architecture",
-    "intro": "An organiser can start with an email asking for a meeting room. The AWS workflow extracts the requirements and returns a route and a draft. The proposed pilot carries the same case through a room check, a sales decision when needed, an Outlook reply and a follow-up.",
+    "intro": "Browser chat and incoming Outlook mail use the same AWS URL and converge on the same AgentCore case handler. Microsoft Graph intake requires an authorised mailbox subscription.",
     "points": [
       {
         "label": "Request entry",
-        "text": "The AgentCore-compatible HTTP service accepts a message for qualification. An explicitly enabled demo operation also runs the multi-turn simulator. Extraction can use the offline simulator, Bedrock Converse or the direct Anthropic API."
+        "text": "Chat requests and Outlook notification requests use different routes on one Lambda Function URL. Chat uses the demo login. The Graph route validates the notification, queues a message reference and acknowledges receipt."
       },
       {
         "label": "The qualification path",
@@ -67,7 +67,7 @@
     "aws": {
       "aws": [
         "AWS architecture",
-        "The Stockholm configuration (eu-north-1) accepts text or an Outlook message ID. Follow the solid arrows for direct Claude inference. Selecting a component shows its role and the files that implement it."
+        "Chat calls the shared AgentCore agent directly after authentication. In the proposed Outlook path, SQS FIFO buffers email and EventBridge Pipes invokes Express to read, qualify and save each enquiry."
       ],
       "pilot": [
         "Live email pilot",

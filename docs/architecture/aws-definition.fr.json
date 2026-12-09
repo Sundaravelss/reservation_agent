@@ -1,120 +1,163 @@
 {
   "id": "aws",
-  "title": "Architecture AWS de qualification",
-  "summary": "Une demande traverse Express, Lambda puis AgentCore. La configuration de Stockholm appelle Claude directement. Une boîte configurée peut fournir le texte initial.",
+  "title": "Architecture AWS de qualification · cible",
+  "summary": "Le chat appelle directement l’agent AgentCore commun après authentification. Dans le parcours Outlook cible, SQS FIFO absorbe les e-mails et EventBridge Pipes déclenche Express pour lire, qualifier et enregistrer chaque demande.",
   "nodes": [
     {
-      "id": "flow",
-      "name": "Step Functions",
-      "line1": "Express · texte ou ID Graph",
-      "line2": "Choice → ReadGraph / Qualify",
-      "detail": "L’appelant autorisé par IAM transmet le texte ou un message_id. Express dirige le texte vers la qualification. Un identifiant déclenche d’abord une lecture si le secret Graph est configuré, sinon une erreur explicite. Le workflow expire après 150 secondes.",
-      "source": "infra/flow.tf · infra/roles.tf",
-      "status": "Défini par Terraform"
-    },
-    {
-      "id": "worker",
-      "name": "AWS Lambda",
-      "line1": "Lire ou qualifier",
-      "line2": "Python 3.13 · arm64",
-      "detail": "Deux actions utilisent la même Lambda. Read charge le secret facultatif de la boîte puis lit un message. Qualify appelle l’endpoint AgentCore LIVE avec un nouvel identifiant de session et le texte du message, puis retourne sa réponse JSON à Express.",
-      "source": "demo/worker.py · infra/flow.tf · infra/roles.tf",
-      "status": "Défini par Terraform"
-    },
-    {
-      "id": "runtime",
-      "name": "AgentCore Runtime",
-      "line1": "LIVE · /invocations",
-      "line2": "LangGraph · Python 3.12",
-      "detail": "Le gestionnaire HTTP valide le texte puis lance la qualification. La configuration de Stockholm sélectionne Claude direct. Express appelle l’opération de qualification ponctuelle. L’opération demo_case, activée séparément, suit un autre parcours.",
-      "source": "demo/runtime.py · demo/agent.py · infra/main.tf · infra/README.md",
-      "status": "Défini par Terraform"
-    },
-    {
-      "id": "bedrock",
-      "name": "Amazon Bedrock",
-      "line1": "Autre moteur de modèle",
-      "line2": "Converse · ARN du modèle",
-      "detail": "Le paramètre ENGINE=bedrock sélectionne Converse. Renseigner l’identifiant du modèle ou du profil d’inférence et autoriser les ARN concernés. Cette configuration est distincte de l’API Anthropic directe utilisée pour Stockholm.",
-      "source": "demo/agent.py · infra/main.tf · infra/roles.tf",
-      "status": "Fournisseur alternatif"
+      "id": "browser",
+      "name": "Chat",
+      "line1": "Saisir une demande",
+      "line2": "Conserver l’ID du dossier",
+      "detail": "Soumettre le message pour un dossier autorisé et afficher la réponse directe. En cas de saturation temporaire, réessayer avec le même identifiant d’événement.",
+      "status": "Architecture cible",
+      "source": "demo/web_proxy.py",
+      "line3": "Afficher le résultat"
     },
     {
       "id": "graph",
-      "name": "Microsoft Graph",
-      "line1": "Lecture de boîte en option",
-      "line2": "OAuth Entra → GET Graph",
-      "detail": "La Lambda obtient un jeton applicatif et lit l’objet et le corps en texte brut du message identifié dans la boîte configurée. Ce texte passe ensuite en qualification. La Lambda ne contient pas d’opération d’envoi de courriel.",
-      "source": "demo/worker.py · infra/flow.tf",
-      "status": "Connecteur facultatif"
+      "name": "Microsoft Graph · réception",
+      "line1": "Surveiller la boîte",
+      "line2": "Signaler le nouvel e-mail",
+      "detail": "Notification Outlook · Résoudre l’ID de conversation",
+      "status": "Architecture cible",
+      "source": "demo/graph_intake.py",
+      "line3": "Identifier la conversation"
     },
     {
-      "id": "anthropic",
-      "name": "API Anthropic",
-      "line1": "Claude en accès direct",
-      "line2": "HTTPS · sortie structurée",
-      "detail": "Le projet sélectionne l’API Messages directe. Le runtime lit la clé dans le secret configuré. Le message et les instructions franchissent la frontière du compte AWS. Les faits structurés validés et la décision reviennent à l’appelant du workflow.",
-      "source": "infra/README.md · demo/agent.py · src/meetings_agent/anthropic_messages.py",
-      "status": "Fournisseur configuré"
+      "id": "proxy",
+      "name": "Lambda de réception",
+      "line1": "Vérifier identité et dossier",
+      "line2": "Transmettre le chat en direct",
+      "detail": "Le chat renvoie la réponse du dossier à l’appelant authentifié. La route Outlook valide la notification et acquitte sa réception après acceptation durable.",
+      "status": "Architecture cible",
+      "source": "demo/web_proxy.py",
+      "line3": "Mettre les e-mails en file"
     },
     {
-      "id": "artifacts",
-      "name": "Amazon S3",
-      "line1": "Archive du runtime versionnée",
-      "line2": "Amorçage et publications",
-      "detail": "Terraform crée un bucket d’artefacts versionné, bloque l’accès public et exige TLS. AgentCore référence une version du ZIP. Les publications utilisent des clés basées sur le contenu et testent la version candidate avant promotion.",
-      "source": "infra/main.tf · scripts/release_runtime.py",
-      "status": "Défini par Terraform"
+      "id": "queue",
+      "name": "Amazon SQS FIFO",
+      "line1": "Mettre les e-mails en file",
+      "line2": "Ordonner par dossier",
+      "detail": "EventBridge Pipes transmet chaque événement à un workflow Step Functions Express synchrone.",
+      "status": "Architecture cible",
+      "source": "infra/chat-web/template.yaml",
+      "line3": "Relivrer en cas d’échec"
+    },
+    {
+      "id": "flow",
+      "name": "Step Functions Express",
+      "line1": "Lire le message Outlook",
+      "line2": "Réessayer la lecture si limitée",
+      "detail": "Pour un e-mail en file, lire le message autorisé et reprendre une lecture en échec avant d’appeler l’agent commun. En cas d’erreur temporaire d’écriture, reprendre avec le résultat existant dans la même exécution.",
+      "status": "Architecture cible",
+      "source": "infra/flow.tf",
+      "line3": "Appeler l’agent et enregistrer"
+    },
+    {
+      "id": "runtime",
+      "name": "AgentCore / LangGraph",
+      "line1": "Qualifier la demande",
+      "line2": "Limiter les appels simultanés",
+      "detail": "Pour le chat, l’agent répond directement via Lambda. Pour les e-mails, il renvoie le brouillon à Express, qui enregistre la version à valider.",
+      "status": "Architecture cible",
+      "source": "demo/chat_actions.py",
+      "line3": "Rédiger un brouillon"
+    },
+    {
+      "id": "store",
+      "name": "DynamoDB",
+      "line1": "Suivre la demande",
+      "line2": "Sauver brouillon et révision",
+      "detail": "Révision et résultat par demande · Déduplication et validation",
+      "status": "Architecture cible",
+      "source": "infra/chat_delivery.tf",
+      "line3": "Identifier les doublons"
+    },
+    {
+      "id": "review",
+      "name": "Validation par l’hôtelier",
+      "line1": "Relire ou modifier le brouillon",
+      "line2": "Valider destinataire et version",
+      "line3": "Refuser pour annuler l’envoi",
+      "detail": "Relire ou modifier le brouillon · Valider destinataire et version · Refuser pour annuler l’envoi",
+      "source": "demo/chat_actions.py",
+      "status": "Architecture cible"
+    },
+    {
+      "id": "delivery",
+      "name": "Microsoft Graph · envoi",
+      "line1": "Envoyer le suivi validé",
+      "line2": "Enregistrer le statut",
+      "line3": "Vérifier tout envoi incertain",
+      "detail": "La validation déclenche l’envoi du courriel de suivi via Microsoft Graph et enregistre le statut de soumission.",
+      "source": "src/meetings_agent/email_delivery.py",
+      "status": "Architecture cible"
     },
     {
       "id": "secrets",
       "name": "AWS Secrets Manager",
-      "line1": "Runtime → clé Claude",
-      "line2": "Lambda → secret Graph facultatif",
-      "detail": "Les secrets sont fournis par ARN. Les accès dépendent du rôle et du moteur. En mode Claude direct, le runtime peut lire le secret Anthropic. La Lambda ne reçoit le droit de lire le secret Graph que si une boîte est configurée.",
-      "source": "infra/main.tf · infra/roles.tf · demo/worker.py",
-      "status": "Prérequis externe"
+      "line1": "Garder les accès à la boîte",
+      "line2": "Protéger le secret du webhook",
+      "detail": "Identifiants Graph, webhook et modèle · Accès limité par rôle IAM",
+      "status": "Architecture cible",
+      "source": "infra/chat-web/template.yaml",
+      "line3": "Fournir la clé du modèle"
+    },
+    {
+      "id": "ecr",
+      "name": "Amazon ECR",
+      "line1": "Stocker les images",
+      "line2": "Déployer par empreinte",
+      "detail": "Stocker les images · Déployer par empreinte · Conserver la version précédente",
+      "status": "Architecture cible",
+      "source": "docs/preparation/AWS-demo-revised-implementation-plan.md",
+      "line3": "Conserver la version précédente"
     },
     {
       "id": "logs",
       "name": "Amazon CloudWatch",
-      "line1": "Journaux Express et Lambda",
-      "line2": "Rétention de 14 jours",
-      "detail": "Les groupes Express et Lambda sont configurés pour 14 jours. Express enregistre les erreurs sans les données d’exécution. Le rôle du runtime autorise aussi ses journaux, les traces X-Ray et des métriques AgentCore. La réception effective est à vérifier par intégration.",
-      "source": "infra/flow.tf · infra/roles.tf · src/meetings_agent/telemetry.py",
-      "status": "Défini par Terraform"
+      "line1": "Suivre l’âge en file",
+      "line2": "Mesurer le délai de réponse",
+      "detail": "Âge en file, échecs de traitement · Latence, limitations et usage de jetons",
+      "status": "Architecture cible",
+      "source": "infra/flow.tf",
+      "line3": "Alerter sur les échecs"
+    },
+    {
+      "id": "agentobs",
+      "name": "AgentCore Observability",
+      "line1": "Examiner les sessions",
+      "line2": "Tracer les appels lents",
+      "line3": "Repérer les spans en erreur",
+      "detail": "Examiner les sessions · Tracer les appels lents · Repérer les spans en erreur",
+      "source": "docs/observabilite/AWS.md",
+      "status": "Architecture cible"
+    },
+    {
+      "id": "langfuse",
+      "name": "Langfuse",
+      "line1": "Tracer modèle et outils",
+      "line2": "Suivre jetons et latence",
+      "line3": "Évaluer les décisions",
+      "detail": "Tracer modèle et outils · Suivre jetons et latence · Évaluer les décisions",
+      "source": "docs/observabilite/LANGFUSE.md",
+      "status": "Architecture cible"
     }
   ],
   "notes": [
     [
-      "Autorisation",
-      "Les rôles séparent les appels. La machine d’états peut invoquer la Lambda, la Lambda peut appeler LIVE et le runtime peut utiliser son fournisseur configuré."
+      "Implémentation actuelle",
+      "Le chat appelle le traitement conversationnel de façon synchrone, avec une passerelle pour les invités si elle est configurée. L’intégration Outlook facultative traite actuellement les e-mails en file via Lambda. Express assure séparément la qualification ponctuelle. Le schéma présente le parcours e-mail cible de Pipes vers Express."
     ],
     [
-      "Preuve d’exécution",
-      "Terraform décrit le déploiement. Valider une demande synthétique avec le test de bout en bout. La lecture Graph demande une vérification distincte sur une boîte de test."
+      "Après validation",
+      "La validation déclenche l’envoi du courriel de suivi via Microsoft Graph et enregistre le statut de soumission."
     ]
   ],
   "legend": [
     [
-      "Défini par Terraform",
-      "Déclaré dans le module applicatif"
-    ],
-    [
-      "Fournisseur configuré",
-      "Sélectionné pour Stockholm"
-    ],
-    [
-      "Fournisseur alternatif",
-      "Sélection explicite dans la configuration"
-    ],
-    [
-      "Connecteur facultatif",
-      "Boîte de test autorisée requise"
-    ],
-    [
-      "Prérequis externe",
-      "Secret existant fourni par ARN"
+      "Architecture cible",
+      "Le chat appelle directement l’agent AgentCore commun après authentification. Dans le parcours Outlook cible, SQS FIFO absorbe les e-mails et EventBridge Pipes déclenche Express pour lire, qualifier et enregistrer chaque demande."
     ]
   ],
   "captions": {
@@ -126,7 +169,11 @@
     "worker": "appel",
     "runtime": "LIVE",
     "model": "variante",
-    "legend": "Les flèches pleines indiquent le parcours configuré. Les pointillés indiquent une configuration facultative.",
-    "eyebrow": "DEMANDES DE RÉUNION"
+    "eyebrow": "DEMANDES DE RÉUNION",
+    "invoke": "Appeler le dossier",
+    "draft": "Brouillon e-mail à valider",
+    "approved": "Validé",
+    "save": "Enregistrer la version",
+    "direct_chat": "Chat · requête / réponse directe"
   }
 }

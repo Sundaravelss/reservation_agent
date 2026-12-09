@@ -48,11 +48,11 @@
   },
   "runtime": {
     "title": "Architecture du système",
-    "intro": "Un organisateur peut demander une salle par courriel. Le workflow AWS extrait les besoins, oriente le dossier et renvoie un brouillon. Le pilote proposé couvre ensuite la recherche d’une salle, la validation commerciale si nécessaire, la réponse Outlook et la relance.",
+    "intro": "Le chat et les e-mails Outlook utilisent la même URL AWS et le même traitement de dossier dans AgentCore. La réception via Microsoft Graph nécessite un abonnement à une boîte autorisée.",
     "points": [
       {
         "label": "Reprise humaine",
-        "text": "Le nœud de revue appelle interrupt(). Le point de reprise est sauvegardé. Command(resume=…) reprend le même fil avec la décision du commercial et la révision qu’il a relue."
+        "text": "Le chat et les notifications Outlook ont deux routes sur une même URL Lambda. Le chat utilise les identifiants de démonstration. La route Graph valide la notification, met la référence en file et confirme la réception."
       },
       {
         "label": "Hébergement et modèle",
@@ -71,7 +71,7 @@
     "aws": {
       "aws": [
         "Architecture AWS",
-        "La configuration de Stockholm (eu-north-1) accepte du texte ou un identifiant de courriel Outlook. Les flèches continues indiquent le parcours avec appel direct à Claude. Sélectionnez un composant pour voir son rôle et les fichiers qui l’implémentent."
+        "Le chat appelle directement l’agent AgentCore commun après authentification. Dans le parcours Outlook cible, SQS FIFO absorbe les e-mails et EventBridge Pipes déclenche Express pour lire, qualifier et enregistrer chaque demande."
       ],
       "pilot": [
         "Pilote de messagerie Outlook",

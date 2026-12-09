@@ -8,16 +8,16 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parent
 NS = "http://www.w3.org/2000/svg"
 POSITIONS = {
-    "flow": (48, 204, 207), "worker": (339, 204, 207),
-    "runtime": (630, 204, 207), "bedrock": (921, 204, 207),
-    "graph": (1209, 124, 243), "anthropic": (1209, 309, 243),
-    "artifacts": (48, 449, 326), "secrets": (424, 449, 326), "logs": (800, 449, 328),
+    "browser": (25, 141, 212), "graph": (25, 397, 212), "proxy": (280, 269, 220),
+    "queue": (540, 207, 226), "flow": (898, 207, 240),
+    "runtime": (898, 359, 240), "store": (1280, 207, 182),
+    "review": (898, 511, 240), "delivery": (25, 511, 212),
+    "secrets": (25, 733, 260), "ecr": (320, 733, 260), "logs": (615, 733, 260),
+    "agentobs": (910, 733, 260), "langfuse": (1200, 733, 255),
 }
-PALETTE = {
-    "flow": "#a82673", "worker": "#b34e10", "runtime": "#087288", "bedrock": "#087288",
-    "graph": "#4563a2", "anthropic": "#8f603d", "artifacts": "#417038",
-    "secrets": "#ab3a4b", "logs": "#834b97",
-}
+PALETTE = dict.fromkeys(POSITIONS, "#087288")
+ICONS = {key: key + ".svg" for key in POSITIONS}
+ICONS.update(proxy="worker.svg", graph="graph.png", delivery="graph.png", agentobs="runtime.svg")
 
 
 def add(parent, tag, **attrs):
@@ -35,6 +35,13 @@ def wire(svg, start, end, path, caption, x, y, optional=False):
     text(svg, x, y, caption, 13, 600, text_anchor="middle")
 
 
+def icon(parent, filename, x, y, size):
+    path = ROOT / "aws-icons" / filename
+    mime = "image/png" if path.suffix == ".png" else "image/svg+xml"
+    uri = f"data:{mime};base64," + b64encode(path.read_bytes()).decode("ascii")
+    add(parent, "image", x=x, y=y, width=size, height=size, href=uri)
+
+
 def component(svg, node):
     ident = node["id"]
     x, y, width = POSITIONS[ident]
@@ -43,18 +50,15 @@ def component(svg, node):
     add(group, "title").text = node["name"] + " · " + node["detail"]
     add(group, "rect", **{"class": "box"}, width=width, height=94, rx=8, fill="#ffffff", stroke="#a9b5c3")
     add(group, "rect", x=1, y=12, width=4, height=70, rx=2, fill=PALETTE[ident])
-    if ident not in {"graph", "anthropic"}:
-        icon = (ROOT / "aws-icons" / f"{ident}.svg").read_bytes()
-        uri = "data:image/svg+xml;base64," + b64encode(icon).decode("ascii")
-        add(group, "image", x=16, y=-18, width=29, height=29, href=uri)
-    text(group, 16, 33, node["name"], 17, 700, "#18283c")
-    text(group, 16, 53, node["line1"], 13, 500)
-    text(group, 16, 74, node["line2"], 13, 400, "#47596d")
+    icon(group, ICONS[ident], 16, -18, 29)
+    text(group, 16, 28, node["name"], 14 if ident in {"graph", "delivery"} else 17, 700, "#18283c")
+    for y, key in zip((48, 65, 82), ("line1", "line2", "line3")):
+        text(group, 16, y, node[key], 13, 500)
 
 
 def render(data, lang):
     c = data["captions"]
-    svg = ET.Element("svg", {"xmlns": NS, "width": "1480", "height": "612", "viewBox": "0 0 1480 612",
+    svg = ET.Element("svg", {"xmlns": NS, "width": "1480", "height": "867", "viewBox": "0 0 1480 867",
                              "role": "img", "aria-labelledby": "aws-title aws-desc", "lang": lang,
                              "font-family": "Arial, Helvetica, sans-serif"})
     add(svg, "title", id="aws-title").text = data["title"]
@@ -63,23 +67,25 @@ def render(data, lang):
     marker = add(defs, "marker", id="aws-arrow", markerWidth=7, markerHeight=7,
                  refX=6, refY=3.5, orient="auto")
     add(marker, "path", d="M0 0 7 3.5 0 7Z", fill="#54647b")
-    add(svg, "rect", width=1480, height=612, fill="#ffffff")
+    add(svg, "rect", width=1480, height=867, fill="#ffffff")
     add(svg, "rect", width=1480, height=84, fill="#17283c")
     text(svg, 30, 25, c["eyebrow"], 11, 700, "#cadefa", letter_spacing=1.5)
     text(svg, 30, 60, data["title"], 31, 700, "#ffffff")
-    add(svg, "rect", x=19, y=104, width=1138, height=459, rx=12, fill="#f3f6fa", stroke="#8392a5")
-    text(svg, 48, 135, c["region"], 20, 700)
-    text(svg, 1209, 109, c["external"], 17, 700)
-    wire(svg, "flow", "worker", "M255 248 H333", c["worker"], 294, 238)
-    wire(svg, "worker", "runtime", "M546 248 H624", c["runtime"], 585, 238)
-    wire(svg, "runtime", "bedrock", "M837 248 H915", c["model"], 876, 238, optional=True)
-    wire(svg, "worker", "graph", "M440 204 V170 H1203", c["optional"], 782, 159, optional=True)
-    wire(svg, "runtime", "anthropic", "M734 298 V356 H1203", c["direct"], 954, 344)
-    add(svg, "path", d="M48 389H1128", stroke="#c1cbd6")
-    text(svg, 48, 423, c["support"], 18, 700)
+    text(svg, 30, 114, c["region"], 16, 600)
+    wire(svg, "browser", "proxy", "M237 188 H258 V292 H276", "", 0, 0)
+    wire(svg, "graph", "proxy", "M237 444 H258 V340 H276", "", 0, 0)
+    wire(svg, "proxy", "queue", "M500 293 H519 V254 H536", "", 0, 0)
+    wire(svg, "proxy", "runtime", "M500 339 H519 V406 H894", c["direct_chat"], 646, 394)
+    wire(svg, "queue", "flow", "M766 254 H894", "EventBridge Pipes", 832, 241)
+    icon(svg, "pipes.svg", 819, 198, 26)
+    wire(svg, "flow", "runtime", "M1018 301 V355", c["invoke"], 1098, 334)
+    wire(svg, "flow", "store", "M1138 254 H1276", c["save"], 1209, 241)
+    wire(svg, "runtime", "review", "M1018 453 V507", c["draft"], 1102, 486)
+    wire(svg, "review", "delivery", "M898 558 H241", c["approved"], 567, 546)
+    add(svg, "path", d="M25 659H1450", stroke="#c1cbd6")
+    text(svg, 40, 696, c["support"], 20, 700)
     for node in data["nodes"]:
         component(svg, node)
-    text(svg, 28, 592, c["legend"], 15, 400)
     ET.indent(svg)
     return ET.tostring(svg, encoding="unicode") + "\n"
 

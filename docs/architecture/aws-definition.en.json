@@ -1,120 +1,163 @@
 {
   "id": "aws",
-  "title": "AWS qualification architecture",
-  "summary": "A single enquiry runs through Express, Lambda and AgentCore. The Stockholm configuration calls Claude directly. A configured mailbox can supply the initial text.",
+  "title": "AWS qualification architecture · proposed",
+  "summary": "Chat calls the shared AgentCore agent directly after authentication. In the proposed Outlook path, SQS FIFO buffers email and EventBridge Pipes invokes Express to read, qualify and save each enquiry.",
   "nodes": [
     {
-      "id": "flow",
-      "name": "Step Functions",
-      "line1": "Express · text or message ID",
-      "line2": "Choice → ReadGraph / Qualify",
-      "detail": "The IAM-authorized caller supplies a message or message_id. Express routes text to qualification. A message ID triggers a read first when a Graph secret is configured, or an explicit failure otherwise. The workflow timeout is 150 seconds.",
-      "source": "infra/flow.tf · infra/roles.tf",
-      "status": "Defined in Terraform"
-    },
-    {
-      "id": "worker",
-      "name": "AWS Lambda",
-      "line1": "Read mail or qualify text",
-      "line2": "Python 3.13 · arm64",
-      "detail": "Two actions share one worker. Read loads the optional mailbox credential and retrieves one message. Qualify invokes the AgentCore LIVE endpoint with a new session ID and the message text, then returns its JSON response to Express.",
-      "source": "demo/worker.py · infra/flow.tf · infra/roles.tf",
-      "status": "Defined in Terraform"
-    },
-    {
-      "id": "runtime",
-      "name": "AgentCore Runtime",
-      "line1": "LIVE · /invocations",
-      "line2": "LangGraph · Python 3.12",
-      "detail": "The HTTP handler validates the text and runs qualification. The Stockholm configuration uses the direct Claude provider. Express calls the stateless message operation. The separately gated demo_case operation is outside this path.",
-      "source": "demo/runtime.py · demo/agent.py · infra/main.tf · infra/README.md",
-      "status": "Defined in Terraform"
-    },
-    {
-      "id": "bedrock",
-      "name": "Amazon Bedrock",
-      "line1": "Alternative model backend",
-      "line2": "Converse · model ARN",
-      "detail": "Setting ENGINE to bedrock selects Converse. Set the model or inference profile ID and allow the relevant model ARNs. This is a separate provider configuration from the direct Anthropic API used in the Stockholm setup.",
-      "source": "demo/agent.py · infra/main.tf · infra/roles.tf",
-      "status": "Alternative provider"
+      "id": "browser",
+      "name": "Chat",
+      "line1": "Submit a message",
+      "line2": "Keep the case ID",
+      "detail": "Submit a turn against an authorised case and display the direct reply. Retry temporary capacity errors with the same event ID.",
+      "status": "Target design",
+      "source": "demo/web_proxy.py",
+      "line3": "Display the result"
     },
     {
       "id": "graph",
-      "name": "Microsoft Graph",
-      "line1": "Optional mailbox read",
-      "line2": "Entra OAuth → Graph GET",
-      "detail": "The worker obtains an application token and retrieves subject and plain-text body for the specified message in the configured mailbox. That text then follows the qualification path. This worker has no outbound mail operation.",
-      "source": "demo/worker.py · infra/flow.tf",
-      "status": "Optional connector"
+      "name": "Microsoft Graph · receive",
+      "line1": "Watch the inbox",
+      "line2": "Notify on new email",
+      "detail": "Inbox change notification · Resolve conversation ID",
+      "status": "Target design",
+      "source": "demo/graph_intake.py",
+      "line3": "Identify the conversation"
     },
     {
-      "id": "anthropic",
-      "name": "Anthropic API",
-      "line1": "Direct Claude provider",
-      "line2": "HTTPS · structured result",
-      "detail": "The project configuration selects the direct Messages API. The runtime reads the API key from the configured secret; the prompt and message cross the AWS account boundary. Validated structured facts and route return to the workflow caller.",
-      "source": "infra/README.md · demo/agent.py · src/meetings_agent/anthropic_messages.py",
-      "status": "Configured provider"
+      "id": "proxy",
+      "name": "Intake Lambda",
+      "line1": "Check identity and case",
+      "line2": "Forward chat directly",
+      "detail": "Chat returns the case handler response to the authenticated caller. Outlook validates the notification and receives a receipt after durable acceptance.",
+      "status": "Target design",
+      "source": "demo/web_proxy.py",
+      "line3": "Enqueue Outlook mail"
     },
     {
-      "id": "artifacts",
-      "name": "Amazon S3",
-      "line1": "Versioned runtime ZIP",
-      "line2": "Bootstrap and release artifacts",
-      "detail": "Terraform creates a versioned artifact bucket, blocks public access and requires TLS. AgentCore references a ZIP object version. Releases upload content-addressed artifacts and stage the same candidate version before promotion.",
-      "source": "infra/main.tf · scripts/release_runtime.py",
-      "status": "Defined in Terraform"
+      "id": "queue",
+      "name": "Amazon SQS FIFO",
+      "line1": "Buffer Outlook enquiries",
+      "line2": "Preserve order per case",
+      "detail": "EventBridge Pipes delivers one queued event to synchronous Step Functions Express.",
+      "status": "Target design",
+      "source": "infra/chat-web/template.yaml",
+      "line3": "Retry failed deliveries"
+    },
+    {
+      "id": "flow",
+      "name": "Step Functions Express",
+      "line1": "Load Outlook message",
+      "line2": "Retry throttled Outlook reads",
+      "detail": "For a queued Outlook enquiry, read the authorised message and retry a transient read before calling the shared agent. Retry a transient save with the existing result within the same execution.",
+      "status": "Target design",
+      "source": "infra/flow.tf",
+      "line3": "Run agent and save draft"
+    },
+    {
+      "id": "runtime",
+      "name": "AgentCore / LangGraph",
+      "line1": "Qualify the enquiry",
+      "line2": "Limit concurrent model calls",
+      "detail": "For chat, the agent returns the response directly through Lambda. For email, the agent returns the draft to Express, which saves the revision for review.",
+      "status": "Target design",
+      "source": "demo/chat_actions.py",
+      "line3": "Draft a reply"
+    },
+    {
+      "id": "store",
+      "name": "DynamoDB",
+      "line1": "Track request status",
+      "line2": "Save draft and revision",
+      "detail": "Case revision and request result · Deduplication and approval state",
+      "status": "Target design",
+      "source": "infra/chat_delivery.tf",
+      "line3": "Detect duplicate events"
+    },
+    {
+      "id": "review",
+      "name": "Hotelier approval",
+      "line1": "Review or edit the draft",
+      "line2": "Confirm recipient and revision",
+      "line3": "Decline to stop delivery",
+      "detail": "Review or edit the draft · Confirm recipient and revision · Decline to stop delivery",
+      "source": "demo/chat_actions.py",
+      "status": "Target design"
+    },
+    {
+      "id": "delivery",
+      "name": "Microsoft Graph · send",
+      "line1": "Send approved follow-up email",
+      "line2": "Record the delivery status",
+      "line3": "Reconcile uncertain sends",
+      "detail": "Approval submits the reviewed follow-up email to Microsoft Graph and records the submission status.",
+      "source": "src/meetings_agent/email_delivery.py",
+      "status": "Target design"
     },
     {
       "id": "secrets",
       "name": "AWS Secrets Manager",
-      "line1": "Runtime → Claude key",
-      "line2": "Worker → optional Graph secret",
-      "detail": "Secrets are supplied by ARN. Access is separated by role and engine. In direct Claude mode the runtime can read the Anthropic secret. The worker receives access to the Graph secret only when a mailbox integration is configured.",
-      "source": "infra/main.tf · infra/roles.tf · demo/worker.py",
-      "status": "External prerequisite"
+      "line1": "Store mailbox credentials",
+      "line2": "Protect webhook secrets",
+      "detail": "Mailbox, webhook and model credentials · Read through scoped IAM roles",
+      "status": "Target design",
+      "source": "infra/chat-web/template.yaml",
+      "line3": "Supply the model key"
+    },
+    {
+      "id": "ecr",
+      "name": "Amazon ECR",
+      "line1": "Store container images",
+      "line2": "Pin releases by digest",
+      "detail": "Store container images · Pin releases by digest · Retain rollback images",
+      "status": "Target design",
+      "source": "docs/preparation/AWS-demo-revised-implementation-plan.md",
+      "line3": "Retain rollback images"
     },
     {
       "id": "logs",
       "name": "Amazon CloudWatch",
-      "line1": "Workflow and Lambda logs",
-      "line2": "14-day log groups",
-      "detail": "Terraform sets 14-day retention for the Express and Lambda groups. Express logs errors without execution data. The runtime role separately permits runtime logs, X-Ray telemetry and metrics in the AgentCore namespace. Verify actual delivery for each integration.",
-      "source": "infra/flow.tf · infra/roles.tf · src/meetings_agent/telemetry.py",
-      "status": "Defined in Terraform"
+      "line1": "Track queue age",
+      "line2": "Measure response time",
+      "detail": "Queue age, DLQ depth, workflow failures · Latency, throttling and token usage",
+      "status": "Target design",
+      "source": "infra/flow.tf",
+      "line3": "Alert on failures"
+    },
+    {
+      "id": "agentobs",
+      "name": "AgentCore Observability",
+      "line1": "Inspect runtime sessions",
+      "line2": "Trace slow invocations",
+      "line3": "Find failing spans",
+      "detail": "Inspect runtime sessions · Trace slow invocations · Find failing spans",
+      "source": "docs/observabilite/AWS.md",
+      "status": "Target design"
+    },
+    {
+      "id": "langfuse",
+      "name": "Langfuse",
+      "line1": "Trace model and tool calls",
+      "line2": "Track tokens and latency",
+      "line3": "Score agent decisions",
+      "detail": "Trace model and tool calls · Track tokens and latency · Score agent decisions",
+      "source": "docs/observabilite/LANGFUSE.md",
+      "status": "Target design"
     }
   ],
   "notes": [
     [
-      "Authorization",
-      "Separate execution roles scope service calls. The state machine can invoke the worker, the worker can invoke LIVE and the runtime can use its configured provider."
+      "Current implementation",
+      "The chat code invokes the conversational case handler synchronously, with a guest gateway when configured. The optional Outlook integration currently consumes queued mail through Lambda. Express separately supports one-off qualification. The diagram shows the proposed Pipes-to-Express email route."
     ],
     [
-      "Operational evidence",
-      "Terraform describes the deployment. Validate a synthetic request with the end-to-end smoke check. Optional Graph reads require a separate test mailbox check."
+      "After approval",
+      "Approval submits the reviewed follow-up email to Microsoft Graph and records the submission status."
     ]
   ],
   "legend": [
     [
-      "Defined in Terraform",
-      "Declared by the application module"
-    ],
-    [
-      "Configured provider",
-      "Selected for Stockholm"
-    ],
-    [
-      "Alternative provider",
-      "Explicitly selected in configuration"
-    ],
-    [
-      "Optional connector",
-      "Requires an authorized test mailbox"
-    ],
-    [
-      "External prerequisite",
-      "Existing secret supplied by ARN"
+      "Target design",
+      "Chat calls the shared AgentCore agent directly after authentication. In the proposed Outlook path, SQS FIFO buffers email and EventBridge Pipes invokes Express to read, qualify and save each enquiry."
     ]
   ],
   "captions": {
@@ -126,7 +169,11 @@
     "worker": "invoke",
     "runtime": "LIVE",
     "model": "alternative",
-    "legend": "Solid arrows show the configured path. Dashed arrows require optional configuration.",
-    "eyebrow": "MEETING ENQUIRIES"
+    "eyebrow": "MEETING ENQUIRIES",
+    "invoke": "Invoke case handler",
+    "draft": "Email draft for review",
+    "approved": "Approved",
+    "save": "Save revision",
+    "direct_chat": "Chat · direct request / reply"
   }
 }
