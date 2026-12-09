@@ -58,10 +58,10 @@ jobs:
           uv sync --locked --extra runtime
           if [[ -z "$REUSE_RUNTIME_IMAGE_URI" && -z "$REUSE_WEB_IMAGE_URI" ]]; then
             bash scripts/build_images.sh both
+            bash scripts/smoke_images.sh both
           else
             [[ -n "$REUSE_RUNTIME_IMAGE_URI" && -n "$REUSE_WEB_IMAGE_URI" ]]
           fi
-          bash scripts/smoke_images.sh both
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ vars.CHAT_ROLE_ARN }}
@@ -84,6 +84,14 @@ jobs:
             aws ecr describe-images --repository-name accor-meetings-chat-web --image-ids "imageDigest=sha256:${REUSE_WEB_IMAGE_URI##*@sha256:}" --query 'imageDetails[0].imageDigest' --output text >/dev/null
             runtime_uri="$REUSE_RUNTIME_IMAGE_URI"
             web_uri="$REUSE_WEB_IMAGE_URI"
+            export DOCKER_CONFIG="$(mktemp -d)"
+            trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+            aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$registry" >&2
+            docker pull "$runtime_uri"
+            docker pull "$web_uri"
+            docker tag "$runtime_uri" accor-meetings-runtime:local
+            docker tag "$web_uri" accor-meetings-web:local
+            bash scripts/smoke_images.sh both
           else
             runtime_uri="$(bash scripts/publish_image.sh runtime)"
             web_uri="$(bash scripts/publish_image.sh web)"
