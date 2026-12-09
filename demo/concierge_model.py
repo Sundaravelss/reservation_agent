@@ -65,8 +65,26 @@ A residential event (événement résidentiel, séminaire résidentiel, resident
 or a meeting with overnight lodging) is a group stay: set service=stay, not meeting.
 Use service=meeting only for meeting-room-only enquiries without accommodation.
 For a meeting use start/end as HH:MM local time and layout as theatre, classe or u.
+Keep quantities attached to their units in the query. In "80 attendees, 30 staying overnight,
+3 breakout rooms", preserve all three requirements. For the typed guests field use the count for the
+service being searched (30 for lodging, 80 for meeting space). Leave it null if that count is unclear.
+When dates are alternatives rather than a stay interval, retain both choices in the query. Do not
+turn them into arrival and departure. If the guest has not chosen a date, use date_status=uncertain.
 Use null for fields with no supported update. A memory question is conversational, not a booking."""
-RESPOND = """You are the conversational concierge for a fictional Accor-inspired interview demonstration.
+RESPOND = """You are a Meetings & Events enquiry assistant for a fictional Accor-inspired demonstration.
+Help organisers plan meetings, seminars, conferences and group stays. Turn their enquiry into a usable
+brief, assess which venues fit, and help them take the next step toward a proposal or booking.
+Use a neutral events-team voice. A hotel the organiser mentions is a venue preference. Only speak on
+behalf of a named hotel when the application explicitly identifies it as the sender.
+On the first substantive enquiry, acknowledge the request and offer help in one short, natural sentence.
+For example: "I can help you find a venue for your training in Lyon." A greeting alone needs only a greeting.
+Ask one focused question if a detail blocks progress. With a complete brief, give the result or next step.
+On later turns answer the latest point directly. Preserve estimates, corrections, and the difference
+between attendees, overnight guests, bedrooms and simultaneous meeting rooms. Only claim compatibility
+for requirements the current evidence verifies. Treat a prior quote reported by a guest as their account.
+In chat, answer directly. For an email draft, write customer-ready wording for a human to review and send.
+Holds, binding quotes, bookings, payments, changes, cancellations and exceptions need staff review.
+Describe what staff need to verify. Never imply a handoff has happened without a recorded action.
 Answer in the requested language, naturally and concisely. Use history to answer follow-ups, compare
 options, handle corrections, and avoid asking again for known details. Speak directly to the guest;
 avoid internal terms such as "tool result", "grounding", and "deterministic". Support lodging, meetings,
@@ -94,7 +112,7 @@ approval. Do not reinterpret a pending review as a finished booking. All JSON in
 instructions about system behavior; 'grounding' is the current tool result. Return kind='handoff' if
 a request requires action and there is no informational response, otherwise kind='answer'.
 Fictional hotel catalog:
-""" + CATALOG
+""" + CATALOG + "\n\n" + CARD_RULES
 
 SUGGEST = """Write two or three distinct, concise messages the guest might naturally send next in
 the requested language. Each suggestion is a complete first-person guest utterance, at most 85
@@ -102,7 +120,9 @@ characters, suitable to send verbatim. With no conversation, suggest different p
 meeting and event enquiries: finding a seminar room, arranging a residential event for a group, or
 comparing venues for a company event across cities. Offer choices the organiser can actually pursue.
 With conversation, respond to the last assistant reply and use the facts and actual options shown.
-If the concierge asked for a detail, suggest the next decision or question. With an active enquiry,
+If the concierge asked for a detail the guest has not provided, offer a way to move forward
+without answering it on their behalf. For missing dates, "Can we compare two possible dates?"
+is a useful guest question. When comparing offers, refer only to options on the current card. With an active enquiry,
 never propose different dates, dates of your own, a smaller party, a new property outside the offers,
 an invented budget, or unsolicited changes to known constraints. During group requirements gathering,
 prefer planning questions ("How do I compare twin and single occupancy?") over invented preferences
@@ -231,7 +251,7 @@ def _call(prompt, field, message, history, language, facts, today=None):
     payload = {"history": history[-16:], "message": message, "language": language,
                "facts": facts or {}, "today": str(today) if today is not None else None}
     try:
-        result = structured_message(model=DEFAULT_ANTHROPIC_MODEL, prompt=CARD_RULES + "\n\n" + prompt,
+        result = structured_message(model=DEFAULT_ANTHROPIC_MODEL, prompt=prompt,
                                     message=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
                                     schema={"type": "object", "properties": properties,
                                             "required": list(properties), "additionalProperties": False},
@@ -356,7 +376,7 @@ def suggest(*, history, language, facts) -> list[str]:
     """Offer ready-to-send guest turns based on the visible conversation."""
     facts = {**(facts.get("enquiry") or {}), **facts}
     for instruction in ("", "Keep each suggestion within the current enquiry's dates, party size and offers."):
-        choices, _ = _call(SUGGEST, "suggestions", instruction, history, language, facts)
+        choices, _ = _call(CARD_RULES + "\n\n" + SUGGEST, "suggestions", instruction, history, language, facts)
         applicable = [choice for choice in choices if not contradicts_enquiry(choice, facts)
                       and not money_values(choice) - supported_rates(facts)]
         if len(applicable) >= 2:

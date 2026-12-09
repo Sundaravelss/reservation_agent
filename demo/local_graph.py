@@ -13,7 +13,7 @@ from meetings_agent.inventory import search_rooms
 from meetings_agent import guardrails
 from meetings_agent.property_directory import find_property
 from meetings_agent.availability_graph import build_availability_graph
-from meetings_agent.language import ambiguous_numeric_date
+from meetings_agent.language import LABELS, ambiguous_numeric_date
 from meetings_agent.policy import decide
 
 AUTH = dict(active=True, current_revision=True, automation_enabled=True, recipient_ok=True)
@@ -269,7 +269,7 @@ def build_case(saver, deliver):
         previous = s.get("facts", {})
         extracted = (agent.simulate(text) if engine == "concierge"
                      else agent.handle({"message": text})["facts"])
-        count_reply = (s.get("status") == "awaiting_details" and missing_details(previous) == ["effectif"]
+        count_reply = (s.get("status") == "awaiting_details" and missing_details(previous)[:1] == ["effectif"]
                        and re.fullmatch(r"[0-9]{1,6}", text.strip()))
         interpreted = normalize(text, extracted, previous)
         # A new turn must establish its own relation to the case. Inherited facts
@@ -323,11 +323,17 @@ def build_case(saver, deliver):
                 facts = {k: v for k, v in facts.items() if k != "date"}
             missing = missing_details(facts)
             if missing:
-                if "ville" in missing:
-                    draft = ("Hello, which city are you considering?" if lang == "en"
-                             else "Bonjour, dans quelle ville souhaitez-vous organiser cet événement ?")
+                field = missing[0]
+                city = facts.get("ville")
+                if lang == "en":
+                    opening = "I can help you find a meeting room" + (f" in {city}." if city else ".")
+                    question = ("Which city are you considering?" if field == "ville"
+                                else f"Could you confirm {LABELS[lang][field]}?")
                 else:
-                    draft = decide("clarifier", **AUTH, language={"explicit": lang}, missing=missing)["text"]
+                    opening = "Je peux vous aider à trouver une salle" + (f" à {city}." if city else ".")
+                    question = ("Dans quelle ville souhaitez-vous organiser cet événement ?" if field == "ville"
+                                else f"Pourriez-vous préciser {LABELS[lang][field]} ?")
+                draft = question if s.get("history") else f"{opening} {question}"
                 return {"status": "awaiting_details", "kind": "clarification", "draft": draft, "facts": facts}
             graph = build_availability_graph(allowed_hotels=["LY1", "LY2", "PA1", "LI1", "NI1", "BO1", "MA1", "ST1", "TO1"], clock=lambda: now,
                                              authorization=AUTH | {"language": {"explicit": lang}}, synthetic_calendar=True)

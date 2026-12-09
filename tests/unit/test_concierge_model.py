@@ -21,7 +21,10 @@ def test_reply_includes_catalog_and_trusted_grounding():
                       return_value={"kind": "answer", "text": "Would you prefer a suite?"}) as provider:
         facts = {"grounding": "Suite Confluence in Lyon."}
         assert concierge.reply("What else?", history=[], language="en", facts=facts).endswith("suite?")
-    assert "Bains des Rives" in provider.call_args.kwargs["prompt"]
+    prompt = provider.call_args.kwargs["prompt"]
+    assert prompt.startswith("You are a Meetings & Events enquiry assistant")
+    assert "one short, natural sentence" in prompt
+    assert concierge.CARD_RULES in prompt and "Bains des Rives" in prompt
     assert json.loads(provider.call_args.kwargs["message"])["facts"] == facts
 
 
