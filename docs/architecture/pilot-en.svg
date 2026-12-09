@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1264" height="483" viewBox="0 0 1264 483" role="img" aria-labelledby="pilot-title pilot-desc" lang="en" font-family="Arial, Helvetica, sans-serif">
-  <title id="pilot-title">Proposed email pilot</title>
+  <title id="pilot-title">Outlook email pilot</title>
   <desc id="pilot-desc">A validated Outlook event wakes a LangGraph case. Factual replies and approved drafts use the same delivery ledger. A scheduled reminder rechecks the case after 48 hours.</desc>
   <defs>
     <marker id="pilot-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" viewBox="0 0 6 6" orient="auto-start-reverse">
@@ -7,7 +7,7 @@
     </marker>
   </defs>
   <rect width="1264" height="483" fill="white" />
-  <text x="16" y="43" fill="#17283c" font-size="29" font-weight="650">Proposed email pilot</text>
+  <text x="16" y="43" fill="#17283c" font-size="29" font-weight="650">Outlook email pilot</text>
   <path d="M16 62 H1247" stroke="#ccd4df" />
   <rect x="235" y="75" width="734" height="368" fill="#f3f6fa" stroke="#8797a9" rx="9" />
   <text x="16" y="102" fill="#26364a" font-size="17" font-weight="650">Microsoft Graph</text>
@@ -23,7 +23,7 @@
   <path d="M744 183 H727 V387 H717" fill="none" stroke="#506078" stroke-width="2" marker-end="url(#pilot-arrow)" data-from="runtime" data-to="outbox" />
   <path d="M501 387 H475" fill="none" stroke="#506078" stroke-width="2" marker-end="url(#pilot-arrow)" data-from="outbox" data-to="sender" />
   <path d="M258 387 H216" fill="none" stroke="#506078" stroke-width="2" marker-end="url(#pilot-arrow)" data-from="sender" data-to="delivery" />
-  <g class="node" data-node="notice" transform="translate(16 120)" aria-label="Graph notification · Proposed">
+  <g class="node" data-node="notice" transform="translate(16 120)" aria-label="Graph notification · Pilot design">
     <title>Graph sends a change notification for a subscribed mailbox. A notification can arrive more than once.</title>
     <rect class="box" width="194" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#4268a2" />
@@ -31,7 +31,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Mailbox notification</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Message reference</text>
   </g>
-  <g class="node" data-node="ingress" transform="translate(258 120)" aria-label="API Gateway + Lambda · Proposed">
+  <g class="node" data-node="ingress" transform="translate(258 120)" aria-label="API Gateway + Lambda · Pilot design">
     <title>API Gateway exposes the HTTPS endpoint. The intake Lambda answers the Graph validation challenge, checks the subscription, mailbox and clientState, then enqueues the reference before acknowledging.</title>
     <rect class="box" width="211" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -39,7 +39,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Validate subscription</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Queue references only</text>
   </g>
-  <g class="node" data-node="queue" transform="translate(501 120)" aria-label="Amazon SQS · Proposed">
+  <g class="node" data-node="queue" transform="translate(501 120)" aria-label="Amazon SQS · Pilot design">
     <title>An SQS-triggered Lambda starts the short Express intake workflow per event. The workflow checks the receipt, reads the authorised message when needed and invokes the case with a stable thread ID.</title>
     <rect class="box" width="210" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -47,7 +47,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Lambda → Express</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Load mail and case ID</text>
   </g>
-  <g class="node" data-node="runtime" transform="translate(744 120)" aria-label="AgentCore Runtime · Proposed">
+  <g class="node" data-node="runtime" transform="translate(744 120)" aria-label="AgentCore Runtime · Pilot design">
     <title>LangGraph merges corrections and asks for missing facts. Before offering a room, it checks live inventory. A hold, booking or negotiated rate pauses this revision for sales review.</title>
     <rect class="box" width="202" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -55,7 +55,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">LangGraph case</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Facts → automatic reply</text>
   </g>
-  <g class="node" data-node="inventory" transform="translate(1005 120)" aria-label="Hotel inventory · Proposed">
+  <g class="node" data-node="inventory" transform="translate(1005 120)" aria-label="Hotel inventory · Pilot design">
     <title>The hotel system returns availability for the authorised property, date and constraints. A stale or missing result cannot support a room offer.</title>
     <rect class="box" width="242" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#42775d" />
@@ -63,7 +63,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Hotel system · read only</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Availability at a given time</text>
   </g>
-  <g class="node" data-node="scheduler" transform="translate(501 234)" aria-label="EventBridge Scheduler · Proposed">
+  <g class="node" data-node="scheduler" transform="translate(501 234)" aria-label="EventBridge Scheduler · Pilot design">
     <title>The scheduled event carries a case reference and expected revision. The case checks the deadline, latest reply, pending review and previous reminder before creating an intent.</title>
     <rect class="box" width="210" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -71,7 +71,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">48-hour reminder</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Recheck eligibility</text>
   </g>
-  <g class="node" data-node="checkpoint" transform="translate(744 234)" aria-label="AgentCore Memory · Proposed">
+  <g class="node" data-node="checkpoint" transform="translate(744 234)" aria-label="AgentCore Memory · Pilot design">
     <title>The LangGraph checkpointer preserves the execution state and pending interrupt under a scoped actor and thread. A retry reconciles the checkpoint with the durable business revision.</title>
     <rect class="box" width="202" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -79,7 +79,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">AgentCoreMemorySaver</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Resume the saved thread</text>
   </g>
-  <g class="node" data-node="sales" transform="translate(1005 234)" aria-label="Sales representative · Proposed">
+  <g class="node" data-node="sales" transform="translate(1005 234)" aria-label="Sales representative · Pilot design">
     <title>An authenticated sales representative may edit, approve or refuse the current draft. The review endpoint checks case access and revision before resuming the interrupted graph.</title>
     <rect class="box" width="242" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#675098" />
@@ -87,7 +87,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Authenticated reviewer</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Edit, approve or refuse</text>
   </g>
-  <g class="node" data-node="outbox" transform="translate(501 348)" aria-label="Amazon DynamoDB · Proposed">
+  <g class="node" data-node="outbox" transform="translate(501 348)" aria-label="Amazon DynamoDB · Pilot design">
     <title>A conditional transaction records the event receipt and expected revision. When a reply is permitted, the same transaction creates one delivery intent with its exact text, recipient and unique key.</title>
     <rect class="box" width="210" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -95,7 +95,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Revision + unique intent</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">One atomic transaction</text>
   </g>
-  <g class="node" data-node="sender" transform="translate(258 348)" aria-label="Send Lambda · Proposed">
+  <g class="node" data-node="sender" transform="translate(258 348)" aria-label="Send Lambda · Pilot design">
     <title>DynamoDB Streams triggers a Lambda for new outgoing intents. It claims the intent once, checks the authorised recipient, revision and text, then replies via the scoped mailbox. An uncertain submission requires reconciliation before any retry.</title>
     <rect class="box" width="211" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -103,7 +103,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">DynamoDB Streams</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Reconcile uncertain sends</text>
   </g>
-  <g class="node" data-node="delivery" transform="translate(16 348)" aria-label="Graph reply · Proposed">
+  <g class="node" data-node="delivery" transform="translate(16 348)" aria-label="Graph reply · Pilot design">
     <title>The send worker replies through the authorised mailbox in the original conversation. An accepted API call is distinct from confirmed delivery to the recipient.</title>
     <rect class="box" width="194" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#4268a2" />

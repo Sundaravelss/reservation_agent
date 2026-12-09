@@ -67,11 +67,7 @@
     "aws": {
       "aws": [
         "AWS architecture",
-        "Chat calls the shared AgentCore agent directly after authentication. In the proposed Outlook path, SQS FIFO buffers email and EventBridge Pipes invokes Express to read, qualify and save each enquiry."
-      ],
-      "pilot": [
-        "Live email pilot",
-        "Proposed for hotel and central sales teams. A request for missing dates can proceed automatically. A negotiated rate, room hold or booking pauses the same case for a sales representative. Today the multi-turn demo uses SQLite, fictional inventory and a simulated outbox."
+        "Authenticated chat calls AgentCore directly. Express can qualify an Outlook message by ID. Automatic intake through SQS FIFO and EventBridge Pipes still requires integration."
       ],
       "choices": "Why these components",
       "case": "Agent and case architecture",
@@ -106,7 +102,7 @@
         },
         {
           "label": "Outlook and follow-up",
-          "text": "API Gateway and an intake Lambda validate the Graph subscription. SQS absorbs bursts and duplicate notifications are checked before processing. A mailbox-scoped sender checks the authorised recipient, revision and text. A 202 response means Microsoft accepted the request. Reconcile an uncertain send before retrying. EventBridge Scheduler wakes the case after 48 hours and the worker checks for a newer reply.",
+          "text": "With the mailbox configured, the hosted chat can submit an approved message to an allowed recipient. Graph returns 202 when it accepts the request. Reconcile an uncertain submission before retrying. The local case tests a reminder after 48 hours without a reply. To automate it on AWS, schedule a one-time EventBridge Scheduler event and recheck the case revision, the latest reply and any earlier reminder before sending.",
           "links": [
             [
               "Graph webhooks",
@@ -120,7 +116,8 @@
               "One-time schedules",
               "https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html"
             ]
-          ]
+          ],
+          "anchor": "aws-pilot"
         },
         {
           "label": "Tool access and content",

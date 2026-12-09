@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1264" height="483" viewBox="0 0 1264 483" role="img" aria-labelledby="pilot-title pilot-desc" lang="fr" font-family="Arial, Helvetica, sans-serif">
-  <title id="pilot-title">Pilote de messagerie proposé</title>
+  <title id="pilot-title">Pilote de messagerie Outlook</title>
   <desc id="pilot-desc">Un événement Outlook validé réveille le dossier LangGraph. Réponses factuelles et brouillons approuvés passent par le même registre d’envoi. La relance à 48 h revérifie le dossier.</desc>
   <defs>
     <marker id="pilot-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" viewBox="0 0 6 6" orient="auto-start-reverse">
@@ -7,7 +7,7 @@
     </marker>
   </defs>
   <rect width="1264" height="483" fill="white" />
-  <text x="16" y="43" fill="#17283c" font-size="29" font-weight="650">Pilote de messagerie proposé</text>
+  <text x="16" y="43" fill="#17283c" font-size="29" font-weight="650">Pilote de messagerie Outlook</text>
   <path d="M16 62 H1247" stroke="#ccd4df" />
   <rect x="235" y="75" width="734" height="368" fill="#f3f6fa" stroke="#8797a9" rx="9" />
   <text x="16" y="102" fill="#26364a" font-size="17" font-weight="650">Microsoft Graph</text>
@@ -23,7 +23,7 @@
   <path d="M744 183 H727 V387 H717" fill="none" stroke="#506078" stroke-width="2" marker-end="url(#pilot-arrow)" data-from="runtime" data-to="outbox" />
   <path d="M501 387 H475" fill="none" stroke="#506078" stroke-width="2" marker-end="url(#pilot-arrow)" data-from="outbox" data-to="sender" />
   <path d="M258 387 H216" fill="none" stroke="#506078" stroke-width="2" marker-end="url(#pilot-arrow)" data-from="sender" data-to="delivery" />
-  <g class="node" data-node="notice" transform="translate(16 120)" aria-label="Notification Graph · Proposé">
+  <g class="node" data-node="notice" transform="translate(16 120)" aria-label="Notification Graph · Conception du pilote">
     <title>Graph notifie un changement dans une boîte abonnée. La même notification peut arriver plusieurs fois.</title>
     <rect class="box" width="194" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#4268a2" />
@@ -31,7 +31,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Notification Outlook</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Référence du message</text>
   </g>
-  <g class="node" data-node="ingress" transform="translate(258 120)" aria-label="API Gateway + Lambda · Proposé">
+  <g class="node" data-node="ingress" transform="translate(258 120)" aria-label="API Gateway + Lambda · Conception du pilote">
     <title>API Gateway expose le point d’entrée HTTPS. La Lambda répond au défi de validation Graph, vérifie l’abonnement, la boîte et le clientState, puis place la référence en file avant d’accuser réception.</title>
     <rect class="box" width="211" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -39,7 +39,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Valider l’abonnement</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Transmettre la référence</text>
   </g>
-  <g class="node" data-node="queue" transform="translate(501 120)" aria-label="Amazon SQS · Proposé">
+  <g class="node" data-node="queue" transform="translate(501 120)" aria-label="Amazon SQS · Conception du pilote">
     <title>Une Lambda déclenchée par SQS démarre le workflow Express de réception. Celui-ci vérifie le reçu, lit le courriel autorisé si nécessaire et appelle le dossier avec un identifiant de fil stable.</title>
     <rect class="box" width="210" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -47,7 +47,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Lambda → Express</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Charger courriel et dossier</text>
   </g>
-  <g class="node" data-node="runtime" transform="translate(744 120)" aria-label="AgentCore Runtime · Proposé">
+  <g class="node" data-node="runtime" transform="translate(744 120)" aria-label="AgentCore Runtime · Conception du pilote">
     <title>LangGraph intègre les corrections et demande les précisions manquantes. Avant de proposer une salle, il vérifie le planning. Une option, une réservation ou un tarif négocié suspend la révision pour validation.</title>
     <rect class="box" width="202" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -55,7 +55,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Dossier LangGraph</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Faits → réponse auto.</text>
   </g>
-  <g class="node" data-node="inventory" transform="translate(1005 120)" aria-label="Planning de l’hôtel · Proposé">
+  <g class="node" data-node="inventory" transform="translate(1005 120)" aria-label="Planning de l’hôtel · Conception du pilote">
     <title>Le système hôtelier renvoie les disponibilités pour l’établissement autorisé, la date et les critères. Un résultat périmé ou absent empêche de proposer une salle.</title>
     <rect class="box" width="242" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#42775d" />
@@ -63,7 +63,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Système hôtelier · lecture</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Disponibilité horodatée</text>
   </g>
-  <g class="node" data-node="scheduler" transform="translate(501 234)" aria-label="EventBridge Scheduler · Proposé">
+  <g class="node" data-node="scheduler" transform="translate(501 234)" aria-label="EventBridge Scheduler · Conception du pilote">
     <title>L’échéance contient la référence du dossier et la révision attendue. Le dossier vérifie l’heure, la dernière réponse, les validations et les relances déjà effectuées avant toute intention d’envoi.</title>
     <rect class="box" width="210" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -71,7 +71,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Relance après 48 h</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Revérifier l’éligibilité</text>
   </g>
-  <g class="node" data-node="checkpoint" transform="translate(744 234)" aria-label="AgentCore Memory · Proposé">
+  <g class="node" data-node="checkpoint" transform="translate(744 234)" aria-label="AgentCore Memory · Conception du pilote">
     <title>Le mécanisme de sauvegarde LangGraph conserve l’état d’exécution et la pause pour l’acteur et le fil autorisés. Une reprise rapproche le point de sauvegarde de la révision métier persistée.</title>
     <rect class="box" width="202" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -79,7 +79,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">AgentCoreMemorySaver</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Reprendre le fil</text>
   </g>
-  <g class="node" data-node="sales" transform="translate(1005 234)" aria-label="Équipe commerciale · Proposé">
+  <g class="node" data-node="sales" transform="translate(1005 234)" aria-label="Équipe commerciale · Conception du pilote">
     <title>Le commercial authentifié peut modifier, valider ou refuser le brouillon en cours. L’interface vérifie ses droits sur le dossier et la révision avant de reprendre le graphe.</title>
     <rect class="box" width="242" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#675098" />
@@ -87,7 +87,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Validation authentifiée</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Modifier, valider, refuser</text>
   </g>
-  <g class="node" data-node="outbox" transform="translate(501 348)" aria-label="Amazon DynamoDB · Proposé">
+  <g class="node" data-node="outbox" transform="translate(501 348)" aria-label="Amazon DynamoDB · Conception du pilote">
     <title>Une transaction conditionnelle enregistre le reçu et la révision attendue. Si la réponse est autorisée, elle crée aussi une intention d’envoi unique portant le texte et le destinataire retenus.</title>
     <rect class="box" width="210" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -95,7 +95,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">Révision + intention unique</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Écriture atomique</text>
   </g>
-  <g class="node" data-node="sender" transform="translate(258 348)" aria-label="Lambda d’envoi · Proposé">
+  <g class="node" data-node="sender" transform="translate(258 348)" aria-label="Lambda d’envoi · Conception du pilote">
     <title>DynamoDB Streams déclenche une Lambda pour chaque nouvelle intention d’envoi. Elle réserve cette intention, vérifie le destinataire, la révision et le texte autorisés, puis répond via la boîte habilitée. Un envoi incertain exige un rapprochement avant toute reprise.</title>
     <rect class="box" width="211" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#316779" />
@@ -103,7 +103,7 @@
     <text x="12" y="46" fill="#26364a" font-size="14" font-weight="400">DynamoDB Streams</text>
     <text x="12" y="65" fill="#435268" font-size="14" font-weight="400">Rapprocher en cas de doute</text>
   </g>
-  <g class="node" data-node="delivery" transform="translate(16 348)" aria-label="Réponse Graph · Proposé">
+  <g class="node" data-node="delivery" transform="translate(16 348)" aria-label="Réponse Graph · Conception du pilote">
     <title>Le service répond depuis la boîte autorisée dans la conversation d’origine. L’acceptation par l’API et la remise effective au destinataire constituent deux étapes distinctes.</title>
     <rect class="box" width="194" height="78" rx="6" fill="white" stroke="#aab6c3" />
     <rect x="1" y="10" width="3" height="58" rx="1.5" fill="#4268a2" />

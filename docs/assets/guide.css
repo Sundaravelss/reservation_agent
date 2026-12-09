@@ -59,7 +59,7 @@ a:hover { text-decoration-color: currentColor }
 main { width: min(100%, 872px); min-width: 0; margin-inline: auto; padding-inline: 0; container-type: inline-size }
 .chapter { scroll-margin-top: calc(var(--header) + 18px); padding-block: 40px 10px }
 .chapter.overview { padding-top: 45px }
-[data-outline] { scroll-margin-top: calc(var(--header) + 18px) }
+[data-outline], .component-choices > [id] { scroll-margin-top: calc(var(--header) + 18px) }
 .subheading { margin-top: 22px; font-weight: 640 }
 h1, h2, h3 { color: #181818; text-wrap: pretty; font-weight: 600 }
 h1 { font-size: 1.875rem; letter-spacing: -.02em; line-height: 1.4 }
@@ -156,7 +156,6 @@ footer { margin-top: 35px; padding-block: 18px 34px; border-top: 1px solid var(-
 @media (max-width: 600px) {
   .figure-tools span { display: block }
   #diagram-aws .diagram-scroll > svg { min-width: 1480px }
-  #diagram-pilot .diagram-scroll > svg { min-width: 1264px }
   .component-choices > div { display: block }
   .component-choices dd { margin-top: 3px }
   .bar { padding-inline: clamp(18px, 8.2vw, 32px); gap: 8px }

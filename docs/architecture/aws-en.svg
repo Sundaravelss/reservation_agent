@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1480" height="867" viewBox="0 0 1480 867" role="img" aria-labelledby="aws-title aws-desc" lang="en" font-family="Arial, Helvetica, sans-serif">
-  <title id="aws-title">AWS qualification architecture · proposed</title>
-  <desc id="aws-desc">Chat calls the shared AgentCore agent directly after authentication. In the proposed Outlook path, SQS FIFO buffers email and EventBridge Pipes invokes Express to read, qualify and save each enquiry.</desc>
+  <title id="aws-title">AWS qualification architecture</title>
+  <desc id="aws-desc">Authenticated chat calls AgentCore directly. Express can qualify an Outlook message by ID. Automatic intake through SQS FIFO and EventBridge Pipes still requires integration.</desc>
   <defs>
     <marker id="aws-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
       <path d="M0 0 7 3.5 0 7Z" fill="#54647b" />
@@ -9,7 +9,7 @@
   <rect width="1480" height="867" fill="#ffffff" />
   <rect width="1480" height="84" fill="#17283c" />
   <text x="30" y="25" font-size="11" font-weight="700" fill="#cadefa" letter-spacing="1.5">MEETING ENQUIRIES</text>
-  <text x="30" y="60" font-size="31" font-weight="700" fill="#ffffff">AWS qualification architecture · proposed</text>
+  <text x="30" y="60" font-size="31" font-weight="700" fill="#ffffff">AWS qualification architecture</text>
   <text x="30" y="114" font-size="16" font-weight="600" fill="#26374c">AWS account  /  Stockholm · eu-north-1</text>
   <path d="M237 188 H258 V292 H276" fill="none" stroke="#54647b" stroke-width="2" data-from="browser" data-to="proxy" marker-end="url(#aws-arrow)" />
   <text x="0" y="0" font-size="13" font-weight="600" fill="#26374c" text-anchor="middle" />

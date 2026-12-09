@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1480" height="867" viewBox="0 0 1480 867" role="img" aria-labelledby="aws-title aws-desc" lang="fr" font-family="Arial, Helvetica, sans-serif">
-  <title id="aws-title">Architecture AWS de qualification · cible</title>
-  <desc id="aws-desc">Le chat appelle directement l’agent AgentCore commun après authentification. Dans le parcours Outlook cible, SQS FIFO absorbe les e-mails et EventBridge Pipes déclenche Express pour lire, qualifier et enregistrer chaque demande.</desc>
+  <title id="aws-title">Architecture AWS de qualification</title>
+  <desc id="aws-desc">Le chat authentifié appelle directement AgentCore. Express peut qualifier un courriel Outlook à partir de son identifiant. La réception automatique via SQS FIFO et EventBridge Pipes reste à intégrer.</desc>
   <defs>
     <marker id="aws-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
       <path d="M0 0 7 3.5 0 7Z" fill="#54647b" />
@@ -9,7 +9,7 @@
   <rect width="1480" height="867" fill="#ffffff" />
   <rect width="1480" height="84" fill="#17283c" />
   <text x="30" y="25" font-size="11" font-weight="700" fill="#cadefa" letter-spacing="1.5">DEMANDES DE RÉUNION</text>
-  <text x="30" y="60" font-size="31" font-weight="700" fill="#ffffff">Architecture AWS de qualification · cible</text>
+  <text x="30" y="60" font-size="31" font-weight="700" fill="#ffffff">Architecture AWS de qualification</text>
   <text x="30" y="114" font-size="16" font-weight="600" fill="#26374c">Compte AWS  /  Stockholm · eu-north-1</text>
   <path d="M237 188 H258 V292 H276" fill="none" stroke="#54647b" stroke-width="2" data-from="browser" data-to="proxy" marker-end="url(#aws-arrow)" />
   <text x="0" y="0" font-size="13" font-weight="600" fill="#26374c" text-anchor="middle" />

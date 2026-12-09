@@ -1,7 +1,7 @@
 {
   "id": "aws",
-  "title": "Architecture AWS de qualification · cible",
-  "summary": "Le chat appelle directement l’agent AgentCore commun après authentification. Dans le parcours Outlook cible, SQS FIFO absorbe les e-mails et EventBridge Pipes déclenche Express pour lire, qualifier et enregistrer chaque demande.",
+  "title": "Architecture AWS de qualification",
+  "summary": "Le chat authentifié appelle directement AgentCore. Express peut qualifier un courriel Outlook à partir de son identifiant. La réception automatique via SQS FIFO et EventBridge Pipes reste à intégrer.",
   "nodes": [
     {
       "id": "browser",
@@ -147,7 +147,7 @@
   "notes": [
     [
       "Implémentation actuelle",
-      "Le chat appelle le traitement conversationnel de façon synchrone, avec une passerelle pour les invités si elle est configurée. L’intégration Outlook facultative traite actuellement les e-mails en file via Lambda. Express assure séparément la qualification ponctuelle. Le schéma présente le parcours e-mail cible de Pipes vers Express."
+      "Le chat appelle le traitement du dossier de façon synchrone. Si une boîte est configurée, Express peut demander à Lambda de lire un message par identifiant puis de transmettre son contenu à AgentCore. La file FIFO et le raccordement à Pipes illustrent le déclenchement de ce workflow à la réception d’un courriel."
     ],
     [
       "Après validation",
@@ -157,7 +157,7 @@
   "legend": [
     [
       "Architecture cible",
-      "Le chat appelle directement l’agent AgentCore commun après authentification. Dans le parcours Outlook cible, SQS FIFO absorbe les e-mails et EventBridge Pipes déclenche Express pour lire, qualifier et enregistrer chaque demande."
+      "Le chat authentifié appelle directement AgentCore. Express peut qualifier un courriel Outlook à partir de son identifiant. La réception automatique via SQS FIFO et EventBridge Pipes reste à intégrer."
     ]
   ],
   "captions": {

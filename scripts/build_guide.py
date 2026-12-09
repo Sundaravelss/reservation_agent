@@ -73,18 +73,15 @@ def diagram(section, lang, c, definition):
     # Standalone SVG styles become document-wide when inserted into an HTML page.
     inline_svg = data.decode("utf-8").strip().replace("<style>", f"<style>@scope (#diagram-{section}) {{").replace("</style>", "}</style>")
     options = "".join(f'<option value="{escape(n["id"])}">{escape(n["name"])}</option>' for n in nodes)
-    evidence = c["evidence"]
-    if section == "pilot":
-        evidence = "Design reference" if lang == "en" else "Référence de conception"
     entries = "".join(
         f'<div data-component="{escape(n["id"])}"><strong>{escape(n["name"])} · {escape(n["status"])}</strong>'
-        f'<p>{escape(n["detail"])}</p><small>{evidence} · {escape(n["source"])}</small></div>'
+        f'<p>{escape(n["detail"])}</p><small>{c["evidence"]} · {escape(n["source"])}</small></div>'
         for n in nodes
     )
     notes = "".join(f'<dt>{escape(label)}</dt><dd>{escape(note)}</dd>' for label, note in definition["notes"])
     pdf = f'<a href="architecture/architecture-agent.pdf" hreflang="fr" download>{c["pdf"]}</a>' if section == "runtime" else ""
     view = ""
-    if section in ("aws", "pilot"):
+    if section == "aws":
         label = "Open full-size diagram" if lang == "en" else "Ouvrir le schéma en grand"
         hint = "Scroll sideways to read all components" if lang == "en" else "Faites défiler le schéma horizontalement"
         view = f'<div class="figure-tools"><span>{hint}</span><a href="{file}?v={version}" target="_blank" rel="noopener">{label} ↗</a></div>'
@@ -101,17 +98,16 @@ def diagram(section, lang, c, definition):
 
 def aws_architecture(lang, c, runtime):
     content = runtime["aws"]
-    parts = []
-    for plate, anchor in (("aws", "aws-architecture"), ("pilot", "aws-pilot")):
-        definition = json.loads((DOCS / "architecture" / f"{plate}-definition.{lang}.json").read_text())
-        heading, intro = content[plate]
-        parts.append(f'<h3 id="{anchor}" data-outline>{escape(heading)}</h3><p>{escape(intro)}</p>')
-        parts.append(diagram(plate, lang, c, definition))
+    definition = json.loads((DOCS / "architecture" / f"aws-definition.{lang}.json").read_text())
+    heading, intro = content["aws"]
+    parts = [f'<h3 id="aws-architecture" data-outline>{escape(heading)}</h3><p>{escape(intro)}</p>',
+             diagram("aws", lang, c, definition)]
     parts.append(f'<h3 id="component-choices" data-outline>{escape(content["choices"])}</h3>')
     parts.append('<dl class="component-choices">')
     for item in content["decisions"]:
         links = " · ".join(f'<a href="{escape(url, quote=True)}">{escape(label)}</a>' for label, url in item["links"])
-        parts.append(f'<div><dt>{escape(item["label"])}</dt><dd>{escape(item["text"])} <span>{links}</span></dd></div>')
+        anchor = f' id="{escape(item["anchor"], quote=True)}"' if "anchor" in item else ""
+        parts.append(f'<div{anchor}><dt>{escape(item["label"])}</dt><dd>{escape(item["text"])} <span>{links}</span></dd></div>')
     parts.append(f'</dl><h3 id="case-architecture" data-outline>{escape(content["case"])}</h3>')
     return "".join(parts)
 
@@ -136,7 +132,6 @@ def navigation(c):
 def overview_section(overview, c, data):
     links = (("workflow", data["workflow"]["diagram_link"]),
              ("aws-architecture", data["runtime"]["aws"]["aws"][0]),
-             ("aws-pilot", data["runtime"]["aws"]["pilot"][0]),
              ("case-architecture", data["runtime"]["diagram_link"]),
              ("quality", data["quality"]["diagram_link"]))
     diagrams = " · ".join(f'<a href="#{anchor}">{escape(label)}</a>' for anchor, label in links)

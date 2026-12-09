@@ -1,6 +1,6 @@
 {
   "id": "pilot",
-  "title": "Proposed email pilot",
+  "title": "Outlook email pilot",
   "summary": "A validated Outlook event wakes a LangGraph case. Factual replies and approved drafts use the same delivery ledger. A scheduled reminder rechecks the case after 48 hours.",
   "nodes": [
     {
@@ -10,7 +10,7 @@
       "line2": "Message reference",
       "detail": "Graph sends a change notification for a subscribed mailbox. A notification can arrive more than once.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "ingress",
@@ -19,7 +19,7 @@
       "line2": "Queue references only",
       "detail": "API Gateway exposes the HTTPS endpoint. The intake Lambda answers the Graph validation challenge, checks the subscription, mailbox and clientState, then enqueues the reference before acknowledging.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "queue",
@@ -28,7 +28,7 @@
       "line2": "Load mail and case ID",
       "detail": "An SQS-triggered Lambda starts the short Express intake workflow per event. The workflow checks the receipt, reads the authorised message when needed and invokes the case with a stable thread ID.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "runtime",
@@ -37,7 +37,7 @@
       "line2": "Facts → automatic reply",
       "detail": "LangGraph merges corrections and asks for missing facts. Before offering a room, it checks live inventory. A hold, booking or negotiated rate pauses this revision for sales review.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "inventory",
@@ -46,7 +46,7 @@
       "line2": "Availability at a given time",
       "detail": "The hotel system returns availability for the authorised property, date and constraints. A stale or missing result cannot support a room offer.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "scheduler",
@@ -55,7 +55,7 @@
       "line2": "Recheck eligibility",
       "detail": "The scheduled event carries a case reference and expected revision. The case checks the deadline, latest reply, pending review and previous reminder before creating an intent.",
       "source": "docs/conception/PLATEFORME.md · demo/local_flow.py",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "checkpoint",
@@ -64,7 +64,7 @@
       "line2": "Resume the saved thread",
       "detail": "The LangGraph checkpointer preserves the execution state and pending interrupt under a scoped actor and thread. A retry reconciles the checkpoint with the durable business revision.",
       "source": "docs/conception/MEMOIRE.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "sales",
@@ -73,7 +73,7 @@
       "line2": "Edit, approve or refuse",
       "detail": "An authenticated sales representative may edit, approve or refuse the current draft. The review endpoint checks case access and revision before resuming the interrupted graph.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "outbox",
@@ -82,7 +82,7 @@
       "line2": "One atomic transaction",
       "detail": "A conditional transaction records the event receipt and expected revision. When a reply is permitted, the same transaction creates one delivery intent with its exact text, recipient and unique key.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "sender",
@@ -91,7 +91,7 @@
       "line2": "Reconcile uncertain sends",
       "detail": "DynamoDB Streams triggers a Lambda for new outgoing intents. It claims the intent once, checks the authorised recipient, revision and text, then replies via the scoped mailbox. An uncertain submission requires reconciliation before any retry.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     },
     {
       "id": "delivery",
@@ -100,7 +100,7 @@
       "line2": "Reply in the same thread",
       "detail": "The send worker replies through the authorised mailbox in the original conversation. An accepted API call is distinct from confirmed delivery to the recipient.",
       "source": "docs/conception/PLATEFORME.md",
-      "status": "Proposed"
+      "status": "Pilot design"
     }
   ],
   "notes": [
@@ -115,7 +115,7 @@
   ],
   "legend": [
     [
-      "Proposed",
+      "Pilot design",
       "Pilot design awaiting integration and validation"
     ]
   ],

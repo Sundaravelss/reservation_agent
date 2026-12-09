@@ -1,7 +1,7 @@
 {
   "id": "aws",
-  "title": "AWS qualification architecture · proposed",
-  "summary": "Chat calls the shared AgentCore agent directly after authentication. In the proposed Outlook path, SQS FIFO buffers email and EventBridge Pipes invokes Express to read, qualify and save each enquiry.",
+  "title": "AWS qualification architecture",
+  "summary": "Authenticated chat calls AgentCore directly. Express can qualify an Outlook message by ID. Automatic intake through SQS FIFO and EventBridge Pipes still requires integration.",
   "nodes": [
     {
       "id": "browser",
@@ -147,7 +147,7 @@
   "notes": [
     [
       "Current implementation",
-      "The chat code invokes the conversational case handler synchronously, with a guest gateway when configured. The optional Outlook integration currently consumes queued mail through Lambda. Express separately supports one-off qualification. The diagram shows the proposed Pipes-to-Express email route."
+      "The chat invokes the case handler synchronously. When a mailbox is configured, the Express workflow can ask Lambda to read a message by ID and pass its contents to AgentCore. The FIFO queue and Pipes connection in the diagram show how incoming mail would trigger this workflow."
     ],
     [
       "After approval",
@@ -157,7 +157,7 @@
   "legend": [
     [
       "Target design",
-      "Chat calls the shared AgentCore agent directly after authentication. In the proposed Outlook path, SQS FIFO buffers email and EventBridge Pipes invokes Express to read, qualify and save each enquiry."
+      "Authenticated chat calls AgentCore directly. Express can qualify an Outlook message by ID. Automatic intake through SQS FIFO and EventBridge Pipes still requires integration."
     ]
   ],
   "captions": {

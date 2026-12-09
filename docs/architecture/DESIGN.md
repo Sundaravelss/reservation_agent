@@ -10,9 +10,9 @@ Les trois vues, leur grille, les couleurs des rôles et les mentions « Exercé 
 
 ### Architecture AWS et pilote Outlook
 
-Les deux vues AWS du guide présentent la qualification définie en Terraform et le pilote de messagerie proposé. Le guide affiche les SVG dans la page, avec des composants sélectionnables et un lien vers chaque dessin en taille réelle. Les explications se trouvent dans `aws-definition.{en,fr}.json` et `pilot-definition.{en,fr}.json`. Les dessins AWS utilisent des identifiants de nœuds identiques dans les deux langues. [Icônes de services et provenance](aws-icons/SOURCE.md)
+La vue AWS du guide réunit le chat, la qualification Outlook et la validation commerciale. Le lecteur peut sélectionner un composant ou ouvrir le SVG en taille réelle. Les explications se trouvent dans `aws-definition.{en,fr}.json`. Les fichiers `pilot-definition.{en,fr}.json` conservent l’étude initiale de messagerie sous forme de SVG indépendant. [Icônes de services et provenance](aws-icons/SOURCE.md)
 
-Depuis la racine du dépôt, régénérer les quatre SVG et les deux pages HTML avec `python3 scripts/build_guide.py`. La CI appelle `python3 scripts/build_guide.py --check` pour détecter les écarts entre les définitions, les SVG et le HTML. [Architecture AWS](../fr.html#aws-architecture) · [Pilote Outlook](../fr.html#aws-pilot)
+Depuis la racine du dépôt, régénérer les quatre SVG et les deux pages HTML avec `python3 scripts/build_guide.py`. La CI appelle `python3 scripts/build_guide.py --check` pour détecter les écarts entre les définitions, les SVG et le HTML. [Architecture AWS](../fr.html#aws-architecture) · [Courriels et relances](../fr.html#aws-pilot)
 
 ### Parcours, dossier et évaluations
 
