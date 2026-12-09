@@ -79,6 +79,7 @@ resource "aws_iam_role" "flow" {
         StringEquals = { "aws:SourceAccount" = local.account }
         ArnLike = { "aws:SourceArn" = [
           "arn:${local.partition}:states:${local.region}:${local.account}:stateMachine:${local.name}",
+          "arn:${local.partition}:states:${local.region}:${local.account}:stateMachine:${local.name}:*",
           "arn:${local.partition}:states:${local.region}:${local.account}:express:${local.name}:*",
           "arn:${local.partition}:states:${local.region}:${local.account}:execution:${local.name}:*",
         ] }
