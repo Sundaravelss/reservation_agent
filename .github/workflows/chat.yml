@@ -51,6 +51,8 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: meetings-chat-${{ github.run_id }}
           unset-current-credentials: true
+      - name: Resolve verified legacy release metadata
+        run: .venv/bin/python scripts/resolve_chat_release.py
       - name: Publish immutable release images
         run: |
           runtime_uri="$(bash scripts/publish_image.sh runtime)"
