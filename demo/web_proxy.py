@@ -32,13 +32,15 @@ auth_cache = (0.0, "")
 
 # Function URLs remap WWW-Authenticate. Browsers sign in using a first-party form.
 LOGIN_PAGE = """<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Meetings demo · Sign in</title><style>
+<meta charset="utf-8"><title>Accor Concierge</title><style>
 body{font:1rem system-ui;background:#f8f6f0;color:#14183c;margin:12vh auto;padding:1.5rem;max-width:22rem}
+h1{font:2.1rem Georgia,serif;margin:.7rem 0}p{color:#4b4d60;line-height:1.55}.mark{width:44px;height:auto}
 label,input,button{display:block;width:100%;box-sizing:border-box}label{margin-top:1rem}
 input,button{font:inherit;padding:.75rem;margin:.4rem 0}button{background:#191d42;color:white;border:0;margin-top:1.3rem}
-</style><main><h1>Meetings demo</h1><form action="/login" method="post">
-<label>Username<input name="username" autocomplete="username" required></label>
-<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+</style><main><img class="mark" src="/static/accor-emblem.svg" width="49" height="52" alt="">
+<h1>Accor Concierge</h1><p>Independent interview demo. Use the demo login only.</p><form action="/login" method="post">
+<label>Demo username<input name="username" value="demo" autocomplete="username" required></label>
+<label>Demo password<input name="password" type="password" autocomplete="current-password" required></label>
 <button>Sign in</button></form></main></html>"""
 
 
@@ -105,6 +107,8 @@ def handler(event, context):
                 response["cookies"] = [f"chat_session={cookie}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600"]
                 return response
             return reply(401, LOGIN_PAGE.replace("<form ", "<p>Incorrect username or password.</p><form "), "text/html; charset=utf-8")
+        if method == "GET" and path == "/static/accor-emblem.svg":
+            return reply(200, (WEB / "accor-emblem.svg").read_text(), "image/svg+xml")
         if not authenticated(event):
             if path == "/" and "text/html" in headers.get("accept", ""):
                 return reply(401, LOGIN_PAGE, "text/html; charset=utf-8")

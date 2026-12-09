@@ -29,3 +29,7 @@ aws secretsmanager get-secret-value --secret-id /accor/meetings/chat-web/basic-a
 ```
 
 On password rotation keep the same JSON keys, `username` and `password`. Warm Lambda instances refresh cached authentication within one minute.
+
+## Visual identity
+
+The login page identifies this project as an independent interview demo. The gold monogram beside the chat wordmark uses the original emblem path and gradient from [Accor’s corporate website logo](https://images.group.accor.com/yrj0orc8tx24/7AvkRurt3J3B5kzDA6r9SS/0979bd2c6c093a3fd4dfc33c3dd8ca8a/logo.svg).

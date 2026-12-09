@@ -28,7 +28,13 @@ def request(proxy, path, method="GET", headers=None, body="", cookies=()):
 
 
 def test_browser_login_and_cookie_checks(proxy):
-    assert "/login" in request(proxy, "/", headers={"accept": "text/html"})["body"]
+    page = request(proxy, "/", headers={"accept": "text/html"})["body"]
+    assert '<title>Accor Concierge</title>' in page and '<h1>Accor Concierge</h1>' in page
+    assert 'Independent interview demo' in page and 'Use the demo login only' in page
+    assert '/static/accor-emblem.svg' in page
+    logo = request(proxy, "/static/accor-emblem.svg")
+    assert logo["statusCode"] == 200 and logo["headers"]["content-type"] == "image/svg+xml"
+    assert request(proxy, "/static/chat.js")["statusCode"] == 401
     form = {"content-type": "application/x-www-form-urlencoded"}
     assert request(proxy, "/login", "POST", form, "username=demo&password=bad")["statusCode"] == 401
     login = request(proxy, "/login", "POST", form, "username=demo&password=example")

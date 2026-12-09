@@ -12,7 +12,7 @@ button:disabled {cursor:wait;opacity:.62}
 .skip,.sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .skip:focus {z-index:5;clip-path:none;width:auto;height:auto;background:white;padding:10px}
 .masthead {background:var(--navy);color:#fff;display:flex;align-items:center;height:76px;padding:0 max(5vw,24px);gap:24px}
-.brand {font-family:"PT Serif",Georgia,serif;font-size:30px;letter-spacing:.13em;line-height:1}
+.brand {display:inline-flex;align-items:center;gap:12px;font-family:"PT Serif",Georgia,serif;font-size:30px;letter-spacing:.13em;line-height:1}
 .division {font-size:14px;border-left:1px solid #636477;padding-left:23px}
 main {max-width:1512px;margin:auto;padding:clamp(16px,2.4vw,36px) max(4.5vw,20px);display:grid;grid-template-columns:minmax(230px,30%) minmax(0,1fr);gap:clamp(20px,2.5vw,42px);height:calc(100dvh - 76px);min-height:590px}
 .sidebar {display:flex;flex-direction:column;min-height:0;gap:16px}
