@@ -267,12 +267,12 @@
     "tab": "Decision flow",
     "title": "From message to authorized reply",
     "summary": "A concierge turn qualifies the request, checks evidence and prepares a response. Approval is revision-bound; optional suggestions stay off the main response path.",
-    "height": 530,
+    "height": 520,
     "nodes": [
       {
         "id": "qualify",
         "x": 32,
-        "y": 53,
+        "y": 70,
         "kind": "agent",
         "status": "Tested",
         "name": "Interpret the message",
@@ -286,11 +286,11 @@
       {
         "id": "assess",
         "x": 344,
-        "y": 53,
+        "y": 70,
         "kind": "agent",
         "status": "Tested",
         "name": "Assess and route",
-        "line1": "Missing details or inventory",
+        "line1": "Clarify or search",
         "line2": "Assess risk and commitments",
         "detail": "Meeting requests can prompt a clarification or a scoped inventory lookup. The concierge handles supported hotel services from synthetic data. Missing evidence, a commitment or an outstanding review can require sales review. A fresh eligible availability indication can go straight to composition.",
         "source": "demo/local_graph.py · src/meetings_agent/policy.py",
@@ -299,8 +299,8 @@
       },
       {
         "id": "policy",
-        "x": 656,
-        "y": 53,
+        "x": 968,
+        "y": 70,
         "kind": "guard",
         "status": "Tested",
         "name": "Compose the reply",
@@ -313,13 +313,13 @@
       },
       {
         "id": "block",
-        "x": 968,
-        "y": 53,
+        "x": 32,
+        "y": 260,
         "kind": "stop",
         "status": "Tested",
         "name": "Reject stale actions",
-        "line1": "Old revision or option",
-        "line2": "No outbox entry",
+        "line1": "Stale revision or option",
+        "line2": "No outbound effect",
         "detail": "Before resuming or dispatching, the local API and ledger reject stale reviews and mismatched suggestion selections. This is a boundary check on case commands, outside the graph’s compose node. Production dispatch would also require verified staff and recipients.",
         "source": "demo/local_flow.py · tests/contract/test_local_api.py",
         "w": 239,
@@ -327,13 +327,13 @@
       },
       {
         "id": "filters",
-        "x": 32,
-        "y": 232,
+        "x": 344,
+        "y": 260,
         "kind": "model",
         "status": "Tested",
         "name": "Suggest guest turns",
         "line1": "Optional · on request",
-        "line2": "No blocking main response",
+        "line2": "After the main response",
         "detail": "Generate two or three choices with explicit request after the main answer. Use a private snapshot; reject the result if a newer case revision wins.",
         "source": "demo/local_graph.py · demo/web/chat.js",
         "w": 239,
@@ -341,13 +341,13 @@
       },
       {
         "id": "inventory",
-        "x": 344,
-        "y": 232,
+        "x": 656,
+        "y": 70,
         "kind": "data",
         "status": "Tested",
         "name": "Read inventory",
         "line1": "Scoped read access",
-        "line2": "Matching rooms and evidence",
+        "line2": "Rooms and supporting facts",
         "detail": "Availability needs fresh stock for the requested slot. The graph avoids searches for ambiguous dates and sends missing or stale availability to review.",
         "source": "src/meetings_agent/availability_graph.py · src/meetings_agent/inventory.py",
         "w": 239,
@@ -356,7 +356,7 @@
       {
         "id": "review",
         "x": 656,
-        "y": 232,
+        "y": 260,
         "kind": "human",
         "status": "Tested",
         "name": "Pause for review",
@@ -370,12 +370,12 @@
       {
         "id": "send",
         "x": 968,
-        "y": 232,
+        "y": 260,
         "kind": "data",
         "status": "Partial",
-        "name": "Persist and submit",
-        "line1": "Approved revision and text",
-        "line2": "Graph ledger or local outbox",
+        "name": "Persist and deliver",
+        "line1": "Chat reply or approved email",
+        "line2": "Deduplicated delivery record",
         "detail": "Local mode records a simulated outbox. Explicit confirmed send accepts an allowed address and persists approval before Graph submission. Repeated approval cannot create a second logical send; uncertain outcomes require reconciliation. Actual Graph delivery not tested by mocked UI.",
         "source": "demo/chat_actions.py · src/meetings_agent/email_delivery.py",
         "w": 239,
@@ -384,7 +384,7 @@
       {
         "id": "stop",
         "x": 656,
-        "y": 386,
+        "y": 413,
         "kind": "stop",
         "status": "Tested",
         "name": "Close the review",
@@ -398,12 +398,12 @@
       {
         "id": "next",
         "x": 968,
-        "y": 386,
+        "y": 413,
         "kind": "data",
         "status": "Partial",
         "name": "Reply or deadline",
-        "line1": "Client reply → next turn",
-        "line2": "Silence → check follow-up",
+        "line1": "New message → next turn",
+        "line2": "Deadline → check follow-up",
         "detail": "A new message resumes the same case. At the deadline, recheck revision, status and dispatch history. One neutral follow-up is allowed if the case remains eligible. Tests control the clock. The AWS timer is planned.",
         "source": "demo/local_flow.py · docs/preparation/PLAN.md",
         "w": 239,
@@ -414,132 +414,106 @@
       {
         "from": "qualify",
         "to": "assess",
-        "path": "M271 96H339",
+        "path": "M271 113H339",
         "label": "",
         "x": 0,
         "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "assess",
+        "to": "inventory",
+        "path": "M583 113H651",
+        "label": "If needed",
+        "x": 617,
+        "y": 103,
+        "dashed": false
+      },
+      {
+        "from": "inventory",
+        "to": "policy",
+        "path": "M895 113H963",
+        "label": "Evidence",
+        "x": 929,
+        "y": 103,
         "dashed": false
       },
       {
         "from": "assess",
         "to": "policy",
-        "path": "M583 96H651",
-        "label": "",
-        "x": 0,
-        "y": 0,
-        "dashed": false
-      },
-      {
-        "from": "filters",
-        "to": "qualify",
-        "path": "M151 232V145",
-        "label": "guest selection",
-        "x": 151,
-        "y": 190,
-        "dashed": true
-      },
-      {
-        "from": "send",
-        "to": "filters",
-        "path": "M1087 319V332H151V324",
-        "label": "on request",
-        "x": 463,
-        "y": 329,
-        "dashed": true
-      },
-      {
-        "from": "assess",
-        "to": "inventory",
-        "path": "M409 140V227",
-        "label": "if needed",
-        "x": 409,
-        "y": 188,
-        "dashed": false
-      },
-      {
-        "from": "inventory",
-        "to": "assess",
-        "path": "M524 232V145",
-        "label": "result",
-        "x": 524,
-        "y": 206,
+        "path": "M463 70V36H1087V65",
+        "label": "No inventory lookup needed",
+        "x": 775,
+        "y": 29,
         "dashed": false
       },
       {
         "from": "policy",
         "to": "review",
-        "path": "M762 140V227",
-        "label": "risk",
-        "x": 762,
-        "y": 184,
+        "path": "M1007 157V197H775V255",
+        "label": "Commitment requires review",
+        "x": 892,
+        "y": 189,
         "dashed": false
       },
       {
         "from": "policy",
         "to": "send",
-        "path": "M853 140V177H1087V227",
-        "label": "automatic",
-        "x": 970,
-        "y": 173,
+        "path": "M1135 157V255",
+        "label": "Automatic",
+        "x": 1087,
+        "y": 208,
         "dashed": false
       },
       {
         "from": "review",
         "to": "send",
-        "path": "M895 275H963",
-        "label": "approve",
-        "x": 930,
-        "y": 269,
+        "path": "M895 303H963",
+        "label": "Approve",
+        "x": 929,
+        "y": 293,
         "dashed": false
       },
       {
         "from": "review",
         "to": "stop",
-        "path": "M775 319V381",
-        "label": "reject",
-        "x": 775,
-        "y": 353,
+        "path": "M775 347V408",
+        "label": "Decline",
+        "x": 819,
+        "y": 382,
         "dashed": false
       },
       {
         "from": "send",
         "to": "next",
-        "path": "M1087 319V381",
+        "path": "M1087 347V408",
         "label": "",
         "x": 0,
         "y": 0,
         "dashed": false
-      },
-      {
-        "from": "next",
-        "to": "qualify",
-        "path": "M1087 473V500H14V96H27",
-        "label": "next turn on the same case",
-        "x": 411,
-        "y": 497,
-        "dashed": true
-      },
-      {
-        "from": "review",
-        "to": "qualify",
-        "path": "M656 289H623V349H14",
-        "label": "new message during review",
-        "x": 379,
-        "y": 346,
-        "dashed": true
       }
     ],
     "labels": [
       [
+        32,
+        238,
+        "Separate case actions"
+      ],
+      [
+        656,
+        238,
+        "Review"
+      ],
+      [
         968,
-        36,
-        "Case command check"
+        238,
+        "Response"
       ]
     ],
     "notes": [
       [
         "Before generation",
-        "The application verifies case ownership and authorised hotel scope. Required hosted moderation filters input independently."
+        "The application verifies case ownership and authorised hotel scope. Required hosted moderation filters input independently. Independent case actions (stale selections and suggestions) are not mandatory steps in the flow."
       ],
       [
         "Before external effects",

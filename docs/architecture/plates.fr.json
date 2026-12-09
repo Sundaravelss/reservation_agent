@@ -267,12 +267,12 @@
     "tab": "Flux de décision",
     "title": "Du message à la réponse autorisée",
     "summary": "Le concierge qualifie la demande, vérifie les preuves et prépare la réponse. La validation dépend de la révision ; les suggestions restent hors du chemin principal.",
-    "height": 530,
+    "height": 520,
     "nodes": [
       {
         "id": "qualify",
         "x": 32,
-        "y": 53,
+        "y": 70,
         "kind": "agent",
         "status": "Exercé",
         "name": "Interpréter le message",
@@ -286,11 +286,11 @@
       {
         "id": "assess",
         "x": 344,
-        "y": 53,
+        "y": 70,
         "kind": "agent",
         "status": "Exercé",
         "name": "Évaluer et orienter",
-        "line1": "Précision ou inventaire",
+        "line1": "Préciser ou rechercher",
         "line2": "Vérifier risque et engagement",
         "detail": "Une demande de réunion peut déclencher une clarification ou une lecture d’inventaire autorisée. Le concierge utilise le catalogue fictif pour les services couverts. Une preuve absente, un engagement ou une revue ouverte peuvent imposer la revue commerciale. Une disponibilité fraîche et éligible peut passer en rédaction.",
         "source": "demo/local_graph.py · src/meetings_agent/policy.py",
@@ -299,8 +299,8 @@
       },
       {
         "id": "policy",
-        "x": 656,
-        "y": 53,
+        "x": 968,
+        "y": 70,
         "kind": "guard",
         "status": "Exercé",
         "name": "Rédiger la réponse",
@@ -313,13 +313,13 @@
       },
       {
         "id": "block",
-        "x": 968,
-        "y": 53,
+        "x": 32,
+        "y": 260,
         "kind": "stop",
         "status": "Exercé",
         "name": "Rejeter une action",
-        "line1": "Choix ou révision périmés",
-        "line2": "Aucune sortie créée",
+        "line1": "Révision ou choix périmé",
+        "line2": "Aucun effet sortant",
         "detail": "Avant la reprise ou l’envoi, l’API et le registre rejettent une revue périmée ou un choix absent de la révision. Ce contrôle porte sur la commande du dossier, en dehors du nœud compose. Un envoi en production devra aussi vérifier le commercial et les destinataires.",
         "source": "demo/local_flow.py · tests/contract/test_local_api.py",
         "w": 239,
@@ -327,13 +327,13 @@
       },
       {
         "id": "filters",
-        "x": 32,
-        "y": 232,
+        "x": 344,
+        "y": 260,
         "kind": "model",
         "status": "Exercé",
         "name": "Suggérer des répliques",
         "line1": "Facultatif · à la demande",
-        "line2": "Ne bloque pas la réponse",
+        "line2": "Après la réponse principale",
         "detail": "Deux ou trois choix sur demande après réponse principale. Instantané privé ; résultat rejeté si une autre révision a avancé.",
         "source": "demo/local_graph.py · demo/web/chat.js",
         "w": 239,
@@ -341,13 +341,13 @@
       },
       {
         "id": "inventory",
-        "x": 344,
-        "y": 232,
+        "x": 656,
+        "y": 70,
         "kind": "data",
         "status": "Exercé",
         "name": "Consulter l’inventaire",
         "line1": "Lecture à périmètre limité",
-        "line2": "Salles compatibles et source",
+        "line2": "Salles et éléments probants",
         "detail": "Une disponibilité doit être rattachée à un stock frais et au créneau demandé. Le graphe évite la recherche sur une date ambiguë. Une disponibilité inconnue ou périmée revient en revue.",
         "source": "src/meetings_agent/availability_graph.py · src/meetings_agent/inventory.py",
         "w": 239,
@@ -356,7 +356,7 @@
       {
         "id": "review",
         "x": 656,
-        "y": 232,
+        "y": 260,
         "kind": "human",
         "status": "Exercé",
         "name": "Suspendre pour revue",
@@ -370,12 +370,12 @@
       {
         "id": "send",
         "x": 968,
-        "y": 232,
+        "y": 260,
         "kind": "data",
         "status": "Partiel",
-        "name": "Enregistrer et soumettre",
-        "line1": "Révision et texte validés",
-        "line2": "Graph ou boîte simulée",
+        "name": "Enregistrer et répondre",
+        "line1": "Chat ou courriel approuvé",
+        "line2": "Registre sans doublon",
         "detail": "Le mode local enregistre une sortie simulée. L’envoi confirmé accepte une adresse autorisée et persiste la validation avant soumission Graph. Pas de second envoi logique ; vérifier les issues incertaines. Simulation ne prouve pas la livraison.",
         "source": "demo/chat_actions.py · src/meetings_agent/email_delivery.py",
         "w": 239,
@@ -384,7 +384,7 @@
       {
         "id": "stop",
         "x": 656,
-        "y": 386,
+        "y": 413,
         "kind": "stop",
         "status": "Exercé",
         "name": "Clore la revue",
@@ -398,12 +398,12 @@
       {
         "id": "next",
         "x": 968,
-        "y": 386,
+        "y": 413,
         "kind": "data",
         "status": "Partiel",
         "name": "Réponse ou échéance",
-        "line1": "Réponse client → nouveau tour",
-        "line2": "Silence → vérifier la relance",
+        "line1": "Nouveau message → nouveau tour",
+        "line2": "Échéance → vérifier relance",
         "detail": "Le message suivant reprend le même dossier. À l’échéance, relire la révision, le statut et les envois. Une seule relance neutre peut partir si le dossier reste éligible. L’horloge est contrôlée dans les tests. La minuterie AWS est à raccorder.",
         "source": "demo/local_flow.py · docs/preparation/PLAN.md",
         "w": 239,
@@ -414,132 +414,106 @@
       {
         "from": "qualify",
         "to": "assess",
-        "path": "M271 96H339",
+        "path": "M271 113H339",
         "label": "",
         "x": 0,
         "y": 0,
+        "dashed": false
+      },
+      {
+        "from": "assess",
+        "to": "inventory",
+        "path": "M583 113H651",
+        "label": "Si utile",
+        "x": 617,
+        "y": 103,
+        "dashed": false
+      },
+      {
+        "from": "inventory",
+        "to": "policy",
+        "path": "M895 113H963",
+        "label": "Résultat",
+        "x": 929,
+        "y": 103,
         "dashed": false
       },
       {
         "from": "assess",
         "to": "policy",
-        "path": "M583 96H651",
-        "label": "",
-        "x": 0,
-        "y": 0,
-        "dashed": false
-      },
-      {
-        "from": "filters",
-        "to": "qualify",
-        "path": "M151 232V145",
-        "label": "choix du client",
-        "x": 151,
-        "y": 190,
-        "dashed": true
-      },
-      {
-        "from": "send",
-        "to": "filters",
-        "path": "M1087 319V332H151V324",
-        "label": "à la demande",
-        "x": 463,
-        "y": 329,
-        "dashed": true
-      },
-      {
-        "from": "assess",
-        "to": "inventory",
-        "path": "M409 140V227",
-        "label": "si nécessaire",
-        "x": 409,
-        "y": 188,
-        "dashed": false
-      },
-      {
-        "from": "inventory",
-        "to": "assess",
-        "path": "M524 232V145",
-        "label": "résultat",
-        "x": 524,
-        "y": 206,
+        "path": "M463 70V36H1087V65",
+        "label": "Sans recherche de salle",
+        "x": 775,
+        "y": 29,
         "dashed": false
       },
       {
         "from": "policy",
         "to": "review",
-        "path": "M762 140V227",
-        "label": "risque",
-        "x": 762,
-        "y": 184,
+        "path": "M1007 157V197H775V255",
+        "label": "Engagement à valider",
+        "x": 892,
+        "y": 189,
         "dashed": false
       },
       {
         "from": "policy",
         "to": "send",
-        "path": "M853 140V177H1087V227",
-        "label": "automatique",
-        "x": 970,
-        "y": 173,
+        "path": "M1135 157V255",
+        "label": "Automatique",
+        "x": 1087,
+        "y": 208,
         "dashed": false
       },
       {
         "from": "review",
         "to": "send",
-        "path": "M895 275H963",
-        "label": "accord",
-        "x": 930,
-        "y": 269,
+        "path": "M895 303H963",
+        "label": "Accord",
+        "x": 929,
+        "y": 293,
         "dashed": false
       },
       {
         "from": "review",
         "to": "stop",
-        "path": "M775 319V381",
-        "label": "refus",
-        "x": 775,
-        "y": 353,
+        "path": "M775 347V408",
+        "label": "Refus",
+        "x": 819,
+        "y": 382,
         "dashed": false
       },
       {
         "from": "send",
         "to": "next",
-        "path": "M1087 319V381",
+        "path": "M1087 347V408",
         "label": "",
         "x": 0,
         "y": 0,
         "dashed": false
-      },
-      {
-        "from": "next",
-        "to": "qualify",
-        "path": "M1087 473V500H14V96H27",
-        "label": "nouveau tour sur le dossier",
-        "x": 411,
-        "y": 497,
-        "dashed": true
-      },
-      {
-        "from": "review",
-        "to": "qualify",
-        "path": "M656 289H623V349H14",
-        "label": "nouveau message pendant la revue",
-        "x": 379,
-        "y": 346,
-        "dashed": true
       }
     ],
     "labels": [
       [
+        32,
+        238,
+        "Actions distinctes"
+      ],
+      [
+        656,
+        238,
+        "Validation"
+      ],
+      [
         968,
-        36,
-        "Contrôle des commandes"
+        238,
+        "Réponse"
       ]
     ],
     "notes": [
       [
         "Avant génération",
-        "Le code contrôle le propriétaire du dossier et le périmètre hôtelier. La modération obligatoire du chat hébergé filtre les entrées séparément."
+        "Le code contrôle le propriétaire du dossier et le périmètre hôtelier. La modération obligatoire du chat hébergé filtre les entrées séparément. Les actions indépendantes (sélection périmée, suggestions) ne sont pas des étapes obligatoires du parcours."
       ],
       [
         "Avant un effet externe",

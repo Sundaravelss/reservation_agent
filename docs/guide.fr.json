@@ -21,7 +21,7 @@
         "text": "Prévoir une seule relance après 48 heures sans réponse si le dossier y est éligible. Un nouveau message du client annule la relance précédente."
       }
     ],
-    "scope": "Le prototype utilise des disponibilités fictives, sans réservation réelle dans un PMS. Le chat, la validation et l’envoi Outlook sont implémentés et testés localement ; l’envoi réel requiert une boîte et un destinataire autorisés. Le runtime AWS existant reste distinct de la nouvelle version ECR avant déploiement et tests de bout en bout. La réception automatisée (phase 5) reste prévue."
+    "scope": "Le prototype utilise des disponibilités fictives, sans réservation réelle dans un PMS. Le chat, la validation et l’envoi Outlook sont implémentés et testés localement ; l’envoi réel requiert une boîte et un destinataire autorisés. La création d’un nouveau runtime chat est en cours ; sa recette hébergée reste à réaliser. La réception automatisée (phase 5) reste prévue."
   },
   "workflow": {
     "title": "Fonctionnement de l’agent",
@@ -48,7 +48,7 @@
   },
   "runtime": {
     "title": "Architecture du système",
-    "intro": "Deux parcours, une même logique métier : le chat authentifié appelle AgentCore directement depuis Lambda, tandis que la qualification courte passe par Express et un worker Lambda. Les deux dépôts ECR et les garde-fous versionnés de modération/ancrage sont créés à Stockholm. Les nouveaux conteneurs et la persistance sont testés localement ; la recette cloud est distincte. La réception Outlook FIFO/Pipes reste prévue.",
+    "intro": "Deux parcours, une même logique métier : le chat authentifié appelle AgentCore directement depuis Lambda, tandis que la qualification courte passe par Express et un worker Lambda. Les deux garde-fous versionnés sont créés, les deux images ARM64 sont poussées dans ECR, et la table de dossiers DynamoDB et les alarmes CloudWatch sont créées dans le compte Stockholm. La création d’un nouveau runtime chat et sa recette cloud restent en cours. La réception Outlook FIFO/Pipes reste prévue.",
     "points": [
       {
         "label": "Chat interactif — fonctionnement",
@@ -64,7 +64,7 @@
       },
       {
         "label": "Conteneurs — changements",
-        "text": "AgentCore Python 3.12 et Lambda web Python 3.13 sont construits en images Linux ARM64 à partir de dépendances verrouillées. Les dépôts ECR privés utilisent des tags immuables et le scan ; les workflows déploient par digest. La qualification utilise STAGING puis LIVE et le retour arrière ; la nouvelle Lambda image est créée en parallèle car le type ZIP existant ne peut être modifié. Le worker reste en ZIP ; S3 conserve l’état Terraform et les anciennes archives. Les deux images ont passé les tests locaux. Les deux dépôts privés sont créés dans le compte de Stockholm."
+        "text": "AgentCore Python 3.12 et Lambda web Python 3.13 sont construits en images Linux ARM64 à partir de dépendances verrouillées. Les dépôts ECR privés utilisent des tags immuables et le scan ; les workflows déploient par digest. La qualification utilise STAGING puis LIVE et le retour arrière ; la nouvelle Lambda image est créée en parallèle car le type ZIP existant ne peut être modifié. Le worker reste en ZIP ; S3 conserve l’état Terraform et les anciennes archives. Les deux images ont passé les tests locaux. Les deux dépôts privés sont créés et les images poussées à Stockholm ; il reste à vérifier leurs digests au runtime et à la Lambda déployés. Un ancien artefact conservé ne garantit pas à lui seul le retour vers un runtime supprimé."
       },
       {
         "label": "Modèle et coût de réponse",
@@ -79,7 +79,7 @@
     "aws": {
       "aws": [
         "Architecture AWS",
-        "Les traits pleins représentent les interfaces implémentées, sans présumer une mise en production validée. Les pointillés indiquent la réception Outlook FIFO + Pipes reportée. Les statuts et notes distinguent les vérifications réalisées de la recette cloud restante."
+        "Le schéma présente les interfaces et leurs relations ; les pointillés identifient la réception Outlook automatisée (reportée). Les preuves de test et l’état du déploiement sont détaillés dans les explications du guide."
       ],
       "choices": "Rôle des composants AWS",
       "case": "Agent et gestion du dossier",

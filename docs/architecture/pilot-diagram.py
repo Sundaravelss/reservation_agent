@@ -63,8 +63,8 @@ def render(data, lang):
         ident = node["id"]
         x, y, w = POSITIONS[ident]
         group = element(svg, "g", **{"class": "node"}, data_node=ident, transform=f"translate({x} {y})",
-                        aria_label=f'{node["name"]} · {node["status"]}')
-        element(group, "title").text = node["detail"]
+                        aria_label=node["name"])
+        element(group, "title").text = node["name"]
         color = "#675098" if ident == "sales" else "#42775d" if ident == "inventory" else (
             "#4268a2" if ident in ("notice", "delivery") else "#316779")
         element(group, "rect", **{"class": "box"}, width=w, height=78, rx=6, fill="white", stroke="#aab6c3")

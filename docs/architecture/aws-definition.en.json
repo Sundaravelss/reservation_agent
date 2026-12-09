@@ -1,7 +1,7 @@
 {
   "id": "aws",
-  "title": "AWS architecture: implementation and target",
-  "summary": "Direct chat, one-shot qualification and locally verified components are distinguished from deferred Outlook FIFO/Pipes intake. Solid links show implemented interfaces, not completed cloud acceptance.",
+  "title": "AWS architecture",
+  "summary": "Direct chat and one-shot qualification share domain logic. Dashed Outlook FIFO/Pipes intake is deferred; deployment and evidence details are in the accompanying guide.",
   "nodes": [
     {
       "id": "browser",
@@ -28,10 +28,10 @@
       "name": "Web Lambda",
       "line1": "Login and case access",
       "line2": "Direct chat invocation",
-      "detail": "The current runtime uses direct invocation for interactive chat. The new image Lambda runs alongside the legacy ZIP until accepted.",
+      "detail": "Interactive chat is synchronous and direct. Migration to the image Lambda requires new hosted acceptance; retaining the legacy ZIP does not guarantee recovery of the previous runtime.",
       "status": "Existing · recheck rollout",
       "source": "demo/web_proxy.py",
-      "line3": "Future mail intake"
+      "line3": "Mail notification route"
     },
     {
       "id": "queue",
@@ -41,7 +41,7 @@
       "detail": "The FIFO/Pipes path is deferred. Do not claim a deployed FIFO consumer or an exactly-once model invocation.",
       "status": "Planned · Phase 5",
       "source": "infra/chat-web/template.yaml",
-      "line3": "Retry and DLQ tests"
+      "line3": "Retries and dead-letter queue"
     },
     {
       "id": "flow",
@@ -51,7 +51,7 @@
       "detail": "Existing one-shot qualification invokes the dedicated qualification runtime. Proposed synchronous Pipes target will orchestrate case event handling separately.",
       "status": "Existing · recheck rollout",
       "source": "infra/flow.tf",
-      "line3": "Future queued intake"
+      "line3": "Synchronous workflow"
     },
     {
       "id": "runtime",
@@ -59,7 +59,7 @@
       "line1": "Chat or qualification",
       "line2": "Draft / interrupt",
       "detail": "Separate qualification and chat runtimes use common domain logic. The main conversation answer returns before optional suggestions.",
-      "status": "Locally tested",
+      "status": "Fresh chat runtime pending",
       "source": "demo/chat_actions.py",
       "line3": "Model calls + controls"
     },
@@ -68,8 +68,8 @@
       "name": "DynamoDB",
       "line1": "Case checkpoint",
       "line2": "Owner, lease, revision",
-      "detail": "Compressed per-case LangGraph checkpoint snapshots, ownership and conditional writer leases. Separate delivery ledger for Graph; future Outlook event receipts deferred.",
-      "status": "Locally tested",
+      "detail": "Compressed per-case LangGraph checkpoint snapshots, ownership and conditional writer leases. Separate delivery ledger for Graph; future Outlook event receipts deferred. The durable table is provisioned; the replacement chat must pass hosted acceptance.",
+      "status": "Table provisioned · smoke pending",
       "source": "infra/case_state.tf",
       "line3": "Delivery ledger"
     },
@@ -108,8 +108,8 @@
       "name": "Amazon ECR",
       "line1": "Private ARM64 images",
       "line2": "Pin by SHA-256 digest",
-      "detail": "Both images built locally and smoke tested. Registry and release deployment are verified separately. S3 remains for Terraform state and legacy ZIPs. Both private repositories are provisioned in Stockholm; verify deployed digest separately.",
-      "status": "Repos provisioned",
+      "detail": "Both ARM64 images built and pushed to private ECR repositories in Stockholm. Verify the deployed digest separately. S3 remains for Terraform state and legacy ZIPs.",
+      "status": "Images pushed",
       "source": "scripts/build_images.sh",
       "line3": "Keep rollback artifacts"
     },
@@ -118,17 +118,17 @@
       "name": "Amazon CloudWatch",
       "line1": "Express errors / timeouts",
       "line2": "Lambda errors / throttles",
-      "detail": "Terraform adds service alarms; cloud alarm acceptance and alert destination need verification. FIFO/Pipes metrics await Phase 5.",
-      "status": "Implemented · rollout pending",
+      "detail": "Terraform adds service alarms; cloud alarm acceptance and alert destination need verification. FIFO/Pipes metrics await Phase 5. Alarms are provisioned in the target account.",
+      "status": "Alarms provisioned · test pending",
       "source": "infra/alarms.tf",
-      "line3": "Queue metrics in phase 5"
+      "line3": "Queue age / failures"
     },
     {
       "id": "agentobs",
       "name": "AgentCore Observability",
       "line1": "ADOT application spans",
       "line2": "Runtime traces",
-      "line3": "Verify in target account",
+      "line3": "Session correlation",
       "detail": "ADOT launcher and sanitized application tracing configured. Full AWS application telemetry must be checked after rollout.",
       "source": "docs/observabilite/AWS.md",
       "status": "Implemented · rollout pending"
@@ -147,7 +147,7 @@
       "id": "guardrails",
       "name": "Bedrock Guardrails",
       "line1": "Moderation + grounding",
-      "line2": "Pinned numeric versions",
+      "line2": "Versioned policies",
       "line3": "Reasoning optional",
       "detail": "Independent Standard moderation and Classic contextual grounding, called through ApplyGuardrail even for direct Claude. Automated Reasoning is optional; live behaviour and false blocks must be assessed. Both versioned guardrails are provisioned in the deployment account.",
       "status": "Provisioned · test pending",
@@ -167,7 +167,7 @@
   "notes": [
     [
       "Evidence boundary",
-      "The diagram shows implemented interfaces and explicitly deferred target paths. Locally tested does not mean this version has been deployed to AWS. The existing ZIP stack is available; new ECR rollout requires verification. ECR and the two versioned guardrails are provisioned in the target account."
+      "The diagram presents interfaces, not completed AWS acceptance. ECR repositories and images, both versioned guardrails, the DynamoDB case table and CloudWatch alarms are provisioned. Fresh chat-runtime creation and hosted acceptance remain pending."
     ],
     [
       "Safety and approval",
@@ -212,11 +212,11 @@
     "eyebrow": "MEETING ENQUIRIES",
     "invoke": "Qualify",
     "draft": "Review draft",
-    "approved": "Approve / send",
+    "approved": "Approve and send",
     "save": "Future event state",
     "direct_chat": "Direct chat request / reply",
-    "checkpoint": "Case checkpoint",
-    "legend": "Solid: implemented interface   ·   Dashed: future email path   ·   Labels: evidence status",
+    "checkpoint": "Checkpoint",
+    "legend": "Dashed: automated Outlook intake",
     "guard": "Check content"
   }
 }

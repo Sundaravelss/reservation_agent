@@ -21,7 +21,7 @@
         "text": "Send one reminder on an eligible enquiry after 48 hours without a reply. A new customer message cancels the earlier reminder."
       }
     ],
-    "scope": "The prototype uses fictional availability and not live PMS bookings. The chat, approval and Outlook sender are implemented and locally tested; actual delivery requires an authorised mailbox and recipient. The existing AWS runtime is separate from the new ECR release until deployment and smoke tests pass. The automated incoming-mail workflow (Phase 5) remains planned."
+    "scope": "The prototype uses fictional availability and not live PMS bookings. The chat, approval and Outlook sender are implemented and locally tested; actual delivery requires an authorised mailbox and recipient. A replacement AWS chat runtime is being created; its hosted acceptance tests are still pending. Automated incoming-mail integration (Phase 5) remains planned."
   },
   "workflow": {
     "title": "How it works",
@@ -44,7 +44,7 @@
   },
   "runtime": {
     "title": "System architecture",
-    "intro": "Two paths, one domain design: authenticated interactive chat goes directly from Lambda to AgentCore, while short qualification runs through Express and a Lambda worker. Both ECR repositories and versioned moderation/grounding guardrails are provisioned in Stockholm. The new runtime packaging and durable chat passed local tests; deployment smoke evidence is tracked separately. Automatic Outlook intake via FIFO and Pipes remains planned.",
+    "intro": "Two paths, one domain design: authenticated interactive chat goes directly from Lambda to AgentCore, while short qualification runs through Express and a Lambda worker. Both versioned guardrails are provisioned, both ARM64 images are pushed to ECR, and the DynamoDB case table and CloudWatch alarms are provisioned in Stockholm. A fresh chat runtime is being created; its cloud acceptance is pending. Automatic Outlook intake via FIFO and Pipes remains planned.",
     "points": [
       {
         "label": "Interactive chat — what works",
@@ -60,7 +60,7 @@
       },
       {
         "label": "Container release — what changes",
-        "text": "Python 3.12 AgentCore and Python 3.13 web Lambda are built as Linux ARM64 images from locked dependencies. Private ECR repositories use immutable tags and scanning; release workflows pin the image digest. Qualification uses STAGING then LIVE and rollback; the new image Lambda is created in parallel because an existing ZIP Lambda cannot change package type. The worker retains ZIP packaging; S3 remains for Terraform state and legacy artifacts. Both images passed local smoke tests. Both private repositories are provisioned in the Stockholm account."
+        "text": "Python 3.12 AgentCore and Python 3.13 web Lambda are built as Linux ARM64 images from locked dependencies. Private ECR repositories use immutable tags and scanning; release workflows pin the image digest. Qualification uses STAGING then LIVE and rollback; the new image Lambda is created in parallel because an existing ZIP Lambda cannot change package type. The worker retains ZIP packaging; S3 remains for Terraform state and legacy artifacts. Both images passed local smoke tests. Both private repositories are provisioned and images pushed in Stockholm; verify the deployed runtime and Lambda digests separately. Retaining an old artifact does not by itself guarantee recovery of a removed runtime."
       },
       {
         "label": "Provider selection and response cost",
@@ -75,7 +75,7 @@
     "aws": {
       "aws": [
         "AWS architecture",
-        "Solid paths describe implemented interfaces, not a claim of deployed production readiness. Dashed paths mark deferred Outlook FIFO + Pipes intake. Status labels and the notes below identify what has been verified and what still requires cloud acceptance."
+        "The diagram presents interfaces and their relationships; dashed lines identify automated Outlook intake (deferred). Test evidence and deployment status are detailed in the accompanying guide explanations."
       ],
       "choices": "AWS component roles",
       "case": "Agent and case architecture",

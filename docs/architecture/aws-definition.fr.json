@@ -1,7 +1,7 @@
 {
   "id": "aws",
-  "title": "Architecture AWS : implémentation et cible",
-  "summary": "Le chat direct, la qualification ponctuelle et les composants locaux validés sont distingués de la réception Outlook FIFO/Pipes reportée. Les traits pleins montrent des interfaces implémentées, non une recette cloud acquise.",
+  "title": "Architecture AWS",
+  "summary": "Le chat direct et la qualification ponctuelle partagent la logique métier. Le chemin de réception Outlook FIFO/Pipes en pointillés est reporté ; l’état du déploiement et les preuves figurent dans le guide.",
   "nodes": [
     {
       "id": "browser",
@@ -28,10 +28,10 @@
       "name": "Lambda web",
       "line1": "Connexion et droits",
       "line2": "Appel chat direct",
-      "detail": "Chat direct en synchrone. La nouvelle Lambda image sera déployée en parallèle du ZIP jusqu’à sa recette.",
+      "detail": "Chat direct en synchrone. La migration vers la Lambda image requiert une nouvelle recette hébergée ; la présence de l’ancien ZIP ne garantit pas un retour vers le runtime précédent.",
       "status": "Existant · à revérifier",
       "source": "demo/web_proxy.py",
-      "line3": "Réception future"
+      "line3": "Route de notification"
     },
     {
       "id": "queue",
@@ -41,7 +41,7 @@
       "detail": "Le chemin FIFO/Pipes est reporté. Pas de consommateur FIFO actif ni de garantie d’appel unique.",
       "status": "Prévu · phase 5",
       "source": "infra/chat-web/template.yaml",
-      "line3": "Tests reprise et DLQ"
+      "line3": "Reprises et file morte"
     },
     {
       "id": "flow",
@@ -51,7 +51,7 @@
       "detail": "La qualification ponctuelle existante invoque le runtime dédié. Le parcours Pipes synchrone proposé traitera séparément les événements de dossier.",
       "status": "Existant · à revérifier",
       "source": "infra/flow.tf",
-      "line3": "Réception future"
+      "line3": "Workflow synchrone"
     },
     {
       "id": "runtime",
@@ -59,7 +59,7 @@
       "line1": "Chat ou qualification",
       "line2": "Brouillon / interruption",
       "detail": "Les runtimes qualification et chat partagent la logique métier. La réponse principale précède les suggestions facultatives.",
-      "status": "Testé localement",
+      "status": "Nouveau runtime en cours",
       "source": "demo/chat_actions.py",
       "line3": "Appels modèle + contrôles"
     },
@@ -68,8 +68,8 @@
       "name": "DynamoDB",
       "line1": "Checkpoint dossier",
       "line2": "Propriétaire, verrou",
-      "detail": "Instantanés compressés des checkpoints par dossier, propriété et verrous conditionnels ; registre Graph distinct. État de réception Outlook reporté.",
-      "status": "Testé localement",
+      "detail": "Instantanés compressés des checkpoints par dossier, propriété et verrous conditionnels ; registre Graph distinct. État de réception Outlook reporté. La table durable est créée ; nouvelle recette chat requise.",
+      "status": "Table créée · recette restante",
       "source": "infra/case_state.tf",
       "line3": "Registre d’envoi"
     },
@@ -108,8 +108,8 @@
       "name": "Amazon ECR",
       "line1": "Images ARM64 privées",
       "line2": "Épingler le digest SHA-256",
-      "detail": "Deux images construites et testées localement. Registre et déploiement à vérifier séparément. S3 reste pour état Terraform et anciens ZIP. Les deux dépôts privés sont créés à Stockholm ; le digest déployé reste à vérifier.",
-      "status": "Dépôts créés · à déployer",
+      "detail": "Deux images ARM64 construites et poussées dans des dépôts privés ECR à Stockholm. Vérifier séparément le digest déployé. S3 reste pour l’état Terraform et les anciens ZIP.",
+      "status": "Images poussées",
       "source": "scripts/build_images.sh",
       "line3": "Conserver le retour arrière"
     },
@@ -118,17 +118,17 @@
       "name": "Amazon CloudWatch",
       "line1": "Erreurs / délais Express",
       "line2": "Erreurs / limites Lambda",
-      "detail": "Alarmes Terraform ; recette cloud et destination d’alerte à vérifier. Les métriques FIFO/Pipes attendent la phase 5.",
-      "status": "Implémenté · à déployer",
+      "detail": "Alarmes Terraform ; recette cloud et destination d’alerte à vérifier. Les métriques FIFO/Pipes attendent la phase 5. Les alarmes sont créées dans le compte cible.",
+      "status": "Alarmes créées · à tester",
       "source": "infra/alarms.tf",
-      "line3": "File en phase 5"
+      "line3": "Âge de file / échecs"
     },
     {
       "id": "agentobs",
       "name": "AgentCore Observability",
       "line1": "Spans applicatifs ADOT",
       "line2": "Traces du runtime",
-      "line3": "Vérifier dans le compte",
+      "line3": "Corrélation de session",
       "detail": "Lanceur ADOT et traces expurgées configurés. Vérifier les traces AWS applicatives après déploiement.",
       "source": "docs/observabilite/AWS.md",
       "status": "Implémenté · à déployer"
@@ -147,7 +147,7 @@
       "id": "guardrails",
       "name": "Bedrock Guardrails",
       "line1": "Modération + ancrage",
-      "line2": "Versions numériques",
+      "line2": "Politiques versionnées",
       "line3": "Raisonnement facultatif",
       "detail": "Modération Standard et ancrage Classic indépendants via ApplyGuardrail, y compris Claude direct. Raisonnement automatisé facultatif ; valider le comportement réel et les faux blocages. Les deux garde-fous versionnés sont créés dans le compte de déploiement.",
       "status": "Créé · recette restante",
@@ -167,7 +167,7 @@
   "notes": [
     [
       "Périmètre des preuves",
-      "Les traits pleins représentent les interfaces implémentées, sans présumer une recette AWS. L’ancien stack ZIP existe ; la nouvelle version ECR doit être vérifiée. ECR et les deux garde-fous versionnés sont créés dans le compte cible."
+      "Le schéma présente les interfaces, sans présumer une recette AWS. ECR, les images, les deux garde-fous versionnés, la table DynamoDB et les alarmes CloudWatch sont provisionnés. Le nouveau runtime chat et ses tests hébergés restent en cours."
     ],
     [
       "Garde-fous et validation",
@@ -208,15 +208,15 @@
     "direct": "appel HTTPS direct",
     "worker": "appel",
     "runtime": "LIVE",
-    "model": "Appeler le modèle",
+    "model": "Appel modèle",
     "eyebrow": "DEMANDES DE RÉUNION",
     "invoke": "Qualifier",
     "draft": "Brouillon à valider",
-    "approved": "Valider / envoyer",
+    "approved": "Valider et envoyer",
     "save": "État futur",
     "direct_chat": "Requête / réponse directe",
-    "checkpoint": "Checkpoint dossier",
-    "legend": "Pleins : interfaces implémentées   ·   Pointillés : future réception   ·   Statuts : preuves",
-    "guard": "Filtrer le contenu"
+    "checkpoint": "Checkpoint",
+    "legend": "Pointillés : réception Outlook automatisée",
+    "guard": "Filtrer"
   }
 }
