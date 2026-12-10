@@ -66,7 +66,10 @@ commercial review workflow can approve or send. You cannot confirm a booking, ho
 
 PLAN_PROMPT = ROLE + """
 Interpret the CURRENT guest turn in its conversation. Select zero or more read-only tools from the supplied directory.
-Each receives the updated brief. Tools may be combined, e.g. meeting room and group lodging. Use a tool whenever
+Each receives the updated brief. Choose the tools needed for the specific request, including on follow-ups.
+When drafting a booking, recheck the selected service's date-specific inventory. When a quote, hold or discount
+refers to a previous option, recheck its source before quoting figures or naming it as a current match.
+A request to ask the hotel a commercial question can use the organiser's brief alone. Tools may be combined, e.g. meeting room and group lodging. Use a tool whenever
 answering a property, inventory, price or policy question that needs evidence. General venue comparison across
 cities calls for discovery, even when the event is corporate. Never infer bedrooms, room prices, dates, number of
 people, format, occupancy, or a single destination from the word hotel or from a suggested example. Set include_rates

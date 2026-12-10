@@ -38,10 +38,10 @@ function renderBrief() {
   const facts = state.facts || {};
   const context = state.concierge_context || {};
   const requirements = context.requirements || {};
-  const offer = state.selected_offer || state.offers?.[0] || {};
+  const offer = state.selected_offer || {};
   const arrival = context.arrival || context.date || offer.arrival || facts.date;
   const nights = context.nights ?? offer.nights;
-  const isStay = context.service === "stay" || !!offer.arrival || !!nights;
+  const isStay = ["stay", "group_stay"].includes(context.service);
   const departure = context.departure || offer.departure;
   const layout = {theatre:"Theatre", classe:"Classroom", u:"U-shape"}[facts.disposition] || requirements.layout;
   const sharing = {single:"Single", double:"Shared (up to two)", flexible:"Flexible"}[requirements.occupancy || context.occupancy];
@@ -50,9 +50,9 @@ function renderBrief() {
     if (value === false) return "Not requested";
     return value ? value + " guests" : null;
   }
-  const serviceLabel = {stay:"Hotel stay", group_stay:"Group stay", restaurant:"Dining", spa:"Spa", cancel:"Cancellation", modify:"Booking change"}[context.service];
+  const serviceLabel = {discovery:"Hotel comparison", meeting:"Meeting", stay:"Hotel stay", group_stay:"Group stay", restaurant:"Dining", spa:"Spa", cancel:"Cancellation", modify:"Booking change"}[context.service];
   const rows = [
-    ["Service", serviceLabel || (isStay ? "Hotel stay" : facts.ville || facts.disposition ? "Meeting" : null)],
+    ["Service", serviceLabel || (state.mode === "offline" && facts.disposition ? "Meeting" : null)],
     ["Reference", context.reference], ["Destination", context.cities?.join(", ") || context.city || offer.city || facts.ville],
     ["Selected hotel", state.selected_offer?.hotel],
     [isStay ? "Arrival" : "Date", dateLabel(arrival)],
@@ -203,7 +203,7 @@ function renderReview() {
   if (openButton.hidden) dialog.close();
   byId("approval-actions").hidden = !state.pending;
   byId("review-title").textContent = state.pending ?
-    (state.review_team === "central" ? "Commercial approval · Central sales" : "Commercial approval · Hotel sales") : "Approved reply";
+    ({central:"Commercial approval · Central sales", hotel:"Commercial approval · Hotel sales"}[state.review_team] || "Commercial approval") : "Approved reply";
   const draft = byId("draft");
   const recipient = byId("recipient");
   const key = JSON.stringify([session.thread, state.revision, state.status, delivery?.status, state.draft, recipients]);
@@ -238,8 +238,8 @@ function render() {
     entries.push(["You · awaiting reply", session.outgoing.text, true]);
   }
   if (state.pending) entries.push(["Commercial review",
-    state.language === "fr" ? "Votre demande est en attente de vérification par l’équipe de l’hôtel." :
-      "Your request is waiting for hotel staff review.", false]);
+    state.language === "fr" ? "Votre demande est en attente de validation commerciale." :
+      "Your request is awaiting commercial review.", false]);
   if (state.email_delivery) entries.push(["Email delivery", state.email_delivery.status + " · " + state.email_delivery.recipient, false]);
   if (state.status === "refused") entries.push(["Sales review", "Draft declined. No reply was sent.", false]);
   // Preserve previous turns so the live region only announces new or changed messages.

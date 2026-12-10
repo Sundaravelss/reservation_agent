@@ -7,8 +7,6 @@ from meetings_agent.commercial_draft import booking_email
 
 FACT_KEYS = {"date": "date", "guests": "effectif", "layout": "disposition",
              "start": "debut", "end": "fin", "equipment": "equipements"}
-SEARCH_TOOLS = {"meeting": "search_meetings", "stay": "search_stays",
-                "restaurant": "search_dining", "spa": "search_spa"}
 
 
 def saved_brief(state):
@@ -57,10 +55,6 @@ def guest_turn(state, portfolio):
     action = plan["action"]
     tools = list(plan["tools"])
     commercial = plan["intent"] == "commercial" and action != "none"
-    # Refresh the underlying inventory before using a price or selection in a draft.
-    required_search = SEARCH_TOOLS.get(brief.get("service"))
-    if commercial and required_search and action in {"book", "discount", "quote", "hold"} and required_search not in tools:
-        tools.append(required_search)
     effective = plan.get("tool_brief", brief)
     results = {}
     for name in tools:
@@ -72,18 +66,18 @@ def guest_turn(state, portfolio):
                 if attempt == 2:
                     results[name] = {"status": "unavailable", "options": [], "source": name}
     unchanged = previous == brief and effective == state.get("effective_brief", previous)
-    current = prior_results if unchanged and not tools else results
+    current = prior_results if unchanged and not tools and not commercial else results
     options = [opt for result in current.values() for opt in result["options"] if "id" in opt]
     prior_selection = state.get("selected_option") if unchanged else None
     position = plan.get("selection")
     if position is not None:
         prior_selection = previous_options[position - 1] if 1 <= position <= len(previous_options) else None
     selected = next((opt for opt in options if prior_selection and opt["id"] == prior_selection.get("id")), None)
-    lookup = results.get(required_search, {})
-    if commercial and lookup and selected not in lookup.get("options", []):
-        selected = None
-    if commercial and not selected and not position and len(lookup.get("options", [])) == 1:
-        selected = lookup["options"][0]
+    # Only current, date-specific matches can support a booking draft.
+    bookable = [option for name, result in results.items() if name.startswith("search_")
+                for option in result["options"]]
+    if commercial and action == "book" and selected not in bookable:
+        selected = bookable[0] if not position and not prior_selection and len(bookable) == 1 else None
     meeting = current.get("search_meetings", {})
     offers = current.get("search_stays", {}).get("options", [])
     availability = {"rooms": meeting["options"], "city_results": meeting.get("city_results", {}),
@@ -108,7 +102,7 @@ def guest_turn(state, portfolio):
                 commercial_action=action, commercial_request=message if commercial else "",
                 discount_request=(f"{brief['discount_percent']:g}%" if action == "discount" and brief.get("discount_percent") is not None else ""),
                 guest_reply="", moderation_status="pending", guardrail_scope="off_topic" if plan["intent"] == "off_topic" else "in_scope",
-                review_team="central" if len(cities) > 1 and not selected else "hotel",
+                review_team="commercial",
                 kind="concierge", unresolved_review=False, booking_choice_pending=False)
     if held and plan.get("review") != "replace" and plan.get("review") != "withdraw":
         # A question during commercial review gets its own guest-facing answer.
@@ -116,8 +110,8 @@ def guest_turn(state, portfolio):
         guest_reply = concierge_planner.write_reply(message, history=history, plan=plan, results=current,
                                                      today=now.date().isoformat(), preferences=preferences)
         return dict(turn, status="awaiting_approval", kind="approved", draft=state["draft"], guest_reply=guest_reply,
-                    commercial_action=state.get("commercial_action"), review_team=state.get("review_team", "hotel"))
-    needs_selection = commercial and action == "book" and (not required_search or not selected)
+                    commercial_action=state.get("commercial_action"), review_team=state.get("review_team") or "commercial")
+    needs_selection = commercial and action == "book" and not selected
     if commercial and position and not selected:
         needs_selection = True
     missing_commercial_detail = None
@@ -147,6 +141,6 @@ def guest_turn(state, portfolio):
     status = "answered"
     if needs_details:
         status = "awaiting_details"
-    elif options and plan["intent"] != "off_topic":
+    elif options and plan["intent"] not in {"off_topic", "acknowledge"}:
         status = "indicative_sent"
     return dict(turn, draft=reply, status=status)

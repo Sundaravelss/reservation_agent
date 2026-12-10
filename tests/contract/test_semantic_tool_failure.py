@@ -26,3 +26,39 @@ def test_partial_catalogue_outage_retains_the_other_result(tmp_path, monkeypatch
     assert calls == ["search_meetings"] * 3 + ["discover_hotels"]
     assert state["pending"] is False
     assert len(state["mailbox"]) == 1
+
+
+def test_quote_question_uses_only_planned_tools(tmp_path, monkeypatch, model_turns):
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "quote.sqlite"))
+    calls = []
+    real_lookup = concierge_tools.run_tool
+
+    def lookup(name, *args, **kwargs):
+        calls.append(name)
+        return real_lookup(name, *args, **kwargs)
+
+    monkeypatch.setattr(concierge_tools, "run_tool", lookup)
+    message = "Ask for a formal quote for a meeting in Paris or Nice."
+    model_turns(lambda _: {"intent": "commercial", "action": "quote", "action_evidence": message,
+                           "updates": {"service": "meeting", "cities": ["Paris", "Nice"]}}, lambda _: "")
+    state = apply("quote", "send", text=message, event_id="1")
+    assert calls == []
+    assert state["pending"] and state["review_team"] == "commercial"
+    assert "Paris" in state["draft"] and "Nice" in state["draft"] and "€" not in state["draft"]
+
+
+def test_acknowledgement_after_discovery_does_not_issue_another_offer(tmp_path, monkeypatch, model_turns):
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "ack.sqlite"))
+
+    def decide(payload):
+        if payload["message"] == "Thanks":
+            return {"intent": "acknowledge"}
+        return {"intent": "discover", "tools": ["discover_hotels"], "updates": {"cities": ["Nice"]}}
+
+    model_turns(decide, lambda payload: "You're welcome." if payload["message"] == "Thanks" else "Here are the Nice options.")
+    first = apply("discovery", "send", text="Compare hotels in Nice.", event_id="1")
+    assert first["status"] == "indicative_sent"
+    followup = apply("discovery", "send", text="Thanks", event_id="2")
+    assert followup["status"] == "answered" and not followup["pending"]
