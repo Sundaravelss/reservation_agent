@@ -244,5 +244,29 @@
         "pending": false
       }
     ]
+  },
+  {
+    "id": "named-room-comparison",
+    "turns": [
+      {
+        "message": "Compare Salon Confluence in Lyon and Salon Cuivre in Paris on March 22 2027 from 09:00 to 12:00 for 45 attendees in theatre layout with a projector.",
+        "tools": [
+          "search_meetings"
+        ],
+        "exact_rooms": [
+          "Salon Confluence",
+          "Salon Cuivre"
+        ],
+        "contains": [
+          "Salon Confluence",
+          "Salon Cuivre"
+        ],
+        "totals": {
+          "Salon Confluence": 450,
+          "Salon Cuivre": 540
+        },
+        "pending": false
+      }
+    ]
   }
 ]

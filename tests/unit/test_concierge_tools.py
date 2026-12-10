@@ -194,3 +194,14 @@ def test_unknown_service_or_large_dining_party_has_a_grounded_next_step():
     assert group["options"] == []
     spaces = group["city_results"]["Paris"]["group_dining_enquiry_options"]
     assert spaces and all(p["status"] == "needs_confirmation" and p["capacity"] >= 100 for p in spaces)
+
+
+def test_named_room_search_preserves_scope_across_cities():
+    brief = dict(cities=["Lyon", "Paris"], date="2027-03-22", start="09:00", end="12:00",
+                 guests=5, layout="theatre", room_names=["salon confluence", "Salon Cuivre"])
+    result = lookup("search_meetings", **brief)
+    assert [(r["name"], r["total_eur"]) for r in result["options"]] == [
+        ("Salon Confluence", 450), ("Salon Cuivre", 540)]
+    unknown = lookup("search_meetings", **dict(brief, room_names=["Other Salon"]))
+    assert not unknown["options"]
+    assert all(row["reason"] == "room_name_unverified" for row in unknown["city_results"].values())

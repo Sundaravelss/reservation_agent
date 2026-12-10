@@ -4,6 +4,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
+from .catalogue import folded
+
 FIXTURE = Path(__file__).parent / "data" / "inventaire.json"
 
 
@@ -38,15 +40,23 @@ def search_rooms(query, *, allowed_hotels, now, synthetic_calendar=False, altern
     busy = {b["salle"] for b in catalog["indisponibilites"]
             if b["date"] == day and start < time.fromisoformat(b["fin"])
             and time.fromisoformat(b["debut"]) < end}
+    rooms = [room for room in catalog["salles"] if room["hotel"] in hotels]
+    if names := query.get("room_names"):
+        wanted = {folded(name.strip()) for name in names}
+        rooms = [room for room in rooms if folded(room["nom"]) in wanted]
+        if not rooms:
+            return {**result, "reason": "room_name_unverified"}
     compatible = []
-    for room in catalog["salles"]:
-        if (room["hotel"] in hotels and room["capacite"][query["disposition"]] >= size
+    for room in rooms:
+        if (room["capacite"][query["disposition"]] >= size
                 and set(equipment).issubset(room["equipements"])):
             compatible.append(room["id"])
             if room["id"] in busy:
                 continue
             hotel = hotels[room["hotel"]]
             match = {"id": room["id"], "catalogue_property_id": hotel["id"], "name": room["nom"], "hotel": hotel["nom"], "city": hotel["ville"]}
+            match.update(layout=query["disposition"], capacity=room["capacite"][query["disposition"]],
+                         equipment=room["equipements"])
             rate = room.get("hourly_eur")
             if type(rate) is int and rate > 0:
                 minutes = end.hour * 60 + end.minute - start.hour * 60 - start.minute

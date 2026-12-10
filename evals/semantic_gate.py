@@ -60,6 +60,8 @@ def main():
                         day = date.fromisoformat(alternative["date"])
                         named_day = rf"(?:{day.day}(?:st|nd|rd|th)?\s+{day:%B}|{day:%B}\s+{day.day}(?:st|nd|rd|th)?)"
                         checks.append(day.isoformat() in state["draft"] or bool(re.search(named_day, state["draft"], re.I)))
+                if "exact_rooms" in step:
+                    checks.append({r["name"] for r in state["availability"]["rooms"]} == set(step["exact_rooms"]))
                 if "totals" in step:
                     prices = {r["name"]: r.get("total_eur") for r in state["availability"]["rooms"]}
                     checks.append(all(prices.get(k) == v for k, v in step["totals"].items()))

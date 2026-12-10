@@ -337,7 +337,14 @@ async function sendOutgoing() {
   render();
   controls();
   try {
-    state = await request("/messages", session.outgoing);
+    try {
+      state = await request("/messages", session.outgoing);
+    } catch (error) {
+      if (error.status !== 503) throw error;
+      notify("The concierge is retrying your message…");
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      state = await request("/messages", session.outgoing);
+    }
     session.outgoing = null;
     save();
     notify("");

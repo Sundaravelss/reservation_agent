@@ -18,7 +18,7 @@ ENUMS = {"service": ("discovery", "meeting", "stay", "restaurant", "spa"),
          "layout": ("theatre", "classe", "u"),
          "occupancy": ("single", "double", "mixed", "flexible"),
          "language": ("en", "fr")}
-LISTS = {"cities", "criteria", "equipment", "requirements", "occupancies"}
+LISTS = {"room_names", "cities", "criteria", "equipment", "requirements", "occupancies"}
 COUNTS = {"guests", "nights", "room_count", "singles", "doubles",
           "meeting_guests", "stay_guests", "dining_guests", "spa_guests"}
 FLAGS = {"include_rates", "group", "meeting", "dining"}
@@ -68,6 +68,7 @@ commercial review workflow can approve or send. You cannot confirm a booking, ho
 
 PLAN_PROMPT = ROLE + """
 Interpret the CURRENT guest turn in its conversation. Select zero or more read-only tools from the supplied directory.
+For a search restricted to named meeting rooms, put their supplied names in room_names. Clear that field when the organiser broadens the search or switches to different venues.
 Each receives the updated brief. Choose the tools needed for the specific request, including on follow-ups.
 When drafting a booking, recheck the selected service's date-specific inventory. When a quote, hold or discount
 refers to a previous option, recheck its source before quoting figures or naming it as a current match.
@@ -385,7 +386,8 @@ def venue_evidence(results, brief, language):
         else:
             details.append(option["name"])
             if "total_eur" in option:
-                details.append(f"{option['total_eur']:g} €")
+                basis = "pour le créneau" if fr else "for the requested slot"
+                details.append(f"{option['total_eur']:g} € {basis}")
         ids.append(option["id"])
         lines.append(f"{option['city']} · {option['hotel']} — " + ", ".join(details))
     if tool == "search_meetings":

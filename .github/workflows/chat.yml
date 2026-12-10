@@ -189,10 +189,14 @@ jobs:
           # The synthetic review omits an email address and cannot submit mail.
           review_case = "/cases/" + str(uuid.uuid4())
           def post(action, fields):
-              http.request("POST", review_case + "/" + action, body=json.dumps(fields),
-                           headers={"Cookie": cookie, "Content-Type": "application/json"})
-              result = http.getresponse()
-              body = json.loads(result.read())
+              for attempt in range(2):
+                  http.request("POST", review_case + "/" + action, body=json.dumps(fields),
+                               headers={"Cookie": cookie, "Content-Type": "application/json"})
+                  result = http.getresponse()
+                  body = json.loads(result.read())
+                  if result.status != 503 or action != "messages" or attempt:
+                      break
+                  print("Retrying guest event after a transient 503", flush=True)
               assert result.status == 200, f"Chat {action} returned HTTP {result.status}: {str(body.get('detail', ''))[:180]}"
               return body
 

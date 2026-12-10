@@ -83,6 +83,10 @@ def _invalid(brief, required, today):
         equipment = brief["equipment"]
         if not isinstance(equipment, list) or not all(isinstance(item, str) for item in equipment):
             invalid.append("equipment")
+    if "layout" in required and "room_names" in brief:
+        names = brief["room_names"]
+        if not isinstance(names, list) or not all(isinstance(item, str) and item.strip() for item in names):
+            invalid.append("room_names")
     if "budget_eur" in brief:
         budget = brief["budget_eur"]
         if type(budget) not in (int, float) or not 0 <= budget <= 1e12 or not isfinite(budget):
@@ -219,7 +223,7 @@ def run_tool(name, brief, *, now, allowed_hotels):
         if name == "search_meetings":
             result = search_rooms({"ville": city, "date": brief["date"], "debut": brief["start"], "fin": brief["end"],
                                    "effectif": brief["guests"], "disposition": brief["layout"],
-                                   "equipements": brief.get("equipment", [])},
+                                   "room_names": brief.get("room_names", []), "equipements": brief.get("equipment", [])},
                                   allowed_hotels=allowed_hotels, now=now, synthetic_calendar=True,
                                   alternative_search_days=CATALOG["alternative_search_days"])
             source = result["source"]
