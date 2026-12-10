@@ -116,12 +116,25 @@ jobs:
               pass
           else:
               if os.environ["KEEP_LEGACY_WEB"] != "true":
-                  raise SystemExit("Existing ZIP URL found: set KEEP_LEGACY_WEB=true and preserve its code artifact before migration.")
+                  raise SystemExit("Existing ZIP URL found: retain it when updating its web package.")
           PY
-          # A legacy stack must deliberately retain its old Function URL and artifact.
+          # Preserve the shared URL and deploy the operator-staged, versioned web package.
           if [[ "$KEEP_LEGACY_WEB" == true ]]; then
-            : "${LEGACY_WEB_CODE_BUCKET:?Set the prior stack code bucket}"
-            : "${LEGACY_WEB_CODE_KEY:?Set the prior stack code key}"
+            : "${LEGACY_WEB_CODE_BUCKET:?Set the verified shared web package bucket}"
+            : "${LEGACY_WEB_CODE_KEY:?Set the verified shared web package key}"
+            mkdir -p dist
+            aws s3api get-object --bucket "$LEGACY_WEB_CODE_BUCKET" --key "$LEGACY_WEB_CODE_KEY" dist/shared-web.zip >/dev/null
+            .venv/bin/python - <<'PYZIP'
+          from pathlib import Path
+          from zipfile import ZipFile
+          with ZipFile("dist/shared-web.zip") as package:
+              files = {"web_proxy.py": Path("demo/web_proxy.py"), "demo/graph_intake.py": Path("demo/graph_intake.py"),
+                       "meetings_agent/graph_mail.py": Path("src/meetings_agent/graph_mail.py")}
+              files.update({"web/" + p.name: p for p in Path("demo/web").iterdir() if p.is_file()})
+              for name, path in files.items():
+                  if package.read(name) != path.read_bytes():
+                      raise SystemExit(f"Stage the current shared web package before deploying: {name} has changed.")
+          PYZIP
           fi
           .venv/bin/python scripts/release_chat.py "$CHAT_RUNTIME_ID" "$RUNTIME_IMAGE_URI"
           runtime="$(aws bedrock-agentcore-control get-agent-runtime --agent-runtime-id "$CHAT_RUNTIME_ID" --query agentRuntimeArn --output text)"
@@ -151,7 +164,8 @@ jobs:
           manifest = json.loads(manifest_path.read_text())
           manifest.update(web_image_uri=os.environ["WEB_IMAGE_URI"], web_function=function["Configuration"]["FunctionArn"])
           manifest_path.write_text(json.dumps(manifest, indent=2))
-          url = client.get_function_url_config(FunctionName="accor-meetings-chat-web-image")["FunctionUrl"]
+          public_function = "accor-meetings-chat-web" if os.environ["KEEP_LEGACY_WEB"] == "true" else "accor-meetings-chat-web-image"
+          url = client.get_function_url_config(FunctionName=public_function)["FunctionUrl"]
           target = urlsplit(url)
           assert target.scheme == "https" and target.hostname.endswith(f".lambda-url.{os.environ['AWS_REGION']}.on.aws")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
@@ -178,6 +192,7 @@ jobs:
           assert response.status == 200, f"Chat session returned HTTP {response.status}"
           state = json.loads(response.read())
           assert state.get("messages") == [] and state.get("engine") == "concierge", "Unexpected case response"
+          assert len(state.get("browser_session", "")) == 12, "Shared URL served an outdated web frontend"
           assert state.get("guardrails") == {"enabled": True, "required": True}, "Moderation not enforced"
           assert state.get("grounding", {}).get("grounding_configured") and state.get("grounding", {}).get("grounding_required"), "Grounding not enforced"
           # A status-only smoke cannot distinguish a healthy launch from a broken agent.

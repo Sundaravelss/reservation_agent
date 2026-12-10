@@ -42,7 +42,7 @@ Rules:
     RuleCondition: !Equals [!Ref KeepLegacyZip, "true"]
     Assertions:
       - Assert: !And [!Not [!Equals [!Ref LegacyWebCodeBucket, "unused"]], !Not [!Equals [!Ref LegacyWebCodeKey, "unused"]]]
-        AssertDescription: Retaining the legacy ZIP requires the previous S3 code location.
+        AssertDescription: The existing Function URL requires the S3 location of its matching web package.
   GatewayConfiguration:
     Assertions:
       - Assert: !Or
@@ -233,7 +233,7 @@ Resources:
       Principal: "*"
 Outputs:
   WebURL:
-    Value: !GetAtt ImageURL.FunctionUrl
+    Value: !If [LegacyEnabled, !GetAtt URL.FunctionUrl, !GetAtt ImageURL.FunctionUrl]
   LegacyWebURL:
     Condition: LegacyEnabled
     Value: !GetAtt URL.FunctionUrl
