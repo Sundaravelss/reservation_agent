@@ -15,7 +15,7 @@ disabling the safeguards.
 | Denied topics | Individual investment recommendations, personalized medical/medication advice, personalized legal advice and unauthorized disclosure of internal secrets; DENY. General unrelated questions use the agent's separate domain-scope classifier. |
 | PII | Block person names, addresses, email, phone, passwords/PINs, AWS keys, payment-card fields, bank identifiers and listed identity/health/tax identifiers on input/output. The demo does not need customers to disclose personal identifiers. |
 | Profanity | Managed PROFANITY list, block input/output. |
-| Grounding | A separate Classic-tier guardrail sets both GROUNDING and RELEVANCE thresholds to 0.7; application supplies the trusted tool results, question and answer separately. |
+| Grounding | A separate Classic-tier guardrail sets the POC GROUNDING threshold to 0.01 and RELEVANCE to 0.70; application supplies the trusted tool results, question and answer separately. |
 | Automated Reasoning | Optional exact policy/guardrail version provisioned separately, per instructions below. Application business checks remain authoritative and reasoner failure is not permission. |
 
 The Terraform provider currently pinned by the repository (6.75) exposes

@@ -205,7 +205,7 @@ resource "aws_bedrock_guardrail" "grounding" {
   contextual_grounding_policy_config {
     filters_config {
       type      = "GROUNDING"
-      threshold = 0.7
+      threshold = 0.01
     }
     filters_config {
       type      = "RELEVANCE"

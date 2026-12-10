@@ -34,7 +34,7 @@ The offline synthetic demo is explicitly exempt from mandatory AWS calls.
 | PII | BLOCK input/output: names, email, phone, address, password/PIN, AWS credentials, payment-card/bank and supported ID entities | Same |
 | Denied topics | PersonalInvestmentAdvice, PersonalMedicalAdvice, PersonalLegalAdvice, InternalSecretDisclosure; DENY | Same |
 | Profanity | Managed PROFANITY, BLOCK input/output | Same |
-| Hallucination | Separate GROUNDING and RELEVANCE thresholds 0.70, plus authoritative price/date/capacity and claim validation | `accor-meetings-grounding` |
+| Hallucination | POC GROUNDING threshold 0.01 and RELEVANCE threshold 0.70, plus authoritative price/date/capacity and claim validation | `accor-meetings-grounding` |
 | Business rules | Deterministic no-confirmation/no-payment/no-binding-rate checks; optional English Automated Reasoning policy draft | Runtime + separately published reasoning guardrail |
 | Tool/action authorization | IAM-authenticated Gateway, ENFORCE, ACTIVE explicit permit/forbid, runtime direct-path lock after staged checks | `infra/agentcore-policy/template.json` |
 

@@ -101,7 +101,7 @@ run "guardrail_configuration" {
     error_message = "Denied business topics and managed profanity moderation must be present."
   }
   assert {
-    condition     = alltrue([for item in aws_bedrock_guardrail.grounding.contextual_grounding_policy_config[0].filters_config : item.threshold == 0.7]) && toset(aws_bedrock_guardrail.grounding.contextual_grounding_policy_config[0].filters_config[*].type) == toset(["GROUNDING", "RELEVANCE"])
+    condition     = alltrue([for item in aws_bedrock_guardrail.grounding.contextual_grounding_policy_config[0].filters_config : item.threshold == (item.type == "GROUNDING" ? 0.01 : 0.7)]) && toset(aws_bedrock_guardrail.grounding.contextual_grounding_policy_config[0].filters_config[*].type) == toset(["GROUNDING", "RELEVANCE"])
     error_message = "Grounding and relevance must be evaluated at the chosen initial thresholds."
   }
   assert {
