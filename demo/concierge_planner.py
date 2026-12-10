@@ -1,12 +1,13 @@
 """Structured, side-effect-free conversation decisions for the live concierge."""
 import json
+import logging
 import math
 import re
 from datetime import date, time, timedelta
 
 from demo.concierge_model import ConciergeUnavailable, money_values
 from demo.concierge_tools import TOOL_DESCRIPTIONS
-from meetings_agent.anthropic_messages import InvalidModelOutput, structured_message
+from meetings_agent.anthropic_messages import InvalidModelOutput, REPAIR_REASONS, structured_message
 from meetings_agent.catalogue import folded
 from meetings_agent.config import DEFAULT_ANTHROPIC_MODEL
 from meetings_agent.grounding import allows_response
@@ -299,6 +300,9 @@ def _request(prompt, payload, schema, validate, max_tokens):
                                       schema=schema, max_tokens=max_tokens, validate=validate)
         return document
     except (RuntimeError, ValueError, TypeError, KeyError, OSError) as exc:
+        stage = "plan" if prompt == PLAN_PROMPT else "reply"
+        reason = str(exc) if isinstance(exc, InvalidModelOutput) and str(exc) in REPAIR_REASONS else type(exc).__name__
+        logging.getLogger(__name__).warning("Concierge %s unavailable (%s)", stage, reason)
         raise ConciergeUnavailable("No validated concierge response.") from exc
 
 
@@ -363,7 +367,7 @@ def venue_evidence(results, brief, language):
     if len(results) != 1:
         return None
     tool, result = next(iter(results.items()))
-    if tool not in {"discover_hotels", "search_meetings"} or not result.get("options"):
+    if tool not in {"discover_hotels", "search_meetings", "search_stays"} or not result.get("options"):
         return None
     fr = language == "fr"
     lines = []
@@ -383,6 +387,13 @@ def venue_evidence(results, brief, language):
                     if "nightly_eur" in room:
                         basis = "nuit" if fr else "night"
                         details.append(f"{room['name']} · {room['nightly_eur']} €/{basis}")
+        elif tool == "search_stays":
+            # Allocation and optional services on group offers need a fuller comparison.
+            if option.get("allocation") or not all(k in option for k in ("arrival", "departure", "nightly_eur", "total_eur", "name")):
+                return None
+            night, total = ("nuit", "total indicatif") if fr else ("night", "indicative total")
+            details.extend([option["name"], f"{option['arrival']} → {option['departure']}",
+                            f"{option['nightly_eur']:g} €/{night}", f"{total} {option['total_eur']:g} €"])
         else:
             details.append(option["name"])
             if "total_eur" in option:

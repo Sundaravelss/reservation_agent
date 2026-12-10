@@ -179,15 +179,8 @@ jobs:
           assert state.get("grounding", {}).get("grounding_configured") and state.get("grounding", {}).get("grounding_required"), "Grounding not enforced"
           # A status-only smoke cannot distinguish a healthy launch from a broken agent.
           case = "/cases/" + str(uuid.uuid4())
-          payload = json.dumps({"event_id": str(uuid.uuid4()), "text": "I would like a hotel stay in Lyon for two people for one night starting tomorrow.", "language": "en"})
-          http.request("POST", case + "/messages", body=payload, headers={"Cookie": cookie, "Content-Type": "application/json"})
-          response = http.getresponse()
-          assert response.status == 200, f"Chat turn returned HTTP {response.status}"
-          turn = json.loads(response.read())
-          assert turn.get("status") == "indicative_sent" and turn.get("moderation_status") == "allowed", "Chat response failed"
           # Exercise the actual hosted model, inventory, interrupt and reviewer UI API.
           # The synthetic review omits an email address and cannot submit mail.
-          review_case = "/cases/" + str(uuid.uuid4())
           def post(action, fields):
               for attempt in range(2):
                   http.request("POST", review_case + "/" + action, body=json.dumps(fields),
@@ -203,6 +196,10 @@ jobs:
           def guest(text):
               return post("messages", {"event_id": str(uuid.uuid4()), "text": text, "language": "en"})
 
+          review_case = case
+          turn = guest("I would like a hotel stay in Lyon for two people for one night starting tomorrow.")
+          assert turn.get("status") == "indicative_sent" and turn.get("moderation_status") == "allowed", "Chat response failed"
+          review_case = "/cases/" + str(uuid.uuid4())
           discovery = post("messages", {"event_id": str(uuid.uuid4()), "language": "fr",
               "text": "Pouvez-vous comparer des hôtels pour un événement d’entreprise à Paris et Nice ?"})
           assert not discovery["pending"] and "€" not in discovery["draft"]

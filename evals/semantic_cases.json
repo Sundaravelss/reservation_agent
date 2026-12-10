@@ -268,5 +268,21 @@
         "pending": false
       }
     ]
+  },
+  {
+    "id": "first-turn-relative-stay",
+    "turns": [
+      {
+        "message": "I would like a hotel stay in Lyon for two people for one night starting tomorrow.",
+        "cities": [
+          "Lyon"
+        ],
+        "tools": [
+          "search_stays"
+        ],
+        "has_stay_offers": true,
+        "pending": false
+      }
+    ]
   }
 ]

@@ -40,13 +40,19 @@ def verify(arn, qualifier):
         options.update(endpoint_url=gateway, region_name=match[1])
     runtime = boto3.client("bedrock-agentcore", **options)
     def invoke(action, **fields):
-        response = runtime.invoke_agent_runtime(agentRuntimeArn=arn, qualifier=qualifier,
-            runtimeSessionId=session, contentType="application/json", accept="application/json",
-            payload=json.dumps({"operation": "web_chat", "thread": session, "owner": "release-" + session, "action": action, **fields}).encode())
-        with response["response"] as stream:
-            state = json.load(stream)
-        if response["statusCode"] != 200 or state.get("error"):
-            raise RuntimeError(f"{qualifier} failed the {action} check")
+        for attempt in range(2):
+            response = runtime.invoke_agent_runtime(agentRuntimeArn=arn, qualifier=qualifier,
+                runtimeSessionId=session, contentType="application/json", accept="application/json",
+                payload=json.dumps({"operation": "web_chat", "thread": session, "owner": "release-" + session, "action": action, **fields}).encode())
+            with response["response"] as stream:
+                state = json.load(stream)
+            error = state.get("error") or {}
+            status = error.get("status", response["statusCode"])
+            if action != "send" or status != 503 or attempt:
+                break
+            print("Retrying guest event after a transient 503", flush=True)
+        if response["statusCode"] != 200 or error:
+            raise RuntimeError(f"{qualifier} failed the {action} check (HTTP {status}, {error.get('detail', '')[:180]})")
         return state
 
     state = invoke("status")

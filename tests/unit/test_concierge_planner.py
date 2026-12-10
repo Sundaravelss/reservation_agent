@@ -173,3 +173,13 @@ def test_rejected_discovery_prose_can_return_checked_french_catalogue_facts(monk
     monkeypatch.setattr(planner, "allows_response", lambda *args, **kwargs: False)
     with pytest.raises(planner.ConciergeUnavailable):
         planner.write_reply("Comparez Paris et Nice", **args)
+
+
+def test_verified_lodging_evidence_keeps_price_basis_and_stay_dates():
+    brief = {"date":"2027-03-22", "guests":2, "nights":1, "cities":["Lyon"]}
+    from datetime import datetime
+    from demo.concierge_tools import run_tool
+    results = {"search_stays": run_tool("search_stays", brief, now=datetime.now(), allowed_hotels=[])}
+    evidence = planner.venue_evidence(results, brief, "en")
+    assert evidence["option_ids"] and all(term in evidence["text"] for term in
+        ("Lyon", "2027-03-22", "2027-03-23", "€/night", "indicative total"))
