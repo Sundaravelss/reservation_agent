@@ -49,8 +49,7 @@ def test_qualifiers_service_uses_authoritative_facts(monkeypatch):
     assert kwargs["source"] == "OUTPUT" and kwargs["guardrailVersion"] == "1"
     blocks = [entry["text"] for entry in kwargs["content"]]
     assert [entry["qualifiers"] for entry in blocks] == [["grounding_source"], ["query"], ["guard_content"]]
-    import json
-    assert json.loads(blocks[1]["text"]) == {"guest_message": "question", "current_enquiry": {"city": "Lyon"}}
+    assert blocks[1]["text"] == "question"
     assert "Trusted Lyon fixture" in blocks[0]["text"] and "Lyon" in blocks[0]["text"]
     assert client.call_args.kwargs["region_name"] == "eu-west-3"
 

@@ -397,10 +397,10 @@ def test_model_writer_cannot_turn_read_only_search_into_a_booking(tmp_path, live
     from demo.concierge_model import ConciergeUnavailable
 
     live_model(lambda _: {"tools": ["search_stays"], "updates": {"cities": ["Lyon"], "service": "stay",
-                          "date": "2027-03-18", "guests": 2, "nights": 1}},
+                          "date": "2027-03-18", "guests": 2, "nights": 1, "criteria": ["quiet"]}},
                lambda _: "Your booking is confirmed.")
     db = tmp_path / "model.sqlite"
     with pytest.raises(ConciergeUnavailable):
-        send(db, "m1", "A hotel stay in Lyon for 2 guests for one night on 18 March 2027.")
+        send(db, "m1", "A quiet hotel stay in Lyon for 2 guests for one night on 18 March 2027.")
     state = run(db, THREAD, "status")
     assert not state["pending"] and not state["mailbox"]

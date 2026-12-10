@@ -155,7 +155,7 @@ Answer the latest guest turn directly in the plan's language. On the first subst
 specific details and briefly offer concrete help. On later turns, continue from the preceding question. For a
 correction acknowledge what changed, preserve the rest and answer the corrected question. Use only current verified
 results for property, price, amenity, policy and availability claims. Hotel discovery can compare only documented
-features; identify important unknowns. For many matches, give a concise representative comparison covering each requested city and say when more options are available. Address explicitly named venues first. Keep numbered or multi-option results in the supplied order so
+features; identify important unknowns. For many matches, show at most three representative options unless the guest requested more or more cities must be covered. Give a concise comparison covering each requested city and say when more options are available. Address explicitly named venues first. Keep numbered or multi-option results in the supplied order so
 a later selection remains unambiguous. Identify options by both city and venue/room when names repeat. In option_ids list, in exact display order,
 the current options explicitly identified in the answer, using their exact id from current_tool_results. Use an empty
 list when none are presented. Only actual options can be selected. Dates suggested as alternatives are not current options.
@@ -422,6 +422,35 @@ def write_reply(message, *, history, plan, results, today=None, preferences=None
     if previous_guest:
         facts["previous_guest_query"] = previous_guest
     evidence = venue_evidence(results, brief, plan["language"])
+    # On a simple first lodging search the hotel, room and prices are already
+    # verified. Render the inventory rows just as the browser does for its cards.
+    stays = results.get("search_stays", {})
+    basic_stay = {"cities", "service", "guests", "stay_guests", "date", "departure", "nights"}
+    if (not history and set(results) == {"search_stays"} and evidence
+            and plan.get("intent") in {"search", "discover", "answer"}
+            and plan.get("action", "none") == "none" and not plan.get("pending", {}).get("review_pending")
+            and set(brief) <= basic_stay and len(brief.get("cities", [])) == 1
+            and all(row.get("status") == "ok" for row in stays.get("city_results", {}).values())):
+        choices = stays["options"][:3]
+        first = choices[0]
+        arrival = first["arrival"]
+        tomorrow = today and (date.fromisoformat(arrival) - date.fromisoformat(today)).days == 1
+        if plan["language"] == "fr":
+            if tomorrow:
+                arrival = "demain (" + arrival + ")"
+            intro = f"Pour votre séjour à {first['city']} du {arrival} au {first['departure']} ({first['guests']} pers.), voici les tarifs indicatifs."
+        else:
+            if tomorrow:
+                arrival = "tomorrow (" + arrival + ")"
+            intro = f"Here are hotel rooms for your {first['nights']}-night stay in {first['city']} for {first['guests']} guests, arriving {arrival} and departing {first['departure']}. Rates are indicative."
+        lines = [intro]
+        for room in choices:
+            night = "nuit" if plan["language"] == "fr" else "night"
+            lines.append(f"{room['hotel']} · {room['name']} — {room['nightly_eur']:g} €/{night}, {room['total_eur']:g} € total")
+        text = "\n".join(lines)
+        card_facts = {"context": brief, "status": plan["intent"], "availability": {"rooms": choices}, "grounding": text}
+        if allows_response(text, message=message, facts=card_facts, language=plan["language"]):
+            return {"text": text, "option_ids": [room["id"] for room in choices]} if include_options else text
     if evidence:
         facts["grounding"] = evidence["text"]
     missing = {field for result in results.values()

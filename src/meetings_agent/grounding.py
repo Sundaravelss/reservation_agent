@@ -172,8 +172,6 @@ def allows_response(text, *, message, facts, language):
             query = f"Previous guest request: {previous}\nLatest guest message: {message}"
             if enquiry:
                 query += "\nCurrent enquiry: " + json.dumps(enquiry, ensure_ascii=False)
-        elif enquiry:
-            query = json.dumps({"guest_message": message, "current_enquiry": enquiry}, ensure_ascii=False)
         result = _apply(grounding, [
             _block(source, "grounding_source"),
             _block(query, "query"),
