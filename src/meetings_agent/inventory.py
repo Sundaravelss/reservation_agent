@@ -1,5 +1,6 @@
 """Read-only meeting-room search against the synthetic, complete calendar fixture."""
 import json
+from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -41,7 +42,13 @@ def search_rooms(query, *, allowed_hotels, now, synthetic_calendar=False):
         if (room["hotel"] in hotels and room["id"] not in busy
                 and room["capacite"][query["disposition"]] >= size
                 and set(equipment).issubset(room["equipements"])):
-            result["rooms"].append({"id": room["id"], "name": room["nom"],
-                                    "hotel": hotels[room["hotel"]]["nom"]})
+            hotel = hotels[room["hotel"]]
+            match = {"id": room["id"], "name": room["nom"], "hotel": hotel["nom"], "city": hotel["ville"]}
+            rate = room.get("hourly_eur")
+            if type(rate) is int and rate > 0:
+                minutes = end.hour * 60 + end.minute - start.hour * 60 - start.minute
+                total = (Decimal(rate * minutes) / 60).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                match.update(hourly_eur=rate, total_eur=float(total))
+            result["rooms"].append(match)
     result["status"] = "disponible" if result["rooms"] else "aucune_salle_compatible"
     return result

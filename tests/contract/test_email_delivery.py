@@ -103,7 +103,12 @@ def test_parallel_confirmation_claims_once(configured, monkeypatch):
     assert len(sends) == 1
 
 
-def test_graph_receives_only_reviewed_text_and_one_recipient(monkeypatch):
+@pytest.mark.parametrize(("draft", "subject"), [
+    ("approved", "Accor Concierge | Your enquiry"),
+    ("Subject: Booking enquiry\n\napproved", "Booking enquiry"),
+    ("Objet : Demande de remise\r\n\r\napproved", "Demande de remise"),
+])
+def test_graph_receives_only_reviewed_text_and_one_recipient(monkeypatch, draft, subject):
     class Connection:
         def __init__(self, host, timeout):
             assert host == "graph.microsoft.com"
@@ -111,6 +116,7 @@ def test_graph_receives_only_reviewed_text_and_one_recipient(monkeypatch):
             assert method == "POST" and path == "/v1.0/users/sender/sendMail"
             assert headers["Authorization"] == "Bearer fixture"
             message = json.loads(body)["message"]
+            assert message["subject"] == subject
             assert message["body"] == {"contentType": "Text", "content": "approved"}
             assert message["toRecipients"] == [{"emailAddress": {"address": "recipient@example.invalid"}}]
         def getresponse(self):
@@ -118,7 +124,7 @@ def test_graph_receives_only_reviewed_text_and_one_recipient(monkeypatch):
         def close(self):
             pass
     monkeypatch.setattr(mail, "HTTPSConnection", Connection)
-    assert mail._send("sender", "fixture", "recipient@example.invalid", "approved") == "accepted_by_graph"
+    assert mail._send("sender", "fixture", "recipient@example.invalid", draft) == "accepted_by_graph"
 
 
 def test_unconfigured_web_chat_preserves_draft_without_a_send(monkeypatch, tmp_path):

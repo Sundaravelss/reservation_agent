@@ -34,7 +34,8 @@ def test_untrusted_commitment_is_replaced_with_tool_result(text):
     with patch.object(concierge, "structured_message", return_value={"kind": "answer", "text": text}):
         assert concierge.reply("Book it.", history=[], language="en",
                                facts={"grounding": "Staff review required."}) == "Staff review required."
-        assert concierge.reply("Réservez.", history=[], language="fr") == concierge.HANDOFF["fr"]
+        with pytest.raises(concierge.ConciergeUnavailable):
+            concierge.reply("Réservez.", history=[], language="fr")
 
 
 def test_provider_failure_has_no_credential_or_fake_reply():

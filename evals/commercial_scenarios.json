@@ -1,0 +1,112 @@
+{
+  "clock": "2026-12-09T12:01:00+01:00",
+  "cases": [
+    {
+      "id": "fractional_hours_without_booking",
+      "language": "en",
+      "turns": [
+        {"message": "Compare meeting rooms in Lyon on 18 March 2027 from 09:00 to 10:30 for 45 attendees in theatre layout. Do not book.", "pending": false, "contains": ["Salon Confluence", "10:30"], "eur": [225], "hourly_eur": [150]}
+      ]
+    },
+    {
+      "id": "coverage_gap_in_comparison",
+      "language": "en",
+      "turns": [
+        {"message": "Compare meeting rooms in Lyon and Berlin on 18 March 2027 from 09:00 to 12:00 for 45 attendees in theatre layout.", "pending": false, "contains": ["Salon Confluence", "Berlin", "unknown"], "eur": [450], "hourly_eur": [150]}
+      ]
+    },
+    {
+      "id": "compare_then_book_second_room",
+      "language": "en",
+      "turns": [
+        {"message": "Compare meeting rooms in Lyon and Paris on 18 March 2027 from 09:00 to 12:00 for 45 attendees in theatre layout with a projector.", "pending": false, "contains": ["Salon Confluence", "Salon Cuivre"], "excludes": ["Salon Jacquard", "Salon Verrière"], "eur": [450, 540], "hourly_eur": [150, 180]},
+        {"message": "Right.", "pending": false, "contains": ["room"], "excludes": ["review", "€"]},
+        {"message": "Book the second option, please.", "pending": true, "contains": ["Salon Cuivre", "45", "2027-03-18", "09:00", "12:00", "proceed"], "eur": [540], "excludes": ["Salon Confluence", "booking is confirmed"]},
+        {"action": "approve", "status": "approved"}
+      ]
+    },
+    {
+      "id": "comparison_partial_availability",
+      "language": "en",
+      "turns": [
+        {"message": "Compare meeting rooms in Lyon and Paris on 18 March 2027 from 09:00 to 12:00 for 50 attendees in theatre layout with a projector.", "pending": false, "contains": ["Salon Confluence", "Paris", "no matching room"], "excludes": ["Salon Cuivre", "Salon Verrière"], "eur": [450], "hourly_eur": [150]}
+      ]
+    },
+    {
+      "id": "ambiguous_booking_selects_from_shown_options",
+      "language": "en",
+      "turns": [
+        {"message": "Compare meeting rooms in Lyon and Paris on 18 March 2027 from 09:00 to 12:00 for 45 attendees in theatre layout.", "pending": false, "contains": ["Salon Confluence", "Salon Cuivre"]},
+        {"message": "Please book it.", "pending": false, "contains": ["which room", "?"], "excludes": ["booking is confirmed"]}
+      ]
+    },
+    {
+      "id": "compare_missing_date_fr",
+      "language": "fr",
+      "turns": [
+        {"message": "Comparez les salles de réunion à Lyon et Paris pour 45 personnes, de 09:00 à 12:00 en théâtre.", "pending": false, "contains": ["date", "?"], "excludes": ["€"]},
+        {"message": "Le 18 mars 2027.", "pending": false, "contains": ["Salon Confluence", "Salon Cuivre"], "eur": [450, 540], "hourly_eur": [150, 180]}
+      ]
+    },
+    {
+      "id": "price_then_discount_then_guest_assent",
+      "language": "en",
+      "turns": [
+        {"message": "What is the price for a meeting room in Lyon on 18 March 2027 from 09:00 to 12:00 for 45 people in theatre layout?", "pending": false, "contains": ["Salon Confluence"], "eur": [450], "hourly_eur": [150]},
+        {"message": "Could you ask the hotel for a 10% discount?", "pending": true, "contains": ["10%", "discount", "Lyon", "45"], "eur": [450], "excludes": ["405", "discount is approved"]},
+        {"message": "Yeah.", "pending": true, "contains": ["10%", "discount", "45"], "eur": [450], "excludes": ["405"]},
+        {"action": "approve", "stale": true},
+        {"action": "approve", "status": "approved"}
+      ]
+    },
+    {
+      "id": "unpriced_room_is_still_available",
+      "language": "en",
+      "remove_room_rate": "LY2-A",
+      "turns": [
+        {"message": "What would a meeting room in Lyon cost on 18 March 2027 from 09:00 to 12:00 for 45 people in theatre layout?", "pending": false, "contains": ["Salon Confluence", "rate unavailable"], "excludes": ["€", "EUR"]}
+      ]
+    },
+    {
+      "id": "no_room_matches_offer_alternate_day",
+      "language": "en",
+      "turns": [
+        {"message": "Meeting room in Lille for 45 people on 19 March 2027 from 09:00 to 12:00 in theatre layout.", "pending": false, "contains": ["2027-03-20", "Salon Flandre"]}
+      ]
+    },
+    {
+      "id": "hold_is_a_request_to_the_hotel",
+      "language": "en",
+      "turns": [
+        {"message": "Meeting room in Lyon on 18 March 2027 for 45 people, theatre, 09:00 to 12:00 with a projector.", "pending": false, "contains": ["Salon Confluence"]},
+        {"message": "Please hold the room for us until Friday.", "pending": true, "contains": ["hold", "Friday", "Lyon", "45"], "excludes": ["room has been held", "would you like to proceed at"]},
+        {"action": "approve", "status": "approved"}
+      ]
+    },
+    {
+      "id": "request_formal_quote_fr",
+      "language": "fr",
+      "turns": [
+        {"message": "Pouvez-vous préparer un devis ferme pour une réunion à Lyon le 18 mars 2027 de 09:00 à 12:00 en théâtre pour 45 personnes ?", "pending": true, "contains": ["devis", "Lyon", "45"]},
+        {"action": "refuse", "status": "refused"}
+      ]
+    },
+    {
+      "id": "cancellation_policy_then_cancel",
+      "language": "en",
+      "turns": [
+        {"message": "What is the cancellation policy?", "pending": false, "contains": ["terms"], "excludes": ["booking was cancelled"]},
+        {"message": "Please cancel my reservation DEMO-312.", "pending": true, "contains": ["DEMO-312", "cancel"], "excludes": ["would you like to proceed at", "has been cancelled"]},
+        {"action": "approve", "status": "approved"}
+      ]
+    },
+    {
+      "id": "change_has_reference_and_requested_date",
+      "language": "en",
+      "turns": [
+        {"message": "Please change my booking DEMO-211 to 20 March 2027.", "pending": true, "contains": ["DEMO-211", "20 March 2027"], "excludes": ["booking is confirmed", "would you like to proceed at"]},
+        {"action": "refuse", "status": "refused"}
+      ]
+    }
+  ]
+}

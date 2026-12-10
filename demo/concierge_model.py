@@ -224,13 +224,15 @@ def supported_rates(facts):
     """Amounts must be current tool evidence, not merely a catalogue listing."""
     context = enquiry_context(facts)
     rates = money_values(facts.get("grounding") or "")
+    for room in (facts.get("availability") or {}).get("rooms", []):
+        rates.update(room[k] for k in ("hourly_eur", "total_eur") if room.get(k) is not None)
     for offer in facts.get("offers") or context.get("offers") or []:
         if isinstance(offer, dict):
             rates.add(offer.get("total_eur"))
             rates.update(room.get("nightly_eur") for room in offer.get("allocation", []))
     return rates
 
-HANDOFF = {
+LEGACY_HANDOFF = {
     "en": "The hotel team needs to review this request before it can be confirmed.",
     "fr": "L’équipe de l’hôtel doit vérifier votre demande avant de pouvoir la confirmer.",
 }
@@ -440,4 +442,6 @@ def reply(message, *, history, language, facts=None):
         if not correction:
             return text
         facts = dict(facts, correction=correction)
-    return grounding or HANDOFF.get(language, HANDOFF["en"])
+    if grounding:
+        return grounding
+    raise ConciergeUnavailable("No validated reply or current tool result.")

@@ -1,6 +1,6 @@
 # Meetings & Events Concierge
 
-A bilingual LangGraph agent for hotel meeting enquiries. It asks an organiser for missing details, checks which rooms fit, and gives an indicative answer in French or English. A request to hold a room, negotiate a rate or compare several properties goes to the appropriate sales team with the conversation and draft attached.
+A bilingual LangGraph agent for hotel meeting enquiries. It asks an organiser for missing details, checks which rooms fit, and gives an indicative answer in French or English. Organisers can compare venues and indicative room-hire prices in chat. A request to book, hold a room, negotiate a rate or obtain a formal quote goes to sales with an editable email draft.
 
 An independent engineering prototype for the Accor Meetings & Events use case. The local demo uses fictional hotel inventory and a simulated mailbox.
 
@@ -50,6 +50,7 @@ ENGINE=simulation .venv/bin/python -m demo.scenario --approve
 .venv/bin/python -m evals.review_turn --case en-mixed-failure
 ```
 
+- **Commercial scenarios.** Replay priced comparisons, booking proposals, exceptions, and the approval boundary with `.venv/bin/python -m pytest -q tests/regression/test_commercial_scenarios.py`. Each scenario specifies what the guest should see and when the case should pause. [Evaluation dataset](evals/commercial_scenarios.json)
 - **Behaviour.** Pytest covers inventory constraints, language changes, stale approvals, duplicate events and follow-up eligibility. The scripted scenario takes a Lyon enquiry through central sales approval. [Contract tests](tests/contract/) · [Inventory cases](evals/inventory_cases.json)
 - **Prompt regression.** The release workflow compares a candidate prompt with a frozen baseline on the same labelled cases. It checks the source evidence, route and draft before staging a runtime version. [Evaluation gate](evals/qualification_gate.py) · [Release workflow](.github/workflows/release.yml)
 - **Feedback and traces.** A second LangGraph agent inspects redacted traces for tool order, memory use and sales handoff. Its output proposes a change and a regression case for human review. OpenTelemetry captures execution spans. Langfuse provides a native dashboard for behaviour and scores, while AgentCore Observability supports runtime diagnosis when configured. [Reviewer](src/meetings_agent/reviewer.py) · [Langfuse dashboard setup](docs/observabilite/LANGFUSE.md) · [AWS tracing](docs/observabilite/AWS.md)

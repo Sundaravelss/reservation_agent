@@ -398,11 +398,11 @@ def test_review_draft_survives_yes_and_adds_requested_discount(tmp_path):
     assert accepted["mailbox"][-1]["text"] == revised["draft"]
 
 
-def test_model_handoff_interrupts_even_if_qualifier_did_not_detect_booking(tmp_path, monkeypatch):
+def test_model_handoff_cannot_escalate_a_read_only_stay_search(tmp_path, monkeypatch):
     from demo import concierge_model
     monkeypatch.setenv("ENGINE", "concierge")
     monkeypatch.setattr(concierge_model, "interpret", lambda text, **kw: text)
     monkeypatch.setattr(concierge_model, "reply", lambda *args, **kw: concierge_model.StaffReview("Staff review required."))
     state = send(tmp_path / "model.sqlite", "1", "A hotel stay in Lyon for 2 guests for one night on 18 March 2027.")
-    assert state["pending"] and state["mailbox"] == []
+    assert not state["pending"] and state["mailbox"][-1]["text"] == state["draft"]
     assert "Lyon" in state["draft"] and "€" in state["draft"]

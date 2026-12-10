@@ -28,6 +28,63 @@ MONTH_PATTERN = "|".join(MONTH_NUM | CONCIERGE_MONTHS)
 RISK = re.compile(r"réserv|\bbook(?:ing)?\b|\breserv|remise|discount|négoci|negotiat|devis|quote|confirm|prix|price|tarif|acompte|deposit|annul|cancel|bloqu|\bblocage\b|\boption\b|\bblock\b|\bhold\b", re.I)
 
 
+PORTFOLIO = ["LY1", "LY2", "PA1", "LI1", "NI1", "BO1", "MA1", "ST1", "TO1"]
+MEETING_CITY = re.compile(r"\b(Lyon|Paris|Lille|Nice|Bordeaux|Marseille|Strasbourg|Toulouse)\b", re.I)
+PRICE_OR_COMPARE = re.compile(r"compar|cheaper|cheapest|moins cher|diff[ée]ren|versus|\bvs\b|\bcost|how much|combien|prix|price|tarif|rates?\b", re.I)
+# Remove a negated or hypothetical booking verb only. A discount, hold or quote in
+# another clause still goes to sales.
+NON_ACTION = re.compile(r"\b(?:not|never|don['’]t|without|before|if (?:we|I)|how (?:can|do) I)\s+(?:book(?:ing)?|reserv(?:e|ing))\b|\b(?:sans|avant de)\s+réserver\b", re.I)
+SALES_ACTION = re.compile(r"\b(?:book(?:ing)?|reserv(?:e|ation)|réserv\w*|hold|block|bloqu\w*|blocage|poser une option|remise|discount|réduction|négoci\w*|negotiat\w*|devis|quote|acompte|deposit|annul\w*|cancel\w*|change (?:my|our|the) booking|confirm (?:with the hotel|the booking|my booking))\b", re.I)
+
+
+def requested_room(text, availability):
+    rooms = availability.get("rooms", [])
+    numbered = re.search(r"\b(?:option|room|salle)\s*#?([0-9]+)\b|\b([0-9]+)(?:st|nd|rd|th|e|ème) (?:option|room|salle)", text, re.I)
+    if numbered:
+        position = int(numbered[1] or numbered[2])
+        return rooms[position - 1]["id"] if 1 <= position <= len(rooms) else "unresolved"
+    for index, pattern in enumerate((r"first|premi[èe]re?", r"second|deuxième", r"third|troisième")):
+        if re.search(rf"\b(?:{pattern})\s+(?:one|room|option|venue|salle|hotel|hôtel)\b|\boption\s*#?{index + 1}\b", text, re.I):
+            return rooms[index]["id"] if index < len(rooms) else "unresolved"
+    named = [room for room in rooms if any(value and value.casefold() in text.casefold()
+             for value in (room.get("name"), room.get("hotel")))]
+    if len(named) == 1:
+        return named[0]["id"]
+    return None
+
+
+def meeting_options(graph, facts, cities, lang):
+    """Run each city through the same scoped availability and freshness policy."""
+    french = lang == "fr"
+    lines, rooms, results = [], [], []
+    for city in cities:
+        result = graph.invoke({"request": {"query": dict(facts, ville=city), "action": "disponibilite"}})
+        availability = result["availability"]
+        results.append(availability)
+        if result["outcome"]["decision"] == "automatique":
+            for room in availability["rooms"]:
+                rooms.append(room)
+                price = ("tarif à vérifier" if french else "rate unavailable")
+                if "total_eur" in room:
+                    price = f"{room['total_eur']:g} € ({room['hourly_eur']} €/h)"
+                lines.append(f"{len(rooms)}. {city} · {room['hotel']} · {room['name']} — {price}")
+        elif len(cities) > 1:
+            if availability["status"] == "aucune_salle_compatible":
+                msg = "aucune salle compatible pour ce créneau" if french else "no matching room for this slot"
+            else:
+                msg = "disponibilité inconnue" if french else "availability unknown"
+            lines.append(f"{city} — {msg}")
+    combined = dict(results[0], rooms=rooms)
+    if len(results) > 1:
+        combined.update(status="disponible" if rooms else "inconnu", city_results=dict(zip(cities, results)))
+        combined.pop("reason", None)
+    if lines:
+        slot = f"{facts['date']}, {facts['debut']}–{facts['fin']}"
+        heading = f"Location indicative de salle pour le {slot}" if french else f"Our calendar for {slot} · indicative room hire"
+        return combined, heading + ":\n" + "\n".join(lines)
+    return combined, ""
+
+
 # Accept short standalone answers to qualification questions; unknown vocabulary
 # in an out-of-scope turn goes to review instead of reusing a previous result.
 FRAGMENT_WORDS = set("""
@@ -70,6 +127,7 @@ class Case(TypedDict, total=False):
     entry: str
     mode: str
     review_team: str
+    booking_choice_pending: bool
     commercial_request: str
     discount_request: str
     unresolved_review: bool
@@ -162,18 +220,24 @@ def build_case(saver, deliver):
                     text = interpretation
             except concierge_model.ConciergeUnavailable:
                 mode = "offline"
-        turn = {"review_team": "hotel", "revision": event["revision"], "language": lang, "mode": mode,
+        turn = {"booking_choice_pending": False, "review_team": "hotel", "revision": event["revision"], "language": lang, "mode": mode,
                 "availability": {}, "offers": [], "selected_offer": None, "kind": "", "draft": "", "guardrail_scope": "in_scope", "moderation_status": "pending",
                 "suggestions": [], "suggestions_language": None}
         context = s.get("concierge_context", {})
         previous_draft = s.get("draft", "")
         affirmative = re.fullmatch(r"(?:yes|yeah|yep|sure|ok(?:ay)?|oui|d’accord|d'accord)[.! ]*", original.strip(), re.I)
-        legacy_handoff = previous_draft in concierge_model.HANDOFF.values() or previous_draft.endswith((
+        legacy_handoff = previous_draft in concierge_model.LEGACY_HANDOFF.values() or previous_draft.endswith((
             "Would you like help preparing the details?", "Souhaitez-vous préparer les détails ensemble ?"))
         commitment = re.search(
             r"\b(?:book it|book (?:the|this|that|my|our)|please book|go ahead and book|reserve (?:it|the)|"
             r"confirm with the hotel|réservez|veuillez réserver|discount|remise|réduction)\b", original, re.I)
-        if re.search(r"\b(?:do not|don't|don’t|how (?:can|do) I) book\b|sans réserver", original, re.I):
+        actionable = NON_ACTION.sub("", original)
+        if PRICE_OR_COMPARE.search(original):
+            actionable = re.sub(
+                r"\b(?:cost|costs|price|rate)s?\s+(?:to|of|for)\s+(?:a\s+)?(?:book(?:ing)?|reservation)\b"
+                r"|\b(?:coût|prix|tarif)\s+(?:pour|de|d.une)\s*(?:réserver|réservation)\b",
+                "", actionable, flags=re.I)
+        if not SALES_ACTION.search(actionable):
             commitment = None
         prior_request = s.get("commercial_request", "") if s.get("unresolved_review") else ""
         turn["commercial_request"] = original if commitment else prior_request
@@ -187,6 +251,21 @@ def build_case(saver, deliver):
             return {**turn, "review_team": s.get("review_team", "hotel"), "status": "awaiting_approval",
                     "kind": "approved", "offers": s.get("offers", []), "availability": s.get("availability", {}),
                     "selected_offer": s.get("selected_offer"), "draft": previous_draft}
+        acknowledgement = re.fullmatch(r"(?:right|got it|thanks|thank you|merci|compris|très bien)[.! ]*", original.strip(), re.I)
+        if ((affirmative or acknowledgement) and not s.get("unresolved_review") and
+                s.get("status") in {"indicative_sent", "awaiting_details", "answered"}):
+            fr = lang == "fr"
+            rooms = s.get("availability", {}).get("rooms", [])
+            if rooms:
+                draft = ("D’accord. Indiquez la salle souhaitée pour préparer une demande à l’hôtel."
+                         if fr else "Understood. Tell me which room you prefer when you’re ready to prepare the request.")
+            else:
+                draft = ("D’accord, je conserve les détails de votre demande."
+                         if fr else "Understood. I’ll keep the details you’ve shared for your next step.")
+            return {**turn, "kind": "acknowledgement", "status": s["status"], "draft": draft,
+                    "offers": s.get("offers", []), "availability": s.get("availability", {}),
+                    "selected_offer": s.get("selected_offer"), "booking_choice_pending": s.get("booking_choice_pending", False),
+                    "commercial_request": s.get("commercial_request", "") if s.get("booking_choice_pending") else ""}
         if (normalized or {}).get("scope") == "off_topic":
             redirect = ("I can help with hotel stays, dining, spa services, meetings and events. What would you like to arrange?"
                         if lang == "en" else
@@ -248,12 +327,22 @@ def build_case(saver, deliver):
                      "Les disponibilités, tarifs et capacités réels ne sont pas connectés.")
             return {**turn, "facts": s.get("facts", {}), "concierge_context": context,
                     "offers": s.get("offers", []), "selected_offer": s.get("selected_offer"),
-                    "status": "awaiting_approval" if s.get("unresolved_review") or RISK.search(original) else "answered",
+                    "status": "awaiting_approval" if s.get("unresolved_review") or SALES_ACTION.search(actionable) else "answered",
                     "kind": "concierge", "draft": draft}
+        if re.search(r"\b(?:hotel|hôtel|property)\s+(?:id|code)\s*[:#]?\s*[a-z0-9]+|all\.accor\.com/hotel/", original, re.I):
+            draft = ("Je ne trouve pas cet identifiant dans l’annuaire. Pouvez-vous vérifier le code de l’hôtel ?"
+                     if lang == "fr" else "I couldn’t match that property ID. Could you check the hotel code?")
+            return {**turn, "facts": s.get("facts", {}), "concierge_context": context,
+                    "offers": s.get("offers", []), "selected_offer": s.get("selected_offer"),
+                    "availability": s.get("availability", {}), "kind": "clarification", "draft": draft,
+                    "status": "awaiting_approval" if s.get("unresolved_review") else "awaiting_details"}
         service = concierge_answer(query, lang, context, today=now, guest_text=original, normalized=normalized)
         meeting_followup = (s.get("facts") and not context and
                             not re.search(r"bedroom|guest room|overnight|stay|night|chambre|nuit|dinner|dîner|spa|table", original, re.I)
                             and RISK.search(original))
+        if not context and re.search(r"theat(?:re|er)|théâtre|en classe|classroom|meeting|réunion", original, re.I) and not re.search(
+                r"overnight|residential|résidentiel|stay|lodging|nights?|nuits?|chambres?|bedrooms?", original, re.I):
+            meeting_followup = True
         if service and not meeting_followup:
             direct_action = re.search(
                 r"\b(book it|reserve it|go ahead and book|book (?:me|us|that|the)|reserve (?:me|us|that|the)|"
@@ -328,16 +417,57 @@ def build_case(saver, deliver):
         clarification_fragment = is_fact_fragment(text, changes)
         off_topic = extracted["hors_sujet"] and not domain and not clarification_fragment
         multi_site = extracted["multi"] or agent.simulate(original)["multi"]
+        sales = SALES_ACTION.search(actionable)
+        cities = list(dict.fromkeys(city.title() for city in MEETING_CITY.findall(original)))
+        # Retain explicitly paired destinations even when only one is covered by the fixture.
+        city_word = r"[A-ZÀ-Þ][a-zà-ÿA-Z-]+(?: [A-ZÀ-Þ][a-zà-ÿA-Z-]+)?"
+        pair = re.search(rf"\b({city_word}) (?i:and|et|versus|vs\.?|with|ou|or) ({city_word})\b", original)
+        if (pair and PRICE_OR_COMPARE.search(original) and any(city in cities for city in pair.groups())
+                and pair[1].casefold() not in {"compare", "comparer", "comparez", "prices", "meeting", "rooms"}):
+            cities = list(dict.fromkeys([*pair.groups(), *cities]))
+        # Short follow-ups must not inherit a prior covered city for an unlisted destination.
+        destination = re.fullmatch(rf"(?i:what about|how about|et pour|et à|et) ({city_word})[?.! ]*", original.strip())
+        if destination and previous:
+            cities = [destination[1]]
+            updates["ville"] = interpreted["ville"] = cities[0]
+            domain = True
+            off_topic = False
+        if len(cities) > 1 and (multi_site or PRICE_OR_COMPARE.search(original)):
+            interpreted["comparison_cities"] = cities
+            interpreted["ville"] = cities[0]
+        elif len(cities) == 1 and PRICE_OR_COMPARE.search(original) and previous.get("ville") and previous["ville"] != cities[0]:
+            interpreted["comparison_cities"] = [previous["ville"], cities[0]]
+        elif cities and not sales:
+            interpreted.pop("comparison_cities", None)
+        chosen_id = requested_room(original, s.get("availability", {}))
+        if s.get("booking_choice_pending") and not chosen_id and len(cities) == 1:
+            candidates = [r for r in s.get("availability", {}).get("rooms", []) if r.get("city") == cities[0]]
+            if len(candidates) == 1:
+                chosen_id = candidates[0]["id"]
+        if s.get("booking_choice_pending") and chosen_id:
+            sales = True
+            turn["commercial_request"] = s["commercial_request"]
+        if chosen_id:
+            interpreted["room_id"] = chosen_id
+        if interpreted.get("comparison_cities"):
+            interpreted["ville"] = interpreted["comparison_cities"][0]
+        price_query = PRICE_OR_COMPARE.search(original) and (domain or previous or cities)
+        if price_query or multi_site or chosen_id:
+            off_topic = False
         if multi_site or (s.get("unresolved_review") and s.get("review_team") == "central"):
             turn["review_team"] = "central"
-        sensitive = s.get("unresolved_review") or multi_site or RISK.search(text) or RISK.search(original)
+        if sales and not turn["commercial_request"]:
+            turn["commercial_request"] = original
+        sensitive = s.get("unresolved_review") or sales
         if off_topic and mode == "model" and not sensitive:
             return {**turn, "facts": previous, "concierge_context": context, "status": "answered",
                     "kind": "concierge", "draft": ""}
         if (commitment or s.get("unresolved_review")) and interpreted == previous:
             turn["availability"] = s.get("availability", {})
+        if interpreted.get("effectif") == 0:
+            interpreted.pop("effectif")
         return {**turn, "facts": interpreted, "concierge_context": {},
-                "status": "needs_review" if (sensitive or interpreted.get("effectif") == 0
+                "status": "needs_review" if (sensitive
                       or off_topic) else "qualified"}
 
     def assess(s):
@@ -366,15 +496,37 @@ def build_case(saver, deliver):
                                 else f"Pourriez-vous préciser {LABELS[lang][field]} ?")
                 draft = question if s.get("history") else f"{opening} {question}"
                 return {"status": "awaiting_details", "kind": "clarification", "draft": draft, "facts": facts}
-            graph = build_availability_graph(allowed_hotels=["LY1", "LY2", "PA1", "LI1", "NI1", "BO1", "MA1", "ST1", "TO1"], clock=lambda: now,
+            graph = build_availability_graph(allowed_hotels=PORTFOLIO, clock=lambda: now,
                                              authorization=AUTH | {"language": {"explicit": lang}}, synthetic_calendar=True)
-            result = graph.invoke({"request": {"query": facts, "action": "disponibilite"}})
-            if result["outcome"]["decision"] == "automatique":
-                return {"status": "indicative_sent", "availability": result["availability"],
-                        "kind": "availability", "draft": result["outcome"]["text"]}
-            availability = result.get("availability", {})
+            availability, reply = meeting_options(graph, facts, facts.get("comparison_cities") or [facts["ville"]], lang)
+            if reply:
+                if re.search(r"cheapest|least expensive|most affordable|moins ch[èe]r", s["event"]["text"], re.I):
+                    priced = [r for r in availability["rooms"] if "total_eur" in r]
+                    if priced:
+                        minimum = min(r["total_eur"] for r in priced)
+                        names = ", ".join(r["name"] for r in priced if r["total_eur"] == minimum)
+                        reply += (f"\nTarif indicatif publié le plus bas : {names} ({minimum:g} €)." if lang == "fr"
+                                  else f"\nLowest listed indicative price: {names} ({minimum:g} €).")
+                if len(facts.get("comparison_cities", [])) > 1 or PRICE_OR_COMPARE.search(s["event"]["text"]):
+                    kind = "meeting_prices"
+                else:
+                    kind = "availability"
+                return {"status": "indicative_sent", "availability": availability, "kind": kind, "draft": reply}
         else:
             availability = s.get("availability", {})
+            if s.get("commercial_request") and not missing_details(facts):
+                cities = facts.get("comparison_cities") or [facts["ville"]]
+                graph = build_availability_graph(allowed_hotels=PORTFOLIO, clock=lambda: now,
+                                                 authorization=AUTH | {"language": {"explicit": lang}}, synthetic_calendar=True)
+                availability, options = meeting_options(graph, facts, cities, lang)
+                rooms = availability["rooms"]
+                selected = next((room for room in rooms if room["id"] == facts.get("room_id")), None)
+                if selected or len(rooms) == 1 and not facts.get("room_id"):
+                    availability["selected_room"] = selected or rooms[0]
+                elif (len(rooms) > 1 or facts.get("room_id")) and re.search(r"\b(?:book|reserve|réserver|réservez)\b", s["commercial_request"], re.I):
+                    question = "Quelle salle souhaitez-vous réserver ?" if lang == "fr" else "Which room would you like to book?"
+                    return {"status": "awaiting_details", "availability": availability, "kind": "meeting_prices",
+                            "draft": options + "\n" + question, "booking_choice_pending": True}
         draft = ("Our sales team will review your request. No booking or price has been confirmed."
                  if lang == "en" else "Notre équipe commerciale étudiera votre demande. "
                  "Le tarif et la réservation restent à confirmer.")
@@ -386,7 +538,7 @@ def build_case(saver, deliver):
                      if lang == "en" else "Aucune salle ne correspond à ces critères. Pourriez-vous ajuster l’horaire ou la disposition ?")
             for offset in range(1, 15):
                 alternate = dict(facts, date=(date.fromisoformat(facts["date"]) + timedelta(days=offset)).isoformat())
-                candidate = search_rooms(alternate, allowed_hotels=["LY1", "LY2", "PA1", "LI1", "NI1", "BO1", "MA1", "ST1", "TO1"],
+                candidate = search_rooms(alternate, allowed_hotels=PORTFOLIO,
                                          now=now, synthetic_calendar=True)
                 if candidate["rooms"]:
                     availability = dict(availability, alternatives=[{"date": alternate["date"], "rooms": candidate["rooms"]}])
@@ -394,17 +546,25 @@ def build_case(saver, deliver):
                     draft += (f" Alternative indicative : {alternate['date']} — {names}." if lang == "fr"
                               else f" Indicative alternative: {alternate['date']} — {names}.")
                     break
+        elif availability.get("reason") == "hors_perimetre" and s["status"] == "qualified":
+            city = facts["ville"]
+            draft = (f"Je ne dispose pas d’un inventaire pour {city}. Quelle autre destination souhaitez-vous comparer ?"
+                     if lang == "fr" else f"I don’t have meeting inventory for {city}. Which other destination would you like to compare?")
         elif availability.get("reason") in {"hors_couverture", "hors_perimetre"}:
             draft = ("That search falls outside the demo calendar or locations. Which other city or date would work?"
                      if lang == "en" else "Cette recherche dépasse les dates ou les villes du catalogue. Quelle autre ville ou date vous conviendrait ?")
+        if s["status"] == "qualified" and availability.get("status") in {"aucune_salle_compatible", "inconnu"}:
+            return {"status": "awaiting_details", "kind": "meeting_prices", "draft": draft, "availability": availability}
         return {"status": "awaiting_approval", "kind": "approved", "draft": draft,
                 "availability": availability}
 
     def compose(s):
-        if s["status"] == "awaiting_approval" and s.get("commercial_request"):
+        context = s.get("concierge_context", {})
+        if s["status"] == "awaiting_approval" and (s.get("commercial_request") or
+                context.get("service") in {"modify", "cancel"}):
             return {"draft": booking_email(s), "kind": "approved"}
-        if s.get("mode") != "model" or s.get("guardrail_scope") == "off_topic":
-            # The bilingual redirect is already composed by the scope classifier branch.
+        if (s.get("mode") != "model" or s.get("guardrail_scope") == "off_topic"
+                or s["kind"] in {"availability", "meeting_prices", "acknowledgement"}):
             return {}
         try:
             facts = card_data(s)
@@ -413,17 +573,28 @@ def build_case(saver, deliver):
             for attempt in range(2):
                 draft = concierge_model.reply(message, history=history,
                     language=s["language"], facts=facts)
-                if isinstance(draft, concierge_model.StaffReview) or draft in concierge_model.HANDOFF.values():
-                    return {"draft": booking_email(dict(s, commercial_request=message)), "kind": "approved",
-                            "status": "awaiting_approval", "commercial_request": message}
-                if not concierge_model.repeats_known_date(draft, facts, message=s["event"]["text"]):
+                if isinstance(draft, concierge_model.StaffReview):
+                    # Only the workflow can open a review. Keep its verified answer
+                    # when the language model asks for a handoff on a read-only turn.
+                    break
+                if not concierge_model.repeats_known_date(draft, facts, message=message):
                     return {"draft": draft}
                 facts = dict(facts, correction="The date is already known. Answer the actual question using the saved dates; do not ask for them again.")
-            return {"draft": s["draft"]}
         except concierge_model.ConciergeUnavailable:
-            fallback = ("What would you like to arrange, and in which city?" if s["language"] == "en"
-                        else "Que souhaitez-vous organiser et dans quelle ville ?")
-            return {"draft": s["draft"] or fallback, "mode": "offline"}
+            pass
+        if s["draft"]:
+            return {"mode": "offline"}
+        # An empty summary means this turn has no verified result. Retain the
+        # brief and avoid inventing a rate, a booking action or a missing field.
+        fr = s["language"] == "fr"
+        city = context.get("city") or s.get("facts", {}).get("ville")
+        if city:
+            draft = (f"Votre demande pour {city} est enregistrée. Je n’ai pas pu vérifier la réponse à votre dernière question."
+                     if fr else f"I have your enquiry for {city}. I couldn’t verify the answer to your latest question.")
+        else:
+            draft = ("Je peux vous aider à comparer des lieux ou à préparer une demande pour un événement. Que souhaitez-vous organiser ?"
+                     if fr else "I can help compare venues or prepare an event enquiry. What are you planning?")
+        return {"draft": draft, "mode": "offline"}
 
     def moderate(s):
         if guardrails.allows(s["draft"], source="OUTPUT"):

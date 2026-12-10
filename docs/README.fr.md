@@ -1,6 +1,6 @@
 # Meetings & Events Concierge
 
-Cet agent bilingue accompagne les équipes hôtelières qui traitent les demandes de réunions et d’événements. Il demande à l’organisateur les précisions manquantes, consulte le planning des salles et répond en français ou en anglais. Si le client souhaite poser une option, négocier un tarif ou comparer plusieurs établissements, le commercial de l’hôtel ou l’équipe centrale reprend le dossier avec l’historique et un brouillon de réponse.
+Cet agent bilingue accompagne les équipes hôtelières qui traitent les demandes de réunions et d’événements. Il demande à l’organisateur les précisions manquantes, consulte le planning des salles et répond en français ou en anglais. Le client peut comparer les établissements et les tarifs indicatifs en ligne. Pour réserver, poser une option, négocier un tarif ou demander un devis ferme, le commercial reprend le dossier avec l’historique et un brouillon de courriel.
 
 Ce prototype indépendant illustre le cas d’usage Accor Meetings & Events. La démonstration locale utilise un inventaire fictif et une boîte de sortie simulée.
 

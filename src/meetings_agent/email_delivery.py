@@ -51,7 +51,11 @@ def _send(mailbox, token, recipient, text):
     # One direct HTTPS POST, without redirects or transport retries.
     connection = HTTPSConnection("graph.microsoft.com", timeout=12)
     try:
-        body = {"message": {"subject": "Accor Concierge | Your enquiry",
+        subject = "Accor Concierge | Your enquiry"
+        header = re.match(r"^(?:Subject|Objet) *: *([^\r\n]+)\r?\n\r?\n", text, re.I)
+        if header and header[1].strip() and text[header.end():].strip():
+            subject, text = header[1].strip(), text[header.end():]
+        body = {"message": {"subject": subject,
                 "body": {"contentType": "Text", "content": text},
                 "toRecipients": [{"emailAddress": {"address": recipient}}]}, "saveToSentItems": True}
         path = "/v1.0/me/sendMail" if mailbox is None else f"/v1.0/users/{mailbox}/sendMail"

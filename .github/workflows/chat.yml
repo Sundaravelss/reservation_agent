@@ -181,6 +181,29 @@ jobs:
           assert response.status == 200, f"Chat turn returned HTTP {response.status}"
           turn = json.loads(response.read())
           assert turn.get("status") == "indicative_sent" and turn.get("moderation_status") == "allowed", "Chat response failed"
+          # Exercise the actual hosted model, inventory, interrupt and reviewer UI API.
+          # The synthetic review omits an email address and cannot submit mail.
+          review_case = "/cases/" + str(uuid.uuid4())
+          def post(action, fields):
+              http.request("POST", review_case + "/" + action, body=json.dumps(fields),
+                           headers={"Cookie": cookie, "Content-Type": "application/json"})
+              result = http.getresponse()
+              assert result.status == 200, f"Commercial flow {action} returned HTTP {result.status}"
+              return json.loads(result.read())
+
+          def guest(text):
+              return post("messages", {"event_id": str(uuid.uuid4()), "text": text, "language": "en"})
+
+          comparison = guest("Compare meeting rooms in Lyon and Paris on 18 March 2027 from 09:00 to 12:00 for 45 attendees in theatre layout with a projector.")
+          assert not comparison["pending"] and all(name in comparison["draft"] for name in ("Salon Confluence", "Salon Cuivre"))
+          totals = {room["name"]: room.get("total_eur") for room in comparison["availability"]["rooms"]}
+          assert totals.get("Salon Confluence") == 450 and totals.get("Salon Cuivre") == 540
+          held = guest("Please ask the hotel for a 10% discount on Salon Confluence.")
+          assert held["pending"], "Discount must await commercial review"
+          if held.get("reviewer_enabled", True):
+              assert "10%" in held["draft"] and "Salon Confluence" in held["draft"]
+              approved = post("approve", {"revision": held["revision"], "text": held["draft"]})
+              assert approved["mailbox"][-1]["text"] == held["draft"] and not approved.get("email_delivery")
           other_cookie = login()
           http.request("GET", case, headers={"Cookie": other_cookie})
           response = http.getresponse()
