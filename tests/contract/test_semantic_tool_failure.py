@@ -75,3 +75,19 @@ def test_conflicting_reservation_cannot_open_an_amendment_or_cancellation(tmp_pa
     state = apply("conflict", "send", text=message, event_id="1")
     assert state["status"] == "awaiting_details" and not state["pending"]
     assert "Paris" in state["draft"] and "Lyon" in state["draft"]
+
+
+def test_accepting_specific_draft_offer_with_incomplete_brief(tmp_path, monkeypatch, model_turns):
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "draft.sqlite"))
+    first = "We have only decided on Paris and Nice."
+    def decide(p):
+        if p["message"] == first:
+            return {"intent": "answer", "updates": {"cities": ["Paris", "Nice"]}}
+        assert p["pending"]["offered_draft_action"] == "quote"
+        return {"intent": "acknowledge", "accepts_previous_draft_offer": True, "action_evidence": p["message"]}
+    model_turns(decide, lambda p: {"text": "Would you like me to draft a request for a formal quote?",
+                                   "asked_fields": [], "offered_draft_action": "quote"})
+    apply("draft", "send", text=first, event_id="1")
+    state = apply("draft", "send", text="That would help, yes.", event_id="2")
+    assert state["pending"] and "formal quote" in state["draft"] and "Paris" in state["draft"]

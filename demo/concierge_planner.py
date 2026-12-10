@@ -49,12 +49,14 @@ PLAN_SCHEMA = _object({
     "intent": _enum(INTENTS), "action": _enum(ACTIONS),
     "review": _enum(("none", "keep", "withdraw", "replace")),
     "action_evidence": {"type": ["string", "null"]},
+    "accepts_previous_draft_offer": {"type": "boolean"},
     "language": _enum(("en", "fr")),
     "tools": {"type": "array", "items": _enum(TOOL_DESCRIPTIONS)},
     "selection": {"type": ["integer", "null"]},
     "use_preferences": {"type": "array", "items": _enum(("criteria", "layout", "occupancy"))},
     "updates": _patch(FIELDS), "preference_updates": _patch(PREFERENCE_FIELDS)})
 REPLY_SCHEMA = _object({"text": {"type": "string"},
+                        "offered_draft_action": _enum(ACTIONS),
                         "option_ids": {"type": "array", "items": {"type": "string"}},
                         "asked_fields": {"type": "array", "items": _enum(FIELDS)}})
 
@@ -77,6 +79,13 @@ only when prices were requested. Specify comparison criteria as a list independe
 message and interpreted reference, not keywords. Include separate stays and meeting tools when the request needs both.
 An open-ended new enquiry can usually begin with discovery. Preserve cities outside coverage for an honest result.
 
+First resolve the last question and what the guest accepted. Set accepts_previous_draft_offer=true
+only for an unambiguous acceptance of a specific offer to prepare a commercial draft. Copy the
+acceptance as action_evidence. If the previous assistant asked whether to draft a formal quote
+and the guest agrees, the action is quote even with dates and headcount unknown. Draft with the
+available facts. Do not promise to draft later or add qualification prerequisites. An either/or
+question has no single offered action. A bare acknowledgement of a pending draft is not acceptance
+of a new draft offer. Use the actual preceding wording on older cases without offered_draft_action.
 Short replies respond to the specific preceding question: yes to comparing two venues continues comparison; yes to
 help preparing a draft permits drafting; yes after a statement may simply acknowledge it. If several questions or
 competing interpretations remain, clarify. Never infer approval, sending or booking authority from guest assent.
@@ -131,6 +140,9 @@ profile stays unchanged. Saved preferences help interpret ambiguous references; 
 current language or explicit reply language, using the supplied language and authorised preferences when ambiguous."""
 
 WRITE_PROMPT = ROLE + """
+In offered_draft_action record the one commercial action only when your reply asks whether to prepare
+that specific draft. For an informational question, choice of alternatives or simple acknowledgement,
+use none. An informational reply cannot claim a draft has been created or promise to send one.
 Answer the latest guest turn directly in the plan's language. On the first substantive enquiry acknowledge one or two
 specific details and briefly offer concrete help. On later turns, continue from the preceding question. For a
 correction acknowledge what changed, preserve the rest and answer the corrected question. Use only current verified
@@ -291,9 +303,19 @@ def _request(prompt, payload, schema, validate, max_tokens):
 
 def plan_turn(message, *, history, brief, language, today, preferences=None, pending=None):
     """Plan a read-only tool sequence and explicitly evidenced changes to the enquiry."""
+    def resolve(doc):
+        if not doc.get("accepts_previous_draft_offer"):
+            return doc
+        offered = (pending or {}).get("offered_draft_action")
+        if offered in ACTIONS and offered != "none" and not (pending or {}).get("review_pending"):
+            return dict(doc, intent="commercial", action=offered)
+        if doc["action"] == "none" or (pending or {}).get("review_pending"):
+            raise ValueError("Accepted draft offer requires the specific proposed action")
+        return doc
+
     def validate(doc):
         try:
-            _validated_plan(doc, message, brief, today, preferences)
+            _validated_plan(resolve(doc), message, brief, today, preferences)
         except (KeyError, TypeError) as exc:
             raise ValueError("Malformed structured decision") from exc
         held = bool(pending and pending.get("review_pending"))
@@ -302,7 +324,7 @@ def plan_turn(message, *, history, brief, language, today, preferences=None, pen
     doc = _request(PLAN_PROMPT, {"message": message, "history": history[-20:], "brief": brief,
                    "preferences": preferences or {}, "pending": pending or {}, "language": language,
                    "today": today, "available_tools": TOOL_DESCRIPTIONS}, PLAN_SCHEMA, validate, 2300)
-    return _validated_plan(doc, message, brief, today, preferences)
+    return _validated_plan(resolve(doc), message, brief, today, preferences)
 
 
 # Covers explicit completed actions when independent grounding is unavailable.
@@ -450,4 +472,9 @@ def write_reply(message, *, history, plan, results, today=None, preferences=None
             raise error from None
         doc = evidence
     text = doc["text"].strip()
-    return {"text": text, "option_ids": doc["option_ids"]} if include_options else text
+    if include_options:
+        result = {"text": text, "option_ids": doc["option_ids"]}
+        if doc.get("offered_draft_action") in ACTIONS[1:]:
+            result["offered_draft_action"] = doc["offered_draft_action"]
+        return result
+    return text

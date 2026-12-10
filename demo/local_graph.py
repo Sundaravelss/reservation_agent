@@ -19,6 +19,7 @@ class Case(TypedDict, total=False):
     tool_results: dict
     ordered_options: list
     selected_option: dict | None
+    offered_draft_action: str
     commercial_action: str
     preference_updates: dict
     case_preferences: dict

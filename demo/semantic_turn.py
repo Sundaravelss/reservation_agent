@@ -40,6 +40,7 @@ def guest_turn(state, portfolio):
     previous_options = state.get("ordered_options", state.get("offers") or state.get("availability", {}).get("rooms", []))
     held = bool(state.get("unresolved_review"))
     pending = {"last_reply": None if state.get("status") == "refused" else state.get("guest_reply") or state.get("draft"), "status": state.get("status"), "review_pending": held,
+               "offered_draft_action": state.get("offered_draft_action"),
                "action": state.get("commercial_action") or "none", "options": previous_options,
                "selected_option": state.get("selected_option"), "offers": state.get("offers", []),
                "suggested_guest_messages": state.get("suggestions", []),
@@ -103,7 +104,7 @@ def guest_turn(state, portfolio):
                 semantic_brief=brief, effective_brief=effective, tool_results=current, ordered_options=options, selected_option=selected,
                 facts=facts, concierge_context=ctx, availability=availability, offers=offers,
                 selected_offer=selected if selected in offers else None,
-                commercial_action=action, commercial_request=message if commercial else "",
+                offered_draft_action="none", commercial_action=action, commercial_request=message if commercial else "",
                 discount_request=(f"{brief['discount_percent']:g}%" if action == "discount" and brief.get("discount_percent") is not None else ""),
                 guest_reply="", moderation_status="pending", guardrail_scope="off_topic" if plan["intent"] == "off_topic" else "in_scope",
                 review_team="commercial",
@@ -157,4 +158,4 @@ def guest_turn(state, portfolio):
         status = "awaiting_details"
     elif options and plan["intent"] not in {"off_topic", "acknowledge"}:
         status = "indicative_sent"
-    return dict(turn, draft=reply, status=status)
+    return dict(turn, draft=reply, offered_draft_action=response.get("offered_draft_action", "none"), status=status)

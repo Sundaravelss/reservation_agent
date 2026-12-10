@@ -73,7 +73,7 @@ REPAIR_REASONS = frozenset({
     "Review decision disagrees with workflow state", "Inconsistent commercial action",
     "Invalid stay interval", "Invalid tool request", "Unavailable or overridden preference",
     "Reply asks for a known or unsupported field", "Unsupported price or commercial claim",
-    "Repeated question", "Reply failed grounding checks",
+    "Repeated question", "Reply failed grounding checks", "Accepted draft offer requires the specific proposed action",
     "An offered option must be identified in the reply", "Reply references unknown or repeated options",
 })
 
