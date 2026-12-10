@@ -1,12 +1,19 @@
 import json
+from datetime import datetime
 from unittest.mock import patch
 
 import pytest
 
 from demo import concierge_model as model
+from meetings_agent.config import CATALOGUE_PORTFOLIO
 
 
-def suggest_mock(documents, history=None, facts=None):
+def capabilities(brief=None):
+    return model.suggestion_capabilities(brief or {}, "fr",
+        now=datetime.fromisoformat("2026-12-10T12:00:00+01:00"), portfolio=CATALOGUE_PORTFOLIO)
+
+
+def suggest_mock(documents, history=None, facts=None, language="en"):
     calls = []
     def provider(**kwargs):
         calls.append(json.loads(kwargs["message"]))
@@ -14,16 +21,41 @@ def suggest_mock(documents, history=None, facts=None):
         kwargs["validate"](doc)
         return doc
     with patch.object(model, "structured_message", side_effect=provider):
-        return model.suggest(history=history or [], language="en", facts=facts or {}), calls
+        return model.suggest(history=history or [], language=language, facts=facts or {}, capabilities=capabilities()), calls
 
 
 def choices(*texts):
-    return {"suggestions": [{"text": t, "option_ids": []} for t in texts]}
+    return {"suggestions": [{"tool": "discover_hotels", "text": t, "option_ids": []} for t in texts]}
 
 
 def test_empty_card_offers_openings_without_inventing_an_active_case():
-    suggestions, calls = suggest_mock([choices("Could we compare hotels?", "I'd like a meeting room.")])
-    assert len(calls) == 1 and len(suggestions) == 2
+    doc = choices("Quels événements ont lieu près de l'hôtel le mois prochain ?",
+                  "Où consulter le calendrier officiel de Lyon ?")
+    for item in doc["suggestions"]:
+        item["tool"] = "local_event_calendars"
+    suggestions, calls = suggest_mock([doc, {"indices": [1]}], language="fr")
+    assert suggestions == [doc["suggestions"][1]["text"]]
+    scopes = calls[0]["capabilities"]
+    assert scopes["local_event_calendars"]["evidence"]["Lyon"].startswith("https://")
+    assert set(scopes) == {"discover_hotels", "hotel_policies", "local_event_calendars"}
+    assert calls[1]["capabilities"] == scopes
+
+
+def test_capabilities_follow_actual_catalogue_and_required_inputs():
+    assert "local_event_calendars" not in capabilities({"cities": ["Unknown City"]})
+    brief = {"cities": ["Paris"], "date": "2027-01-15", "guests": 2, "nights": 1}
+    scopes = capabilities(brief)
+    assert all(room["city"] == "Paris" for room in scopes["search_stays"]["evidence"])
+    assert "search_meetings" not in scopes
+    assert "lookup_reservation" not in scopes
+
+
+def test_fewer_suggestions_and_rejection_of_unavailable_tool():
+    assert suggest_mock([choices()])[0] == []
+    doc = choices("Is a spa appointment available?")
+    doc["suggestions"][0]["tool"] = "search_spa"
+    with pytest.raises(model.ConciergeUnavailable):
+        suggest_mock([doc])
 
 
 def test_semantic_review_uses_actual_card_and_preserves_only_grounded_suggestions():
@@ -37,9 +69,9 @@ def test_semantic_review_uses_actual_card_and_preserves_only_grounded_suggestion
     assert calls[1]["history"] == history and calls[1]["facts"] == facts
 
 
-@pytest.mark.parametrize("doc", [choices("only one"), choices("yes", " YES "), choices("ok", None),
-    choices("x" * 101, "ok"), {"suggestions":[{"text":"Choose option two", "option_ids":["missing"]},
-                                               {"text":"Help me plan", "option_ids":[]}]}])
+@pytest.mark.parametrize("doc", [choices("one","two","three","four"), choices("yes", " YES "), choices("ok", None),
+    choices("x" * 101, "ok"), {"suggestions":[{"tool":"discover_hotels","text":"Choose option two", "option_ids":["missing"]},
+                                               {"tool":"discover_hotels","text":"Help me plan", "option_ids":[]}]}])
 def test_bad_proposals_are_rejected(doc):
     with pytest.raises(model.ConciergeUnavailable):
         suggest_mock([doc])

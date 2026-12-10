@@ -7,7 +7,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from demo import concierge_model
-from demo.semantic_turn import guest_turn
+from demo.semantic_turn import guest_turn, saved_brief
 from meetings_agent import guardrails
 from meetings_agent.config import AUTH, CATALOGUE_PORTFOLIO
 
@@ -36,6 +36,7 @@ class Case(TypedDict, total=False):
     selected_offer: dict | None
     history: list
     suggestions: list[str]
+    suggestions_checked_at: str
     suggestions_language: str | None
     entry: str
     mode: str
@@ -119,7 +120,8 @@ def build_case(saver, deliver):
         if live and s.get("mode") != "offline" and s.get("moderation_status") != "blocked":
             try:
                 suggestions = concierge_model.suggest(history=s.get("history", []), language=language,
-                    facts=facts)
+                    facts=facts, capabilities=concierge_model.suggestion_capabilities(saved_brief(s), language,
+                        now=datetime.fromisoformat(s["suggestions_checked_at"]), portfolio=CATALOGUE_PORTFOLIO))
             except concierge_model.ConciergeUnavailable:
                 pass
         suggestions = [item for item in suggestions if guardrails.allows(item, source="OUTPUT")]

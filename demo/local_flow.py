@@ -83,8 +83,8 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
                 result["review_team"] = s.get("review_team") if snapshot.interrupts else None
                 result["offers"] = s.get("offers", [])
                 result["selected_offer"] = s.get("selected_offer")
-                result["suggestions"] = [] if snapshot.interrupts else [suggestion_label(item) for item in s.get("suggestions", [])]
-                result["suggestions_language"] = s.get("suggestions_language") if "offers" in s else None
+                result["suggestions"] = [] if snapshot.interrupts or not s.get("suggestions_checked_at") else [suggestion_label(item) for item in s.get("suggestions", [])]
+                result["suggestions_language"] = s.get("suggestions_language") if s.get("suggestions_checked_at") else None
                 result["mode"] = s.get("mode")
                 result["guardrail_scope"] = s.get("guardrail_scope", "in_scope")
                 result["moderation_status"] = s.get("moderation_status", "not_checked")
@@ -107,8 +107,8 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
         if action == "suggestions":
             lang = language or state.get("language") or "en"
             # Preserve interruptions and unfinished writes; suggestions never resume a review.
-            if not snap.next and (state.get("suggestions_language") != lang or "offers" not in state):
-                graph.invoke({"entry": "suggest", "suggestions_language": lang}, config)
+            if not snap.next and (state.get("suggestions_language") != lang or not state.get("suggestions_checked_at")):
+                graph.invoke({"entry": "suggest", "suggestions_language": lang, "suggestions_checked_at": now.isoformat()}, config)
             return view()
 
         if action == "followup":
@@ -147,7 +147,7 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
             raise ValueError("Aucune révision en attente de validation.")
         if not row and suggestion is not None:
             choices = [suggestion_label(item) for item in state.get("suggestions", [])]
-            if (action != "send" or snap.interrupts or suggestion.get("revision") != current
+            if (action != "send" or snap.interrupts or not state.get("suggestions_checked_at") or suggestion.get("revision") != current
                     or suggestion.get("text") not in choices or text != suggestion["text"]):
                 raise ValueError("This suggestion has changed. Refresh the enquiry and choose again.")
         if not row:
