@@ -34,6 +34,8 @@ jobs:
       id-token: write
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
+      ACCOR_MODEL_MAX_ATTEMPTS: ${{ vars.ACCOR_MODEL_MAX_ATTEMPTS }}
+      ACCOR_FALLBACK_MODEL: ${{ vars.ACCOR_FALLBACK_MODEL }}
       REUSE_RUNTIME_IMAGE_URI: ${{ inputs.runtime_image_uri }}
       REUSE_WEB_IMAGE_URI: ${{ inputs.web_image_uri }}
       GRAPH_READ_SECRET_ARN: ${{ vars.GRAPH_SECRET_ARN }}

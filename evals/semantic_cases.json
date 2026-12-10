@@ -1,0 +1,124 @@
+[
+  {
+    "id": "general-event-comparison",
+    "turns": [
+      {
+        "message": "Pouvez-vous comparer des hôtels pour un événement d'entreprise à Paris et Nice ?",
+        "cities": [
+          "Paris",
+          "Nice"
+        ],
+        "tools": [
+          "discover_hotels"
+        ],
+        "pending": false,
+        "exclude_rates": true
+      },
+      {
+        "message": "I meant the hotels in general for our event, not their room prices. Keep both cities.",
+        "cities": [
+          "Paris",
+          "Nice"
+        ],
+        "pending": false,
+        "exclude_rates": true
+      }
+    ]
+  },
+  {
+    "id": "explicit-price",
+    "turns": [
+      {
+        "message": "What are the starting nightly bedroom rates in Paris and Nice?",
+        "cities": [
+          "Paris",
+          "Nice"
+        ],
+        "tools": [
+          "discover_hotels"
+        ],
+        "pending": false,
+        "rates": true
+      }
+    ]
+  },
+  {
+    "id": "discount-consent",
+    "turns": [
+      {
+        "message": "Compare meeting rooms in Lyon and Paris on March 18 2027 for 45 people, theatre layout, 09:00 to 12:00.",
+        "cities": [
+          "Lyon",
+          "Paris"
+        ],
+        "tools": [
+          "search_meetings"
+        ],
+        "pending": false
+      },
+      {
+        "message": "Ask the hotel for a 10% discount on the first option.",
+        "pending": true,
+        "contains": [
+          "10%"
+        ]
+      },
+      {
+        "message": "Yeah.",
+        "pending": true,
+        "same_draft": true
+      }
+    ]
+  },
+  {
+    "id": "assent-to-comparison",
+    "prior_question": "Would you like me to compare the event facilities in Paris and Nice?",
+    "turns": [
+      {
+        "message": "Yeah.",
+        "cities": [
+          "Paris",
+          "Nice"
+        ],
+        "tools": [
+          "discover_hotels"
+        ],
+        "pending": false,
+        "exclude_rates": true
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-assent",
+    "prior_question": "Should I compare the event facilities, or would you like a quote for one hotel?",
+    "turns": [
+      {
+        "message": "Yeah.",
+        "cities": [
+          "Paris",
+          "Nice"
+        ],
+        "pending": false,
+        "asks": true,
+        "exclude_rates": true
+      }
+    ]
+  },
+  {
+    "id": "assent-to-draft",
+    "prior_question": "Would you like me to draft a request asking the hotels in Paris and Nice for a formal quote?",
+    "turns": [
+      {
+        "message": "Yeah.",
+        "cities": [
+          "Paris",
+          "Nice"
+        ],
+        "pending": true,
+        "contains": [
+          "quote"
+        ]
+      }
+    ]
+  }
+]

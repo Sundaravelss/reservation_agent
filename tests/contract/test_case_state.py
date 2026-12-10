@@ -144,10 +144,9 @@ def test_confirmed_approval_is_durable_before_external_submission(table, monkeyp
     assert state["email_delivery"]["status"] == "accepted_by_graph" and sends == [(1, "operator@example.invalid", "Approved draft.")]
 
 
-def test_two_browser_chats_complete_in_reverse_and_retain_own_memory(table, monkeypatch):
+def test_two_browser_chats_complete_in_reverse_and_retain_own_memory(table, monkeypatch, model_turns):
     import json
     from threading import Event
-    from demo import concierge_model
 
     monkeypatch.setenv("ENGINE", "concierge")
     overlap = Barrier(2, timeout=5)
@@ -156,32 +155,34 @@ def test_two_browser_chats_complete_in_reverse_and_retain_own_memory(table, monk
     bob = ("bob", "Paris", 50, "BOB-CASE")
     alex = ("alex", "Rome", 80, "ALEX-CASE")
 
-    def interpret(message, *, history, facts, **kwargs):
+    def decide(payload):
+        message, history = payload["message"], payload["history"]
         if "CASE" in message:
             name, city, guests, marker = bob if bob[3] in message else alex
             assert not history
             overlap.wait()
-            return {"query": message, "updates": {"service": "stay", "city": city, "guests": guests}}
+            return {"tools": ["search_stays"], "updates": {"service": "stay",
+                    "cities": [city], "guests": guests}}
         assert history and "remember" in message
         who = bob if bob[3] in history[0]["content"] else alex
         other = alex if who == bob else bob
-        assert who[3] in json.dumps(history) and other[3] not in json.dumps([history, facts])
-        assert facts["context"]["city"] == who[1]
-        assert facts["context"]["guests"] == who[2]
-        return {"query": message, "updates": {}}
+        assert who[3] in json.dumps(history) and other[3] not in json.dumps(payload)
+        assert payload["brief"]["cities"] == [who[1]]
+        assert payload["brief"]["guests"] == who[2]
+        return {"intent": "answer"}
 
-    def compose(message, *, history, facts, **kwargs):
+    def compose(payload):
+        message, history = payload["message"], payload["history"]
         who = bob if bob[3] in message or (history and bob[3] in history[0]["content"]) else alex
         other = alex if who == bob else bob
-        assert other[3] not in json.dumps([history, facts])
+        assert other[3] not in json.dumps(payload)
         if bob[3] in message:
             assert alex_finished.wait(5)
-        assert facts["context"]["city"] == who[1]
-        assert facts["context"]["guests"] == who[2]
+        assert payload["plan"]["brief"]["cities"] == [who[1]]
+        assert payload["plan"]["brief"]["guests"] == who[2]
         return f"I remember {who[2]} guests in {who[1]}."
 
-    monkeypatch.setattr(concierge_model, "interpret", interpret)
-    monkeypatch.setattr(concierge_model, "reply", compose)
+    model_turns(decide, compose)
 
     def initial(who):
         name, city, guests, marker = who
@@ -211,14 +212,16 @@ def test_two_browser_chats_complete_in_reverse_and_retain_own_memory(table, monk
         assert denied.value.status_code == 403
 
 
-def test_optional_suggestions_never_hold_case_lease_or_overwrite_new_message(table, monkeypatch):
+def test_optional_suggestions_never_hold_case_lease_or_overwrite_new_message(table, monkeypatch, model_turns):
     from threading import Event
     from demo import concierge_model
 
     monkeypatch.setenv("ENGINE", "concierge")
     started, finish = Event(), Event()
-    monkeypatch.setattr(concierge_model, "interpret", lambda message, **kwargs: message)
-    monkeypatch.setattr(concierge_model, "reply", lambda message, *, facts, **kwargs: facts["grounding"] or "How can I help?")
+    model_turns(lambda payload: {"tools": ["search_stays"], "updates": {"service": "stay",
+                "cities": ["Paris"], "guests": 65 if "65" in payload["message"] else 50}},
+                lambda payload: "What dates do you have in mind?" if not payload["history"] else
+                "I’ve updated the group size. When would you like to arrive?")
     def suggest(**kwargs):
         started.set()
         assert finish.wait(5)
@@ -245,3 +248,62 @@ def test_optional_suggestions_never_hold_case_lease_or_overwrite_new_message(tab
     refreshed = apply("a", "suggestions", owner="bob", language="en")
     assert refreshed["revision"] == 2 and refreshed["suggestions"] == ["Please recommend another hotel"]
     assert apply("a", "status", owner="bob")["suggestions"] == refreshed["suggestions"]
+
+
+def test_provider_exhaustion_preserves_saved_case_and_event_replays_once(table, monkeypatch, model_turns):
+    monkeypatch.setenv("ENGINE", "concierge")
+    seen = []
+    offline = False
+
+    def decide(payload):
+        seen.append((payload["message"], payload["brief"]))
+        if offline:
+            raise OSError("Temporary provider failure")
+        if not payload["brief"]:
+            return {"tools": ["discover_hotels"], "updates": {"cities": ["Nice"]}}
+        return {"intent": "acknowledge"}
+
+    model_turns(decide, lambda payload: "I can help with your Nice enquiry.")
+    first = apply("retry", "send", owner="bob", event_id="first", text="Hotels in Nice")
+    offline = True
+    args = {"owner": "bob", "event_id": "again", "text": "Yeah"}
+    with pytest.raises(HTTPException) as unavailable:
+        apply("retry", "send", **args)
+    assert unavailable.value.status_code == 503
+    saved = apply("retry", "status", owner="bob")
+    assert saved["messages"] == first["messages"] and saved["mailbox"] == first["mailbox"]
+    assert saved["revision"] == first["revision"] and not saved["pending"]
+    offline = False
+    recovered = apply("retry", "send", **args)
+    assert recovered["revision"] == 2 and len(recovered["messages"]) == 2 and not recovered["pending"]
+    assert seen[-1] == ("Yeah", {"cities": ["Nice"]})
+    assert apply("retry", "send", **args)["mailbox"] == recovered["mailbox"]
+    assert len(seen) == 3
+
+
+def test_explicit_preferences_follow_owner_across_threads_and_can_be_forgotten(table, monkeypatch, model_turns):
+    monkeypatch.setenv("ENGINE", "concierge")
+    seen = {}
+
+    def decide(payload):
+        message = payload["message"]
+        seen[message] = payload["preferences"]
+        if message == "Remember theatre seating" or message == "Forget the layout preference":
+            return {"intent": "answer", "preference_updates": [{
+                "field": "layout", "value": "theatre" if message.startswith("Remember") else None,
+                "evidence": message}]}
+        return {"intent": "answer"}
+
+    model_turns(decide, lambda payload: "How can I help with this event?")
+    def send(thread, owner, text):
+        return apply(thread, "send", owner=owner, event_id="m1", text=text)
+
+    remember = "Remember theatre seating"
+    send("first", "bob", remember)
+    send("second", "bob", "New event")
+    send("other", "alex", "Separate enquiry")
+    send("forget", "bob", "Forget the layout preference")
+    send("first", "bob", remember)  # Delayed redelivery cannot resurrect an older preference.
+    send("after", "bob", "Check my preferences")
+    assert seen == {remember: {}, "New event": {"layout": "theatre"}, "Separate enquiry": {},
+                    "Forget the layout preference": {"layout": "theatre"}, "Check my preferences": {}}

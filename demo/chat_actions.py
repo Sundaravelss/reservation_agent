@@ -2,14 +2,16 @@
 from hashlib import sha256
 from pathlib import Path
 import os
+import time
 from typing import Literal
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from demo.concierge_model import ConciergeUnavailable
 from demo.local_flow import run
-from meetings_agent import email_delivery, guardrails, grounding
+from meetings_agent import email_delivery, guardrails, grounding, preferences
 from meetings_agent.case_state import CaseForbidden, case_db
 from meetings_agent.config import DEFAULT_ANTHROPIC_MODEL
 from meetings_agent.telemetry import operation, preview
@@ -56,6 +58,8 @@ class Timer(Decision):
 
 
 def apply(thread, action, *, default_db="reports/demo.sqlite", owner=None, **payload):
+    if thread.startswith(preferences.PREFIX):
+        raise HTTPException(422, "Invalid case identifier.")
     db = Path(os.environ.get("ACCOR_LOCAL_DB", default_db))
     if owner is not None and not os.getenv("ACCOR_CASE_TABLE"):
         raise HTTPException(503, "Hosted case storage is not configured.")
@@ -67,7 +71,14 @@ def apply(thread, action, *, default_db="reports/demo.sqlite", owner=None, **pay
                        "accor.action": action}) as span:
             with case_db(thread, db, owner=owner, write=action != "status",
                          optimistic=action == "suggestions") as (path, persist):
+                if owner and action == "send" and os.getenv("ENGINE") == "concierge":
+                    payload["preferences"] = preferences.profile(owner, db)
+                    payload["preference_stamp"] = time.time_ns()
                 state = _apply(path, thread, action, persist, **payload)
+            changes = state.pop("preference_updates", {})
+            stamp = state.pop("preference_stamp", 0)
+            if owner and action == "send" and changes and stamp:
+                preferences.profile(owner, db, changes=changes, stamp=stamp)
             span.set_attribute("accor.revision", state["revision"])
             if span.get_span_context().is_valid and action != "status":
                 state["trace_id"] = format(span.get_span_context().trace_id, "032x")
@@ -144,6 +155,8 @@ def _apply(db, thread, action, persist, **payload):
         selected = os.getenv("ENGINE", "simulation")
         return {**state, "guardrails": guardrail_config, "grounding": grounding_config, "engine": selected, "mode": state["mode"] or ("model" if selected == "concierge" else "offline"),
                 "model": DEFAULT_ANTHROPIC_MODEL if selected in {"concierge", "anthropic"} else None}
+    except ConciergeUnavailable:
+        raise HTTPException(503, "The concierge could not verify a reply. Please retry this message.") from None
     except guardrails.GuardrailUnavailable:
         raise HTTPException(503, "Safety checks are temporarily unavailable. Please retry later.") from None
     except (ClientError, BotoCoreError):

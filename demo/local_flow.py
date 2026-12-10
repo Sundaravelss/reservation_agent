@@ -22,7 +22,7 @@ def suggestion_label(text):
 
 
 def run(db, thread, action, *, event_id=None, text=None, language=None, revision=None, now=None, suggestion=None,
-        include_messages=False):
+        include_messages=False, preferences=None, preference_stamp=0):
     """Single-machine demo, with local operator access and one writer across processes."""
     path = Path(db)
     if not thread or not isinstance(thread, str) or len(thread) > 160:
@@ -77,6 +77,9 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
                       "pending": bool(snapshot.interrupts), "draft": s.get("draft", ""),
                       "language": s.get("language"), "mailbox": [dict(zip(("revision", "kind", "text"), m)) for m in mail]}
             if include_messages:
+                if action == "send" and s.get("event", {}).get("id") == event_id:
+                    result["preference_updates"] = s.get("preference_updates", {})
+                    result["preference_stamp"] = s["event"].get("preference_stamp", 0)
                 result["review_team"] = s.get("review_team") if snapshot.interrupts else None
                 result["offers"] = s.get("offers", [])
                 result["selected_offer"] = s.get("selected_offer")
@@ -89,10 +92,10 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
                 events = conn.execute("SELECT event,revision,payload FROM demo_events "
                                       "WHERE thread=? AND done=1 ORDER BY revision,rowid", (thread,))
                 result["messages"] = []
-                for event_id, revision, payload in events:
-                    action, text = json.loads(payload)[:2]
-                    if action == "send":
-                        result["messages"].append({"event_id": event_id, "revision": revision, "text": text})
+                for recorded_id, revision, payload in events:
+                    recorded_action, text = json.loads(payload)[:2]
+                    if recorded_action == "send":
+                        result["messages"].append({"event_id": recorded_id, "revision": revision, "text": text})
             return result
 
         if action == "status":
@@ -155,6 +158,8 @@ def run(db, thread, action, *, event_id=None, text=None, language=None, revision
         else:
             _, target, at, _ = row
         event = {"id": event_id, "text": text, "language": language, "revision": target, "at": at}
+        if preferences is not None:
+            event.update(preferences=preferences, preference_stamp=preference_stamp)
         if suggestion is not None:
             event["selected_suggestion"] = suggestion["text"]
         # A previous process may have stopped after a checkpoint or a simulated delivery.

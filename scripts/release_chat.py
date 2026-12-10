@@ -75,6 +75,14 @@ def publish(runtime_id, image_uri):
     env = dict(base["environmentVariables"])
     if not env.get("ANTHROPIC_SECRET_ARN"):
         raise ValueError("The chat runtime requires the Anthropic Secrets Manager ARN.")
+    for name in ("ACCOR_MODEL_MAX_ATTEMPTS", "ACCOR_FALLBACK_MODEL"):
+        if name in os.environ:
+            if value := os.environ[name].strip():
+                env[name] = value
+            else:
+                env.pop(name, None)
+    if env.get("ACCOR_MODEL_MAX_ATTEMPTS", "3") not in {"1", "2", "3"}:
+        raise ValueError("ACCOR_MODEL_MAX_ATTEMPTS must be 1, 2 or 3.")
     validate_environment(env)
     env.update(ENGINE="concierge", ENABLE_CASE_SIMULATOR="0")
     current = wait_ready(control.get_agent_runtime, agentRuntimeId=runtime_id)

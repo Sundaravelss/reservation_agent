@@ -10,7 +10,7 @@ uv pip install --target "$build/package" --python-version 3.12 \
 mkdir -p "$build/package/meetings_agent/data" "$build/package/demo"
 cp src/meetings_agent/*.py "$build/package/meetings_agent/"
 cp src/meetings_agent/data/*.json "$build/package/meetings_agent/data/"
-cp demo/chat_actions.py demo/concierge_model.py demo/agent.py demo/local_graph.py demo/local_flow.py "$build/package/demo/"
+cp demo/simulation_turn.py demo/semantic_turn.py demo/concierge_planner.py demo/concierge_tools.py demo/chat_actions.py demo/concierge_model.py demo/agent.py demo/local_graph.py demo/local_flow.py "$build/package/demo/"
 cp demo/agent.py demo/runtime.py "$build/package/"
 mkdir -p dist
 python3 - "$build/package" <<'PY'
@@ -30,6 +30,7 @@ with zipfile.ZipFile("dist/runtime.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
             bundle.write(path, path.relative_to(root))
     required = {
         "runtime.py", "agent.py", "demo/agent.py", "demo/local_flow.py", "demo/local_graph.py",
+        "demo/simulation_turn.py", "demo/semantic_turn.py", "demo/concierge_planner.py", "demo/concierge_tools.py",
         "demo/chat_actions.py", "demo/concierge_model.py", "meetings_agent/config.py", "meetings_agent/guardrails.py", "meetings_agent/grounding.py", "meetings_agent/data/inventaire.json", "langgraph/checkpoint/sqlite/__init__.py",
         "sqlite_vec/vec0.so",
     }

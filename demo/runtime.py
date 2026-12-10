@@ -10,6 +10,7 @@ if __package__:
     from .agent import handle
 else:
     from agent import handle  # AgentCore runs runtime.py as the archive entry point.
+from meetings_agent.preferences import PREFIX as PREFERENCE_PREFIX
 from meetings_agent.telemetry import configure_runtime_export, operation
 
 configure_runtime_export()
@@ -39,7 +40,7 @@ def demo_case(payload):
     invalid = HTTPException(422, "Paramètres de simulation invalides.")
     if not isinstance(action, str) or action not in FIELDS:
         raise invalid
-    if not isinstance(thread, str) or not thread.strip() or len(thread) > 160:
+    if not isinstance(thread, str) or not thread.strip() or len(thread) > 160 or thread.startswith(PREFERENCE_PREFIX):
         raise invalid
     data = {k: v for k, v in payload.items() if k not in {"operation", "thread", "action"}}
     if set(data) - FIELDS[action]:

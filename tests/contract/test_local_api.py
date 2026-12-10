@@ -39,7 +39,7 @@ def test_swagger_and_simulated_commercial_decision(tmp_path, monkeypatch):
         assert client.post(base + "/followup", json={"revision": 1, "now": "2026-12-10T09:00:00"}).status_code == 422
 
 
-def test_suggestions_checkpointed_and_known_to_next_turn(tmp_path, monkeypatch):
+def test_suggestions_checkpointed_and_known_to_next_turn(tmp_path, monkeypatch, model_turns):
     from demo import concierge_model
 
     monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "demo.sqlite"))
@@ -51,13 +51,12 @@ def test_suggestions_checkpointed_and_known_to_next_turn(tmp_path, monkeypatch):
         calls.append(kwargs)
         return ["Ask about Lyon", "Explore a stay in Nice"] if not kwargs["history"] else ["Compare the rates"]
 
-    def interpret(message, *, facts, **kwargs):
-        seen.append(facts["suggested_guest_messages"])
-        return "stay in Nice for 2 guests for 2 nights on 2027-04-09"
+    def decide(payload):
+        seen.append(payload["pending"]["suggested_guest_messages"])
+        return {"updates": {"service": "stay", "cities": ["Nice"]}, "tools": ["discover_hotels"]}
 
     monkeypatch.setattr(concierge_model, "suggest", suggest)
-    monkeypatch.setattr(concierge_model, "interpret", interpret)
-    monkeypatch.setattr(concierge_model, "reply", lambda *args, **kwargs: "Here are your Nice options.")
+    model_turns(decide, lambda payload: "Here are your Nice options.")
     with TestClient(app) as client:
         url = "/cases/suggestions"
         initial = client.post(url + "/suggestions", json={"language": "en"}).raise_for_status().json()
@@ -77,17 +76,25 @@ def test_suggestions_checkpointed_and_known_to_next_turn(tmp_path, monkeypatch):
         assert len(calls) == 2
 
 
-def test_selected_suggestion_requires_current_card_and_retries_once(tmp_path, monkeypatch):
+def test_selected_suggestion_requires_current_card_and_retries_once(tmp_path, monkeypatch, model_turns):
     from demo import concierge_model
 
     monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "pick.sqlite"))
     monkeypatch.setenv("ENGINE", "concierge")
     seen = []
-    def interpret(message, *, facts, **kwargs):
-        seen.append(facts)
-        return message
-    monkeypatch.setattr(concierge_model, "interpret", interpret)
-    monkeypatch.setattr(concierge_model, "reply", lambda *args, facts, **kwargs: facts["grounding"])
+    def decide(payload):
+        seen.append(payload["pending"])
+        if payload["message"].startswith("Hotel stay"):
+            return {"tools": ["search_stays"], "updates": {"service": "stay", "cities": ["Lyon"],
+                    "date": "2027-03-17", "nights": 2, "guests": 100}}
+        if "second hotel" in payload["message"]:
+            return {"intent": "answer", "selection": 2}
+        return {"intent": "answer", "tools": ["search_stays"]}
+    def compose(payload):
+        options = payload["current_tool_results"]["search_stays"]["options"]
+        return {"text": "Group offers include " + ", ".join(o["hotel"] for o in options) + ".",
+                "option_ids": [o["id"] for o in options], "asked_fields": []}
+    model_turns(decide, compose)
     monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: ["Help me gather group requirements."])
     with TestClient(app) as client:
         url = "/cases/group"
@@ -201,7 +208,7 @@ def test_unedited_prior_draft_is_checked_before_approval(tmp_path, monkeypatch):
         assert client.get(base).json()["pending"]
 
 
-def test_hosted_safety_layers_apply_in_one_conversation(tmp_path, monkeypatch):
+def test_hosted_safety_layers_apply_in_one_conversation(tmp_path, monkeypatch, model_turns):
     from unittest.mock import Mock
     from demo import concierge_model
 
@@ -213,13 +220,9 @@ def test_hosted_safety_layers_apply_in_one_conversation(tmp_path, monkeypatch):
     monkeypatch.setenv("ACCOR_GROUNDING_REQUIRED", "1")
     monkeypatch.setenv("ACCOR_GROUNDING_GUARDRAIL_ID", "groundingfixture")
     monkeypatch.setenv("ACCOR_GROUNDING_GUARDRAIL_VERSION", "4")
-    monkeypatch.setattr(concierge_model, "interpret", lambda *args, **kwargs: {
-        "query":"Stay in Lyon for 2 guests for one night",
-        "updates":{"service":"stay","city":"Lyon","guests":2,"nights":1,
-                   "date_status":"set","date":"2027-04-09"},
-    })
-    monkeypatch.setattr(concierge_model, "_call", lambda *args, **kwargs: (
-        "I have indicative accommodation options for two guests in Lyon on April 9, 2027.", []))
+    model_turns(lambda payload: {"tools": ["search_stays"], "updates": {
+        "service": "stay", "cities": ["Lyon"], "guests": 2, "nights": 1, "date": "2027-04-09"}},
+        lambda payload: "I have indicative accommodation options for two guests in Lyon on April 9, 2027.")
     monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: [])
     client = Mock()
     def decision(**kwargs):

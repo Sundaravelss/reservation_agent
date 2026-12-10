@@ -32,6 +32,12 @@ Open [the local chat](http://127.0.0.1:8095/). Keep the same conversation for al
 
 The concierge can also compare group stays by room occupancy and answer dining or spa enquiries from its catalogue. To try the model-backed chat, set `ANTHROPIC_API_KEY` in the local, Git-ignored `.env` and run `./scripts/chat`. This mode sends conversation context to Anthropic. Model selection lives in [project configuration](src/meetings_agent/config.py).
 
+Each structured model call allows three total attempts by default. Set `ACCOR_MODEL_MAX_ATTEMPTS` to `1`, `2`, or `3` to change the limit. The default alternate is `claude-haiku-5-5`. It runs on the final attempt, or immediately if the primary model is unavailable (HTTP 404). Set `ACCOR_FALLBACK_MODEL` to another model enabled in the same workspace to override it, or to `none` to disable switching. An explicitly empty environment value also disables switching locally. Both settings can be supplied as environment variables locally or repository variables for the hosted chat release. Retries cover transient provider errors and unusable structured output. An explicit provider refusal or an authentication error ends the call. These settings apply to model inference only.
+
+In model-backed chat, LangGraph gives the planner the latest message, recent conversation, saved event brief, displayed options and pending commercial draft. The planner selects read-only catalogue tools and records evidenced changes. The reply writer uses the resulting facts. An authenticated browser principal can explicitly remember or forget language, layout, occupancy and comparison preferences across its chats. A new login creates a new principal in this demo. Commercial approval applies to the displayed revision. If both models fail to produce a validated answer, the guest can retry the same message. The scripted offline simulator is a separate entry path.
+
+To exercise the real-model comparison and consent scenarios with synthetic messages and a configured provider key, run `.venv/bin/python -m evals.semantic_gate` from the repository root.
+
 ## Architecture and delivery status
 
 | Path | What the repository provides |

@@ -60,7 +60,7 @@ def test_revision_and_clock_for_refusal_and_reminder(call):
     assert denied["status"] == "refused" and denied["mailbox"] == reminder["mailbox"]
 
 
-def test_web_chat_shares_the_console_contract(tmp_path, monkeypatch):
+def test_web_chat_shares_the_console_contract(tmp_path, monkeypatch, model_turns):
     from demo import concierge_model
     from demo.local_api import app as console
 
@@ -69,8 +69,8 @@ def test_web_chat_shares_the_console_contract(tmp_path, monkeypatch):
     monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "chat.sqlite"))
     monkeypatch.setenv("ENGINE", "concierge")
     monkeypatch.setattr(concierge_model, "suggest", lambda **kwargs: ["Explore a stay in Nice"])
-    monkeypatch.setattr(concierge_model, "interpret", lambda text, **kwargs: text)
-    monkeypatch.setattr(concierge_model, "reply", lambda *args, **kwargs: "Here are your options.")
+    model_turns(lambda payload: {"tools": ["discover_hotels"], "updates": {"cities": ["Nice"]}},
+                lambda payload: "Here are your options.")
 
     def invoke(action, **data):
         return api.post("/invocations", json={"operation": "web_chat", "thread": "case", "action": action,
@@ -89,3 +89,32 @@ def test_web_chat_shares_the_console_contract(tmp_path, monkeypatch):
     assert invoke("status", unexpected="secret")["error"] == {"status": 422, "detail": "Corps de requête invalide."}
     monkeypatch.setenv("ENGINE", "anthropic")
     assert invoke("status")["error"]["status"] == 403
+
+
+def test_profile_storage_ids_cannot_be_opened_as_conversations(call, monkeypatch):
+    from meetings_agent.preferences import PREFIX
+
+    key = PREFIX + "private"
+    assert call("status", thread=key).status_code == 422
+    monkeypatch.setenv("ENGINE", "concierge")
+    invoke = TestClient(app).post("/invocations", json={"operation": "web_chat", "action": "status",
+                                                        "thread": key, "owner": "browser-principal"})
+    assert invoke.json()["error"]["status"] == 422
+
+
+def test_ownerless_sessions_do_not_share_durable_preferences(tmp_path, monkeypatch, model_turns):
+    from demo.chat_actions import apply
+
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "anonymous.sqlite"))
+    seen = []
+    def decide(payload):
+        seen.append(payload["preferences"])
+        if payload["message"].startswith("Remember"):
+            return {"intent": "answer", "preference_updates": [{
+                "field": "layout", "value": "theatre", "evidence": payload["message"]}]}
+        return {"intent": "answer"}
+    model_turns(decide, lambda payload: "I can help with that.")
+    for thread, message in [("anonymous-1", "Remember theatre seating"), ("anonymous-2", "New enquiry")]:
+        apply(thread, "send", text=message, event_id="m1")
+    assert seen == [{}, {}]

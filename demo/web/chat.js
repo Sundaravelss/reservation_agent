@@ -53,7 +53,7 @@ function renderBrief() {
   const serviceLabel = {stay:"Hotel stay", group_stay:"Group stay", restaurant:"Dining", spa:"Spa", cancel:"Cancellation", modify:"Booking change"}[context.service];
   const rows = [
     ["Service", serviceLabel || (isStay ? "Hotel stay" : facts.ville || facts.disposition ? "Meeting" : null)],
-    ["Reference", context.reference], ["Destination", context.city || offer.city || facts.ville],
+    ["Reference", context.reference], ["Destination", context.cities?.join(", ") || context.city || offer.city || facts.ville],
     ["Selected hotel", state.selected_offer?.hotel],
     [isStay ? "Arrival" : "Date", dateLabel(arrival)],
     ["Departure", isStay && (dateLabel(departure) || (nights && dateLabel(arrival, nights)))],
@@ -78,9 +78,9 @@ function renderOffers() {
   const list = byId("offer-list");
   list.replaceChildren();
   offers.forEach((offer, index) => {
-    const selected = state.selected_offer && ["hotel", "occupancy", "arrival", "total_eur"].every(
+    const selected = state.selected_offer && (offer.id ? state.selected_offer.id === offer.id : ["hotel", "occupancy", "arrival", "total_eur"].every(
       field => state.selected_offer[field] === offer[field]
-    );
+    ));
     const card = element("article", "", selected ? "offer selected-offer" : "offer");
     const heading = element("header", "", "offer-heading");
     const property = element("div", "");

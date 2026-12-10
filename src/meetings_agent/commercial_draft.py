@@ -37,14 +37,13 @@ TEMPLATES = {
 
 
 def _purpose(state):
+    if state.get("commercial_action") in TEMPLATES:
+        return state["commercial_action"]
     service = state.get("concierge_context", {}).get("service")
     if service in {"cancel", "modify"}:
         return service
     if state.get("discount_request"):
         return "discount"
-    action = state.get("commercial_action")
-    if action in TEMPLATES:
-        return action
     request = state.get("commercial_request") or state.get("event", {}).get("text", "")
     for name, pattern in (
         ("cancel", r"\b(?:cancel|annul)"),
@@ -85,11 +84,17 @@ def booking_email(state):
                      "spa": ("Spa", "Spa"), "meeting": ("Meeting", "Réunion")}
     if ctx.get("service") in service_names:
         add("Service", "Prestation", service_names[ctx["service"]][fr])
+    add("Event format", "Format de l’événement", ctx.get("event_format"))
+    add("Other requirements", "Autres besoins", state.get("semantic_brief", {}).get("requirements"))
     add("Reference", "Référence", ctx.get("reference"))
     add("Requested change", "Modification souhaitée", ctx.get("change"))
     add("Destination", "Destination", (selected_room or {}).get("city") or ctx.get("city")
         or offer.get("city") or facts.get("comparison_cities") or facts.get("ville"))
-    add("Hotel", "Hôtel", offer.get("hotel"))
+    service_option = state.get("selected_option") or {}
+    add("Hotel", "Hôtel", offer.get("hotel") or service_option.get("hotel"))
+    if service_option.get("per_person_eur") is not None:
+        add("Selected service", "Prestation choisie", service_option.get("name"))
+        add("Indicative price per person", "Tarif indicatif par personne", f"{service_option['per_person_eur']} €")
     add("Date", "Date", ctx.get("date") or offer.get("arrival") or facts.get("date"))
     add("Departure", "Départ", ctx.get("departure") or offer.get("departure"))
     add("Nights", "Nuits", ctx.get("nights") or offer.get("nights"))
@@ -125,7 +130,7 @@ def booking_email(state):
     elif state.get("offers"):
         for item in state["offers"]:
             add("Indicative lodging option", "Option indicative hébergement",
-                f"{item['hotel']} ({item['occupancy']}) — {item['total_eur']} €")
+                f"{item['hotel']} · {item.get('occupancy') or item.get('name') or ''} — {item['total_eur']} €")
     else:
         add("Indicative options", "Options indicatives", ctx.get("price_options"))
     add("Discount requested", "Remise demandée", state.get("discount_request"))
@@ -137,7 +142,7 @@ def booking_email(state):
 
     if purpose == "book":
         room = selected_room or (rooms[0] if len(rooms) == 1 else {})
-        priced_choice = offer.get("total_eur") is not None or room.get("total_eur") is not None or ctx.get("chosen_price_option")
+        priced_choice = service_option.get("per_person_eur") is not None or offer.get("total_eur") is not None or room.get("total_eur") is not None or ctx.get("chosen_price_option")
         if priced_choice:
             next_step = ("Souhaitez-vous que nous demandions la réservation aux conditions indicatives ci-dessus ?"
                          if fr else "Would you like us to proceed with a booking request at the indicative price shown above?")

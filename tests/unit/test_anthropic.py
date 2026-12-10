@@ -18,6 +18,9 @@ FACTS = {"ville": "Lyon", "date": "12 mars 2027", "effectif": "25 personnes",
 @pytest.fixture
 def api(monkeypatch):
     monkeypatch.setenv("ENGINE", "anthropic")
+    monkeypatch.delenv("ACCOR_FALLBACK_MODEL", raising=False)
+    monkeypatch.delenv("ACCOR_MODEL_MAX_ATTEMPTS", raising=False)
+    monkeypatch.setattr(anthropic_messages.time, "sleep", Mock())
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-only")
     monkeypatch.delenv("ANTHROPIC_MODEL", raising=False)
     monkeypatch.delenv("ANTHROPIC_SECRET_ARN", raising=False)
@@ -42,7 +45,7 @@ def test_anthropic_uses_the_graph_and_sanitized_generation_metrics(api, monkeypa
     monkeypatch.setattr(telemetry, "tracer", provider.get_tracer("test"))
     result = agent.handle({"message": MESSAGE})
     assert result["engine"] == "anthropic" and result["route"] == "hôtel" and result["facts"] == FACTS
-    api.assert_called_once_with("api.anthropic.com", timeout=30)
+    api.assert_called_once_with("api.anthropic.com", timeout=20)
     args, kwargs = api.return_value.request.call_args
     assert args == ("POST", "/v1/messages")
     assert kwargs["headers"]["Authorization"] == "Bearer fake-only"
@@ -120,7 +123,7 @@ def test_http_error_preserves_status_without_logging_response(api):
         agent.anthropic(MESSAGE)
     assert "private" not in str(raised.value)
     response.read.assert_not_called()
-    api.return_value.close.assert_called_once()
+    assert api.return_value.close.call_count == 3
 
 
 def test_missing_api_key_fails_before_network(api, monkeypatch):
@@ -217,3 +220,91 @@ def test_auth_failure_invalidates_cache_and_does_not_replay(api, monkeypatch):
         assert agent.anthropic(MESSAGE) == FACTS
         assert get.call_count == 2 and api.return_value.request.call_count == 2
         assert api.return_value.request.call_args.kwargs["headers"]["Authorization"] == "Bearer new-key"
+
+
+def test_primary_retry_and_alternate_share_budget(api, monkeypatch):
+    monkeypatch.setenv("ACCOR_FALLBACK_MODEL", "configured-alternate")
+    good = api.return_value.getresponse.return_value
+    busy = Mock(status=529)
+    busy.getheader.return_value = None
+    invalid = Mock(status=200)
+    invalid.read.return_value = b"invalid"
+    api.return_value.getresponse.side_effect = [busy, invalid, good]
+    assert agent.anthropic(MESSAGE) == FACTS
+    calls = [json.loads(c.kwargs["body"]) for c in api.return_value.request.call_args_list]
+    assert [c.pop("model") for c in calls] == [DEFAULT_ANTHROPIC_MODEL] * 2 + ["configured-alternate"]
+    assert calls[0] == calls[1] == calls[2]
+
+
+def test_transport_timeout_then_configured_alternate_with_two_attempts(api, monkeypatch):
+    monkeypatch.setenv("ACCOR_MODEL_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("ACCOR_FALLBACK_MODEL", "configured-alternate")
+    good = api.return_value.getresponse.return_value
+    api.return_value.getresponse.side_effect = [TimeoutError(), good]
+    assert agent.anthropic(MESSAGE) == FACTS
+    calls = [json.loads(c.kwargs["body"]) for c in api.return_value.request.call_args_list]
+    assert [c["model"] for c in calls] == [DEFAULT_ANTHROPIC_MODEL, "configured-alternate"]
+
+
+def test_can_disable_retries_and_respect_rate_limit_wait(api, monkeypatch):
+    response = api.return_value.getresponse.return_value
+    response.status = 429
+    for attempts, retry_after in [("1", None), ("3", "180")]:
+        api.return_value.request.reset_mock()
+        monkeypatch.setenv("ACCOR_MODEL_MAX_ATTEMPTS", attempts)
+        response.getheader.return_value = retry_after
+        with pytest.raises(RuntimeError, match="HTTP 429"):
+            agent.anthropic(MESSAGE)
+        assert api.return_value.request.call_count == 1
+
+
+def test_refusal_cannot_be_bypassed_with_another_model(api, monkeypatch):
+    monkeypatch.setenv("ACCOR_FALLBACK_MODEL", "configured-alternate")
+    api.return_value.getresponse.return_value.read.return_value = b'{"stop_reason":"refusal"}'
+    with pytest.raises(ValueError, match="refus"):
+        agent.anthropic(MESSAGE)
+    assert api.return_value.request.call_count == 1
+
+
+def test_semantic_validation_uses_same_retry_budget(api):
+    validator = Mock(side_effect=[ValueError("Invalid decision"), None])
+    result = anthropic_messages.structured_message(model=DEFAULT_ANTHROPIC_MODEL,
+        prompt=agent.PROMPT, message=MESSAGE, schema=agent.QUALIFICATION_SCHEMA, max_tokens=500,
+        validate=validator)
+    assert result == FACTS and validator.call_count == 2 and api.return_value.request.call_count == 2
+
+
+def test_unavailable_model_switches_without_replaying_missing_model(api, monkeypatch):
+    monkeypatch.setenv("ACCOR_FALLBACK_MODEL", "configured-alternate")
+    good = api.return_value.getresponse.return_value
+    api.return_value.getresponse.side_effect = [Mock(status=404), good]
+    assert agent.anthropic(MESSAGE) == FACTS
+    assert [json.loads(c.kwargs["body"])["model"] for c in api.return_value.request.call_args_list] == [
+        DEFAULT_ANTHROPIC_MODEL, "configured-alternate"]
+
+
+def test_default_alternate_and_safe_repair_feedback(api):
+    from meetings_agent.config import DEFAULT_ANTHROPIC_FALLBACK_MODEL
+
+    validator = Mock(side_effect=[ValueError("private arbitrary text"),
+                                  ValueError("Unsupported price or commercial claim"), None])
+    result = anthropic_messages.structured_message(model=DEFAULT_ANTHROPIC_MODEL,
+        prompt=agent.PROMPT, message=MESSAGE, schema=agent.QUALIFICATION_SCHEMA, max_tokens=500,
+        validate=validator)
+    assert result == FACTS
+    calls = [json.loads(c.kwargs["body"]) for c in api.return_value.request.call_args_list]
+    assert [c["model"] for c in calls] == [DEFAULT_ANTHROPIC_MODEL] * 2 + [DEFAULT_ANTHROPIC_FALLBACK_MODEL]
+    assert calls[0]["system"] == agent.PROMPT
+    assert "Structured fields failed validation" in calls[1]["system"]
+    assert "Unsupported price or commercial claim" in calls[2]["system"]
+    assert all("private arbitrary text" not in c["system"] for c in calls)
+
+
+@pytest.mark.parametrize("disabled", ["", "none"])
+def test_alternate_can_be_disabled(api, monkeypatch, disabled):
+    monkeypatch.setenv("ACCOR_FALLBACK_MODEL", disabled)
+    api.return_value.getresponse.return_value.status = 503
+    with pytest.raises(RuntimeError, match="503"):
+        agent.anthropic(MESSAGE)
+    assert [json.loads(c.kwargs["body"])["model"] for c in api.return_value.request.call_args_list] == [
+        DEFAULT_ANTHROPIC_MODEL] * 3
