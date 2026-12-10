@@ -49,3 +49,15 @@ def test_only_published_guardrail_versions_are_accepted(monkeypatch, version):
     monkeypatch.setenv("ACCOR_GUARDRAIL_VERSION", version)
     with pytest.raises(guardrails.GuardrailUnavailable):
         guardrails.configuration()
+
+
+def test_moderation_supplies_city_context_only_for_exact_catalogue_values(monkeypatch):
+    from unittest.mock import patch
+    monkeypatch.setenv("ACCOR_GUARDRAIL_ID", "fixture")
+    monkeypatch.setenv("ACCOR_GUARDRAIL_VERSION", "1")
+    with patch("boto3.client") as client:
+        apply = client.return_value.apply_guardrail
+        apply.return_value = {"action": "GUARDRAIL_INTERVENED"}
+        for message, expected in (("lyon", "Hotel enquiry destination city: Lyon."), ("Lyon plus other text", "Lyon plus other text")):
+            assert not guardrails.allows(message, source="INPUT")
+            assert apply.call_args.kwargs["content"][0]["text"]["text"] == expected

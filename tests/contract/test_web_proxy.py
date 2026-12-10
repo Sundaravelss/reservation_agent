@@ -209,3 +209,17 @@ def test_two_logins_are_distinct_and_machine_cannot_mutate(proxy, monkeypatch):
     auth = {"authorization": "Basic " + base64.b64encode(b"demo:example").decode(),
             "content-type": "application/json"}
     assert request(proxy, f"/cases/{uuid4()}/messages", "POST", auth, "{}")["statusCode"] == 403
+
+
+def test_audit_correlates_login_and_submission_even_for_blocked_message(proxy, monkeypatch, capsys):
+    cookie = login_cookie(proxy)
+    login = json.loads(capsys.readouterr().out)
+    monkeypatch.setattr(proxy, "invoke_case", lambda *args: {"error": {"status": 403}})
+    result = request(proxy, f"/cases/{uuid4()}/messages", "POST", {"content-type": "application/json"},
+                     '{"text":"private fixture"}', cookies=[cookie])
+    assert result["statusCode"] == 403
+    submitted = json.loads(capsys.readouterr().out)
+    assert submitted == {**login, "event": "message_submitted"}
+    assert login == {"event": "login_success", "session": proxy.session_label(proxy.authenticated({"cookies":[cookie]})), "source":"browser"}
+    assert login_cookie(proxy) != cookie
+    assert json.loads(capsys.readouterr().out)["session"] != login["session"]

@@ -1,6 +1,7 @@
 """Authenticated, same-origin Lambda Function URL for the AgentCore chat demo."""
 import base64
 import binascii
+import hashlib
 import hmac
 import json
 import os
@@ -89,6 +90,15 @@ def session_cookie(expires, subject=None):
     return f"{value}.{signature}"
 
 
+def session_label(principal):
+    return hashlib.sha256(principal.encode()).hexdigest()[:12]
+
+
+def activity(event, principal, name):
+    source = "release-check" if event.get("headers", {}).get("user-agent") == "AccorReleaseSmoke/1" else "browser"
+    print(json.dumps({"event": name, "session": session_label(principal), "source": source}))
+
+
 def authenticated(event):
     cookies = SimpleCookie()
     try:
@@ -174,6 +184,7 @@ def handler(event, context):
             token = base64.b64encode((username + ":" + password).encode()).decode()
             if hmac.compare_digest(token, login_token()):
                 cookie = session_cookie(int(time.time()) + 3600)
+                activity(event, "browser-" + cookie.split(".")[1], "login_success")
                 response = reply(303, "", "text/plain", headers={"location": "/"})
                 response["cookies"] = [f"chat_session={cookie}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600"]
                 return response
@@ -211,12 +222,16 @@ def handler(event, context):
             fields = json.loads(body)
             if not isinstance(fields, dict) or {"operation", "thread", "action", "owner"} & fields.keys():
                 return reply(422, {"detail": "Invalid request fields."})
+        if action == "send":
+            activity(event, principal, "message_submitted")
         state = invoke_case(thread, action, {**fields, "owner": principal})
         if isinstance(state, dict) and isinstance(state.get("error"), dict):
             error = state["error"]
             status = error.get("status")
             return reply(status if status in {400, 403, 404, 409, 422, 429, 502, 503, 504} else 502,
                          {"detail": error.get("detail", "Agent request failed.")})
+        if principal.startswith("browser-"):
+            state["browser_session"] = session_label(principal)
         return reply(200, state)
     except PermissionError:
         return reply(403, {"detail": "A separate authenticated reviewer is required for this action."})

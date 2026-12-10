@@ -1,4 +1,5 @@
 """Optional, provider-independent Bedrock content checks for the concierge."""
+import logging
 import os
 import re
 
@@ -38,6 +39,11 @@ def allows(text, *, source):
         raise GuardrailUnavailable("Invalid moderation request.")
     if not text.strip():
         return True
+    if source == "INPUT":
+        from .catalogue import CITIES
+        city = next((name for name in CITIES if name.casefold() == text.strip().casefold()), None)
+        if city:
+            text = f"Hotel enquiry destination city: {city}."
     import boto3
     from botocore.exceptions import BotoCoreError, ClientError
     from botocore.config import Config
@@ -51,6 +57,10 @@ def allows(text, *, source):
             if action not in {"NONE", "GUARDRAIL_INTERVENED"}:
                 raise GuardrailUnavailable("Moderation returned an unknown decision.")
             span.set_attribute("accor.guardrail.decision", action)
+            if action == "GUARDRAIL_INTERVENED":
+                policies = sorted({key for assessment in result.get("assessments", []) for key in assessment
+                                   if key in {"contentPolicy", "topicPolicy", "wordPolicy", "sensitiveInformationPolicy"}})
+                logging.getLogger(__name__).info("Moderation intervention source=%s assessed_policies=%s", source, policies)
             return action == "NONE"
     except (BotoCoreError, ClientError):
         raise GuardrailUnavailable("Moderation service is temporarily unavailable.") from None

@@ -109,7 +109,10 @@ def _apply(db, thread, action, persist, **payload):
         guardrail_config = guardrails.status()
         grounding_config = grounding.configuration_status()
         if action == "send" and not guardrails.allows(payload["text"], source="INPUT"):
-            raise HTTPException(403, "This message cannot be processed. Please rephrase it without sensitive or unsafe content.")
+            detail = ("Je n’ai pas pu traiter ce message. Pouvez-vous le reformuler dans le contexte de votre demande ?"
+                      if payload.get("language") == "fr" else
+                      "I couldn’t process this message. Could you rephrase it in the context of your enquiry?")
+            raise HTTPException(403, detail)
         if action == "approve":
             # Unedited drafts may predate activation; recheck them before approval.
             candidate = payload.get("text")

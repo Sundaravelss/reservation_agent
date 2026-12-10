@@ -162,7 +162,7 @@ jobs:
           secret = boto3.client("secretsmanager").get_secret_value(SecretId="/accor/meetings/chat-web/basic-auth")
           credentials = json.loads(secret["SecretString"])
           def login():
-              http.request("POST", "/login", body=urlencode(credentials), headers={"Content-Type": "application/x-www-form-urlencoded"})
+              http.request("POST", "/login", body=urlencode(credentials), headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "AccorReleaseSmoke/1"})
               response = http.getresponse()
               assert response.status == 303, "Browser login failed"
               cookie = response.getheader("Set-Cookie").split(";", 1)[0]
@@ -184,7 +184,7 @@ jobs:
           def post(action, fields):
               for attempt in range(2):
                   http.request("POST", review_case + "/" + action, body=json.dumps(fields),
-                               headers={"Cookie": cookie, "Content-Type": "application/json"})
+                               headers={"Cookie": cookie, "Content-Type": "application/json", "User-Agent": "AccorReleaseSmoke/1"})
                   result = http.getresponse()
                   body = json.loads(result.read())
                   if result.status != 503 or action != "messages" or attempt:
@@ -205,6 +205,10 @@ jobs:
           assert not discovery["pending"] and "€" not in discovery["draft"]
           assert {"Paris", "Nice"} <= set(discovery["concierge_context"].get("cities", []))
           assert not discovery.get("offers"), "General venue discovery returned lodging offers"
+          review_case = "/cases/" + str(uuid.uuid4())
+          for message in ("Avez-vous des salles de réunion pour 20 personnes ?", "lyon"):
+              city_turn = post("messages", {"event_id": str(uuid.uuid4()), "language": "fr", "text": message})
+          assert "Lyon" in city_turn["concierge_context"].get("cities", []) and not city_turn["pending"]
           review_case = "/cases/" + str(uuid.uuid4())
           lookup = guest("Could you check my existing booking DEMO-1042?")
           assert not lookup["pending"] and all(term in lookup["draft"] for term in ("Paris", "Hôtel des Ateliers"))

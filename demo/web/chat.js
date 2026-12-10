@@ -227,7 +227,7 @@ function renderReview() {
   status.textContent = delivery ? (label[delivery.status] || "Email status unavailable for") + " " + delivery.recipient + "." : "";
 }
 function render() {
-  if (state.engine) byId("mode").textContent = (state.engine === "concierge" ? "Live concierge" : "Scripted chat") + " · Demo inventory";
+  if (state.engine) byId("mode").textContent = (state.engine === "concierge" ? "Live concierge" : "Scripted chat") + " · Demo inventory" + (state.browser_session ? " · Session " + state.browser_session : "");
   const history = byId("history");
   const turns = [
     ...(state.messages || []).map(m => ({...m, guest:true})),
