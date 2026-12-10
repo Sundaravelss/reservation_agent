@@ -154,6 +154,9 @@ jobs:
           url = client.get_function_url_config(FunctionName="accor-meetings-chat-web-image")["FunctionUrl"]
           target = urlsplit(url)
           assert target.scheme == "https" and target.hostname.endswith(f".lambda-url.{os.environ['AWS_REGION']}.on.aws")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Hosted demo under test: [Open the current chat]({url})\n")
+          print(f"Current hosted chat: {url}", flush=True)
           http = HTTPSConnection(target.hostname, timeout=165)
           http.request("GET", "/", headers={"Accept": "text/html"})
           response = http.getresponse()
