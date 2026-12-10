@@ -228,6 +228,13 @@ jobs:
               city_turn = post("messages", {"event_id": str(uuid.uuid4()), "language": "fr", "text": message})
           assert "Lyon" in city_turn["concierge_context"].get("cities", []) and not city_turn["pending"]
           review_case = "/cases/" + str(uuid.uuid4())
+          for message in ("Quels événements ont lieu près de l'hôtel le mois prochain ?", "À Lyon."):
+              nearby = post("messages", {"event_id": str(uuid.uuid4()), "language": "fr", "text": message})
+              assert not nearby["pending"]
+              if message.startswith("Quels"):
+                  assert "?" in nearby["draft"], "Missing city must prompt a clarification"
+          assert "https://www.visiterlyon.com/sortir/l-agenda/tous-les-evenements" in nearby["draft"]
+          review_case = "/cases/" + str(uuid.uuid4())
           lookup = guest("Could you check my existing booking DEMO-1042?")
           assert not lookup["pending"] and all(term in lookup["draft"] for term in ("Paris", "Hôtel des Ateliers"))
           review_case = "/cases/" + str(uuid.uuid4())

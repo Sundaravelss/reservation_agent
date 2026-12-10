@@ -205,3 +205,12 @@ def test_named_room_search_preserves_scope_across_cities():
     unknown = lookup("search_meetings", **dict(brief, room_names=["Other Salon"]))
     assert not unknown["options"]
     assert all(row["reason"] == "room_name_unverified" for row in unknown["city_results"].values())
+
+
+def test_local_event_calendar_directory_and_missing_location():
+    from meetings_agent.catalogue import CITIES
+    assert lookup("local_event_calendars")["missing"] == ["cities"]
+    data = lookup("local_event_calendars", cities=CITIES)
+    assert set(data["calendars"]) == set(CITIES)
+    assert data["options"] == [] and data["coverage"] == "calendar_links_only"
+    assert lookup("local_event_calendars", cities=["Rome"])["status"] == "unknown"

@@ -284,5 +284,28 @@
         "pending": false
       }
     ]
+  },
+  {
+    "id": "nearby-public-events",
+    "turns": [
+      {
+        "message": "Quels événements ont lieu près de l'hôtel le mois prochain ?",
+        "tools": [
+          "local_event_calendars"
+        ],
+        "pending": false,
+        "asks": true
+      },
+      {
+        "message": "À Lyon.",
+        "tools": [
+          "local_event_calendars"
+        ],
+        "pending": false,
+        "contains": [
+          "www.visiterlyon.com"
+        ]
+      }
+    ]
   }
 ]

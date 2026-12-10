@@ -8,6 +8,7 @@ from meetings_agent.property_directory import DIRECTORY, WORLD_DIRECTORY
 
 
 TOOL_DESCRIPTIONS = {
+    "local_event_calendars": "Find official city event calendars for public events near a hotel. Use even when the location is missing. Provides calendar links, without live listings, dates, distances or ticket availability.",
     "discover_hotels": "Compare properties, meeting/dining capacities and hotel facilities by city, without dates. Set include_rates only for an explicit starting bedroom-rate enquiry. No availability check.",
     "search_meetings": "Check event-room availability and indicative interval pricing for each city, date, start, end, guests, layout and equipment. Budget is not an hourly rate.",
     "search_stays": "Check overnight inventory and full-stay totals for cities, date, nights and guests. Supports group room blocks, occupancy, occupancy comparisons and per-room nightly budget.",
@@ -19,6 +20,7 @@ TOOL_DESCRIPTIONS = {
 }
 
 REQUIRED = {
+    "local_event_calendars": ("cities",),
     "discover_hotels": ("cities",),
     "search_meetings": ("cities", "date", "start", "end", "guests", "layout"),
     "search_stays": ("cities", "date", "nights", "guests"),
@@ -184,6 +186,8 @@ def run_tool(name, brief, *, now, allowed_hotels):
     missing = [key for key in required if brief.get(key) in (None, "", [])]
     if missing:
         result = {"source": source, "status": "needs_details", "missing": missing, "options": []}
+        if name == "local_event_calendars":
+            result.update(source="official-calendar-directory", coverage="calendar_links_only")
         if name == "lookup_reservation":
             result["example_demo_reference"] = next(iter(CATALOG["demo_reservations"]))
         return result
@@ -191,6 +195,12 @@ def run_tool(name, brief, *, now, allowed_hotels):
     if invalid:
         return {"source": source, "status": "needs_details", "missing": invalid, "options": []}
 
+    if name == "local_event_calendars":
+        directory = CATALOG["event_calendars"]
+        requested = {city.strip().casefold() for city in brief["cities"]}
+        calendars = {city: url for city, url in directory.items() if city.casefold() in requested}
+        return {"source": "official-calendar-directory", "coverage": "calendar_links_only",
+                "status": "ok" if calendars else "unknown", "calendars": calendars, "options": []}
     if name == "lookup_reservation":
         reference = brief["reference"].strip().upper()
         record = CATALOG["demo_reservations"].get(reference)

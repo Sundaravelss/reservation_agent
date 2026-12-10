@@ -168,7 +168,11 @@ def allows_response(text, *, message, facts, language):
         # Give the relevance check the same structured enquiry as the planner.
         enquiry = {key: value for key, value in (facts.get("context") or {}).items() if key in CONTEXT_FIELDS}
         query = message
-        if enquiry:
+        if previous := facts.get("previous_guest_query"):
+            query = f"Previous guest request: {previous}\nLatest guest message: {message}"
+            if enquiry:
+                query += "\nCurrent enquiry: " + json.dumps(enquiry, ensure_ascii=False)
+        elif enquiry:
             query = json.dumps({"guest_message": message, "current_enquiry": enquiry}, ensure_ascii=False)
         result = _apply(grounding, [
             _block(source, "grounding_source"),

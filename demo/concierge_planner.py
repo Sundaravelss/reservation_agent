@@ -70,6 +70,9 @@ commercial review workflow can approve or send. You cannot confirm a booking, ho
 PLAN_PROMPT = ROLE + """
 Interpret the CURRENT guest turn in its conversation. Select zero or more read-only tools from the supplied directory.
 For a search restricted to named meeting rooms, put their supplied names in room_names. Clear that field when the organiser broadens the search or switches to different venues.
+Public events happening around a hotel are a local_event_calendars enquiry, including when the guest
+has not yet named a property. Use an established city from the conversation. A question about public
+events does not create a meeting-room search or a commercial request.
 Each receives the updated brief. Choose the tools needed for the specific request, including on follow-ups.
 When drafting a booking, recheck the selected service's date-specific inventory. When a quote, hold or discount
 refers to a previous option, recheck its source before quoting figures or naming it as a current match.
@@ -145,6 +148,9 @@ WRITE_PROMPT = ROLE + """
 In offered_draft_action record the one commercial action only when your reply asks whether to prepare
 that specific draft. For an informational question, choice of alternatives or simple acknowledgement,
 use none. An informational reply cannot claim a draft has been created or promise to send one.
+For local_event_calendars, ask which hotel or city only if its location is missing. When the city is
+known, provide its exact official calendar link and keep any stated date range. No individual listings,
+distances, or ticket availability are verified. If coverage is missing explain that limit.
 Answer the latest guest turn directly in the plan's language. On the first substantive enquiry acknowledge one or two
 specific details and briefly offer concrete help. On later turns, continue from the preceding question. For a
 correction acknowledge what changed, preserve the rest and answer the corrected question. Use only current verified
@@ -412,11 +418,33 @@ def write_reply(message, *, history, plan, results, today=None, preferences=None
     brief = plan["brief"]
     facts = {"context": brief, "availability": {"tool_results": results},
              "status": plan["intent"]}
+    previous_guest = next((turn["content"] for turn in reversed(history) if turn.get("role") == "user"), None)
+    if previous_guest:
+        facts["previous_guest_query"] = previous_guest
     evidence = venue_evidence(results, brief, plan["language"])
     if evidence:
         facts["grounding"] = evidence["text"]
     missing = {field for result in results.values()
                for field in (*result.get("missing", []), *result.get("field_conflicts", {}))}
+    if set(results) == {"local_event_calendars"}:
+        calendar = results["local_event_calendars"]
+        fr = plan["language"] == "fr"
+        if calendar.get("missing"):
+            summary = ("Dans quelle ville se trouve votre hôtel ? Je pourrai vous indiquer l’agenda officiel pour vos dates."
+                       if fr else "Which hotel or city do you mean? I can point you to the local events calendar.")
+        elif calendar.get("calendars"):
+            summary = ("Voici l’agenda officiel pour consulter les événements aux dates souhaitées. Les distances depuis l’hôtel et les disponibilités sont à vérifier auprès des organisateurs."
+                       if fr else "You can check events for your dates in the official calendar.")
+            for city, url in calendar["calendars"].items():
+                summary += f"\n{city} · {url}"
+        else:
+            summary = ("Je n’ai pas d’agenda local vérifié pour cette destination. L’office de tourisme peut vous renseigner."
+                       if fr else "I don’t have a verified events calendar for that destination. The local tourism office can advise.")
+        # A directory lookup displays application-owned labels and catalogue URLs,
+        # like an inventory card. No guest text or generated prose enters this renderer.
+        if plan.get("action", "none") == "none" and not plan.get("pending", {}).get("review_pending"):
+            return {"text": summary, "option_ids": []} if include_options else summary
+        facts["grounding"] = summary
     lookup = results.get("lookup_reservation", {})
     if lookup.get("status") == "unverified":
         missing.add("reference")

@@ -1,5 +1,15 @@
 {
   "source": "fictional-interview-catalogue-v2",
+  "event_calendars": {
+    "Bordeaux": "https://www.bordeaux-tourisme.com/agenda",
+    "Lille": "https://www.lilletourism.com/explorer/hello-culture/agenda/",
+    "Lyon": "https://www.visiterlyon.com/sortir/l-agenda/tous-les-evenements",
+    "Marseille": "https://www.marseille-tourisme.com/vivez-marseille-blog/agenda/",
+    "Nice": "https://www.explorenicecotedazur.com/en/events/all-events/",
+    "Paris": "https://www.paris.fr/quefaire",
+    "Strasbourg": "https://www.visitstrasbourg.fr/en/things-to-see-and-do/going-out/calendar/",
+    "Toulouse": "https://www.toulouse-tourisme.com/sortir-a-toulouse/agenda-sorties-toulouse/"
+  },
   "properties": [
     {"id": "LY2", "legacy_meeting_name": "Hôtel fictif des Deux Rives", "name": "Hôtel des Deux Rives", "city": "Lyon", "rooms": [["Chambre Rhône", 2, 145], ["Suite Confluence", 4, 245]], "restaurant": ["Table des Rives", 8, "12:00", "22:00", 38], "spa": ["Bains des Rives", 2, "09:00", "19:00", 90], "room_stock": {"Chambre Rhône": 64, "Suite Confluence": 16}, "group_facilities": {"meeting": {"name": "Salon Confluence", "capacity": 55}, "dining": {"name": "Salle des Rives", "capacity": 100}}},
     {"id": "LY1", "legacy_meeting_name": "Hôtel fictif des Canuts", "name": "Hôtel des Canuts", "city": "Lyon", "rooms": [["Chambre Soie", 2, 125], ["Suite Jacquard", 3, 195]], "restaurant": ["Le Comptoir des Canuts", 6, "12:00", "21:00", 32], "room_stock": {"Chambre Soie": 120, "Suite Jacquard": 12}, "group_facilities": {"meeting": {"name": "Salon Jacquard", "capacity": 60}, "dining": {"name": "Salon des Canuts", "capacity": 80}}},
