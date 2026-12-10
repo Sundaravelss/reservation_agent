@@ -54,7 +54,11 @@
         "tools": [
           "search_meetings"
         ],
-        "pending": false
+        "pending": false,
+        "totals": {
+          "Salon Confluence": 450,
+          "Salon Cuivre": 540
+        }
       },
       {
         "message": "Ask the hotel for a 10% discount on the first option.",
@@ -118,6 +122,49 @@
         "contains": [
           "quote"
         ]
+      }
+    ]
+  },
+  {
+    "id": "cancellation-information",
+    "turns": [
+      {
+        "message": "What is your cancellation policy? Please do not cancel anything.",
+        "tools": [
+          "hotel_policies"
+        ],
+        "pending": false
+      }
+    ]
+  },
+  {
+    "id": "change-without-reference",
+    "turns": [
+      {
+        "message": "I need to amend my existing booking to add a guest, but I haven't supplied my booking reference yet.",
+        "asks": true,
+        "pending": false
+      }
+    ]
+  },
+  {
+    "id": "invalid-option",
+    "turns": [
+      {
+        "message": "Compare meeting rooms in Lyon and Paris on March 18 2027 for 45 people, theatre layout, 09:00 to 12:00.",
+        "tools": [
+          "search_meetings"
+        ],
+        "totals": {
+          "Salon Confluence": 450,
+          "Salon Cuivre": 540
+        },
+        "pending": false
+      },
+      {
+        "message": "Please book option 99.",
+        "asks": true,
+        "pending": false
       }
     ]
   }

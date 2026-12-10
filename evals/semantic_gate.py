@@ -1,8 +1,12 @@
 """Exercise the actual concierge model and read-only inventory on synthetic enquiries."""
 import json
 import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from demo import concierge_tools
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 
@@ -27,15 +31,24 @@ def main():
                          "draft":question, "status":"awaiting_details", "language":"en"}, as_node="dispatch")
             prior = {}
             for i, step in enumerate(case["turns"]):
-                state = run(db, thread, "send", text=step["message"], event_id=str(i), include_messages=True)
+                args = dict(text=step["message"], event_id=str(i), include_messages=True)
+                with patch.object(concierge_tools, "run_tool", wraps=concierge_tools.run_tool) as lookup:
+                    state = run(db, thread, "send", **args)
+                    executed = {call.args[0] for call in lookup.call_args_list}
+                    calls = lookup.call_count
+                    replay = run(db, thread, "send", **args)
+                    assert replay == state and lookup.call_count == calls, "Duplicate event reran a turn"
                 with SqliteSaver.from_conn_string(db) as saver:
                     snap = build_case(saver, lambda *args: None).get_state({"configurable": {"thread_id": thread}}).values
                 checks = [state["pending"] == step["pending"],
-                          set(step.get("tools", [])) <= snap["tool_results"].keys(),
+                          set(step.get("tools", [])) <= executed,
                           all(city in snap["semantic_brief"].get("cities", []) for city in step.get("cities", [])),
                           all(term in state["draft"] for term in step.get("contains", []))]
+                if "totals" in step:
+                    prices = {r["name"]: r.get("total_eur") for r in state["availability"]["rooms"]}
+                    checks.append(all(prices.get(k) == v for k, v in step["totals"].items()))
                 if step.get("exclude_rates"):
-                    checks.append("€" not in state["draft"] and "eur" not in state["draft"].lower().split())
+                    checks.append(not re.search(r"€|\b(?:EUR|euros?)\b", state["draft"], re.I))
                 if step.get("asks"):
                     checks.append("?" in state["draft"])
                 if step.get("rates"):

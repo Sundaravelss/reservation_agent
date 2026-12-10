@@ -196,6 +196,12 @@ jobs:
           def guest(text):
               return post("messages", {"event_id": str(uuid.uuid4()), "text": text, "language": "en"})
 
+          discovery = post("messages", {"event_id": str(uuid.uuid4()), "language": "fr",
+              "text": "Pouvez-vous comparer des hôtels pour un événement d’entreprise à Paris et Nice ?"})
+          assert not discovery["pending"] and "€" not in discovery["draft"]
+          assert {"Paris", "Nice"} <= set(discovery["concierge_context"].get("cities", []))
+          assert not discovery.get("offers"), "General venue discovery returned lodging offers"
+          review_case = "/cases/" + str(uuid.uuid4())
           comparison = guest("Compare meeting rooms in Lyon and Paris on 18 March 2027 from 09:00 to 12:00 for 45 attendees in theatre layout with a projector.")
           assert not comparison["pending"] and all(name in comparison["draft"] for name in ("Salon Confluence", "Salon Cuivre"))
           totals = {room["name"]: room.get("total_eur") for room in comparison["availability"]["rooms"]}
