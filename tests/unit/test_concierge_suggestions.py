@@ -30,14 +30,16 @@ def choices(*texts):
 
 def test_empty_card_offers_openings_without_inventing_an_active_case():
     doc = choices("Quels événements ont lieu près de l'hôtel le mois prochain ?",
-                  "Où consulter le calendrier officiel de Lyon ?")
-    for item in doc["suggestions"]:
-        item["tool"] = "local_event_calendars"
+                  "Quels hôtels à Lyon pourraient accueillir notre groupe de 50 personnes ?")
+    doc["suggestions"][0]["tool"] = "local_event_calendars"
+    doc["suggestions"][1]["tool"] = "search_stays"
     suggestions, calls = suggest_mock([doc, {"indices": [1]}], language="fr")
     assert suggestions == [doc["suggestions"][1]["text"]]
     scopes = calls[0]["capabilities"]
     assert scopes["local_event_calendars"]["evidence"]["Lyon"].startswith("https://")
-    assert set(scopes) == {"discover_hotels", "hotel_policies", "local_event_calendars"}
+    assert scopes["search_stays"]["status"] == "needs_details"
+    assert "date" in scopes["search_stays"]["missing"]
+    assert "evidence" not in scopes["search_stays"]
     assert calls[1]["capabilities"] == scopes
 
 
@@ -46,14 +48,22 @@ def test_capabilities_follow_actual_catalogue_and_required_inputs():
     brief = {"cities": ["Paris"], "date": "2027-01-15", "guests": 2, "nights": 1}
     scopes = capabilities(brief)
     assert all(room["city"] == "Paris" for room in scopes["search_stays"]["evidence"])
-    assert "search_meetings" not in scopes
+    assert "layout" in scopes["search_meetings"]["missing"]
     assert "lookup_reservation" not in scopes
+
+
+def test_no_matching_stay_is_evidence_for_revising_the_enquiry():
+    scope = capabilities({"cities": ["Lyon"], "date": "2027-01-15", "nights": 2,
+                          "guests": 2, "budget_eur": 1})["search_stays"]
+    assert scope["status"] == "no_matches"
+    assert scope["cities"]["Lyon"]["status"] == "no_matches"
+    assert not scope["alternatives"]
 
 
 def test_fewer_suggestions_and_rejection_of_unavailable_tool():
     assert suggest_mock([choices()])[0] == []
-    doc = choices("Is a spa appointment available?")
-    doc["suggestions"][0]["tool"] = "search_spa"
+    doc = choices("Can you check my booking?")
+    doc["suggestions"][0]["tool"] = "lookup_reservation"
     with pytest.raises(model.ConciergeUnavailable):
         suggest_mock([doc])
 
@@ -64,7 +74,7 @@ def test_semantic_review_uses_actual_card_and_preserves_only_grounded_suggestion
     doc = choices("Could we fit two guests?", "What&#39;s included here?", "Can we compare event spaces?")
     doc["suggestions"][1]["option_ids"] = ["hotel-A"]
     suggestions, calls = suggest_mock([doc, {"indices": [2,1]}], history, facts)
-    assert suggestions == ["What's included here?", "Can we compare event spaces?"]
+    assert suggestions == ["Can we compare event spaces?", "What's included here?"]
     assert calls[1]["candidates"] == doc["suggestions"]
     assert calls[1]["history"] == history and calls[1]["facts"] == facts
 

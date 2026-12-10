@@ -55,7 +55,8 @@ def card_data(s):
             "offers": s.get("offers", []), "selected_offer": s.get("selected_offer"),
             "status": s.get("status", "empty"), "grounding": "" if s.get("status") == "refused" else s.get("draft", ""),
             "review_team": s.get("review_team"), "availability": s.get("availability", {}),
-            "ordered_options": s.get("ordered_options", []),
+            "ordered_options": s.get("ordered_options", []), "selected_option": s.get("selected_option"),
+            "preferences": s.get("case_preferences", {}), "effective_brief": s.get("effective_brief", {}),
             "suggested_guest_messages": s.get("suggestions", [])}
 
 
@@ -120,7 +121,7 @@ def build_case(saver, deliver):
         if live and s.get("mode") != "offline" and s.get("moderation_status") != "blocked":
             try:
                 suggestions = concierge_model.suggest(history=s.get("history", []), language=language,
-                    facts=facts, capabilities=concierge_model.suggestion_capabilities(saved_brief(s), language,
+                    facts=facts, capabilities=concierge_model.suggestion_capabilities(s.get("effective_brief", saved_brief(s)), language,
                         now=datetime.fromisoformat(s["suggestions_checked_at"]), portfolio=CATALOGUE_PORTFOLIO))
             except concierge_model.ConciergeUnavailable:
                 pass
