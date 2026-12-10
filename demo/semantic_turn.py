@@ -39,7 +39,7 @@ def guest_turn(state, portfolio):
     prior_results = state.get("tool_results", {})
     previous_options = state.get("ordered_options", state.get("offers") or state.get("availability", {}).get("rooms", []))
     held = bool(state.get("unresolved_review"))
-    pending = {"last_reply": state.get("guest_reply") or state.get("draft"), "status": state.get("status"), "review_pending": held,
+    pending = {"last_reply": None if state.get("status") == "refused" else state.get("guest_reply") or state.get("draft"), "status": state.get("status"), "review_pending": held,
                "action": state.get("commercial_action") or "none", "options": previous_options,
                "selected_option": state.get("selected_option"), "offers": state.get("offers", []),
                "suggested_guest_messages": state.get("suggestions", []),
@@ -76,6 +76,10 @@ def guest_turn(state, portfolio):
     # Only current, date-specific matches can support a booking draft.
     bookable = [option for name, result in results.items() if name.startswith("search_")
                 for option in result["options"]]
+    if commercial and prior_selection and "group_facilities" in prior_selection:
+        property_id = concierge_tools.option_property_id(prior_selection)
+        matches = [option for option in bookable if property_id and concierge_tools.option_property_id(option) == property_id]
+        selected = matches[0] if len(matches) == 1 else None
     if commercial and action == "book" and selected not in bookable:
         selected = bookable[0] if not position and not prior_selection and len(bookable) == 1 else None
     meeting = current.get("search_meetings", {})
@@ -119,8 +123,18 @@ def guest_turn(state, portfolio):
         missing_commercial_detail = "reference"
     elif action == "modify" and not brief.get("change"):
         missing_commercial_detail = "change"
+    lookup = results.get("lookup_reservation", {})
+    record = lookup.get("reservation") or {}
+    existing_action = commercial and action in {"cancel", "modify"}
+    if existing_action and brief.get("reference"):
+        if lookup.get("status") != "ok":
+            missing_commercial_detail = "Verify the supplied reference or ask how to contact the property."
+        elif lookup.get("field_conflicts"):
+            missing_commercial_detail = "Clarify the difference between the supplied and recorded booking details."
+        elif record.get("status") == "cancelled":
+            missing_commercial_detail = "Explain the existing cancelled status and ask what the organiser needs next."
     if commercial and not needs_selection and not missing_commercial_detail:
-        return dict(turn, draft=booking_email({**turn, "event": event}), status="awaiting_approval", kind="approved")
+        return dict(turn, draft=booking_email({**turn, "event": event, "existing_reservation": record if existing_action else {}}), status="awaiting_approval", kind="approved")
     if needs_selection or missing_commercial_detail:
         plan["required_clarification"] = missing_commercial_detail or "Select a current matching option or clarify the missing search details."
     response = concierge_planner.write_reply(message, history=history, plan=plan, results=current,

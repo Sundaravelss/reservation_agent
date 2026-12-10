@@ -5,7 +5,7 @@ import re
 
 from demo import agent, concierge_model
 from meetings_agent.commercial_draft import booking_email
-from meetings_agent.concierge import answer as concierge_answer, MONTHS as CONCIERGE_MONTHS, dates_in
+from meetings_agent.concierge import answer as concierge_answer, MONTHS, dates_in
 from meetings_agent.inventory import search_rooms
 from meetings_agent.property_directory import find_property
 from meetings_agent.availability_graph import build_availability_graph
@@ -13,13 +13,7 @@ from meetings_agent.language import LABELS, ambiguous_numeric_date
 from meetings_agent.policy import decide
 
 from meetings_agent.config import AUTH, PORTFOLIO
-MONTHS = (
-    "janvier january", "février february", "mars march", "avril april", "mai may",
-    "juin june", "juillet july", "août august", "septembre september", "octobre october",
-    "novembre november", "décembre december",
-)
-MONTH_NUM = {word: i for i, names in enumerate(MONTHS, 1) for word in names.split()}
-MONTH_PATTERN = "|".join(MONTH_NUM | CONCIERGE_MONTHS)
+MONTH_PATTERN = "|".join(MONTHS)
 RISK = re.compile(r"réserv|\bbook(?:ing)?\b|\breserv|remise|discount|négoci|negotiat|devis|quote|confirm|prix|price|tarif|acompte|deposit|annul|cancel|bloqu|\bblocage\b|\boption\b|\bblock\b|\bhold\b", re.I)
 
 
@@ -88,7 +82,7 @@ please change to now it there will be we are expect expecting total personnes pe
 invités invité attendees attendee guests guest people pax on from until between and at the sur avec with
 horaires heures heure h noon midi théâtre theatre theater classroom classe disposition layout u shape shaped
 projection projector visio video conferencing lyon paris lille nice bordeaux marseille strasbourg toulouse ou et mars le prochain next
-""".split()) | set(MONTH_NUM | CONCIERGE_MONTHS)
+""".split()) | set(MONTHS)
 
 
 def is_fact_fragment(text, changes):
@@ -126,7 +120,7 @@ def normalize(text, extracted, old):
             elif dm or md:
                 m = dm or md
                 day, month = (m[1], m[2]) if dm else (m[2], m[1])
-                facts["date"] = date(int(m[3]), (MONTH_NUM | CONCIERGE_MONTHS)[month.lower()], int(day)).isoformat()
+                facts["date"] = date(int(m[3]), MONTHS[month.lower()], int(day)).isoformat()
             elif raw and not ambiguous_numeric_date(raw[0]):
                 a, b, year = map(int, re.split(r"[/.-]", raw[0]))
                 month, day = (b, a) if a > 12 else (a, b)

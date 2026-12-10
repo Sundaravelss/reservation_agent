@@ -155,6 +155,10 @@ def test_gateway_guest_proxy_routes_safe_actions_and_does_not_allow_reviewer_act
     assert call["runtimeSessionId"] == thread
     assert json.loads(call["payload"]) == {"operation": "web_chat", "thread": thread, "action": "status",
                                           "owner": "browser-" + cookie.split(".")[1]}
+    gateway.invoke_agent_runtime.return_value = {"response": io.BytesIO(
+        b'{"status":"refused","pending":false,"draft":"Declined internal draft"}')}
+    refused = request(proxy, f"/cases/{thread}", headers=auth, cookies=[cookie])
+    assert "draft" not in json.loads(refused["body"])
     direct.assert_not_called()
 
 

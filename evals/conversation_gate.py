@@ -4,12 +4,13 @@ from datetime import datetime
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from demo.local_flow import run
-from demo.concierge_model import repeats_known_date, CARD_RULES, INTERPRET, RESPOND, UPDATE_SCHEMA
+from demo.concierge_planner import PLAN_PROMPT, WRITE_PROMPT, PLAN_SCHEMA, REPLY_SCHEMA
 from meetings_agent.config import DEFAULT_ANTHROPIC_MODEL
 
 CASE_FILE = Path(__file__).with_name("conversation_cases.json")
@@ -25,6 +26,17 @@ def field(state, path):
         else:
             return MISSING
     return state
+
+
+def repeats_known_date(text, facts, *, message=""):
+    ctx = facts.get("context") or facts
+    if not ctx.get("date") and not re.search(r"\b(?:memory|remember|mémoire|souviens|souvenez)\b", message, re.I):
+        return False
+    return bool(re.search(
+        r"\b(?:what|which|quels?|quelles?)\s+(?:event |arrival |check.in |les? )?dates?\b|"
+        r"\b(?:provide|specify|confirm|share|préciser|indiquer|donner|confirmer)\s+(?:your|the|vos|les|la)\s+dates?\b|"
+        r"\b(?:when (?:would|will|is)|à quelle date)\b",
+        text, re.I))
 
 
 def failures(turn, state, *, live=False):
@@ -116,7 +128,8 @@ def main():
     report = {"engine": os.environ["ENGINE"], "cases": len(cases), "turns": len(rows),
               "corpus_sha256": sha256(CASE_FILE.read_bytes()).hexdigest(),
               "model_id": DEFAULT_ANTHROPIC_MODEL if args.live else None,
-              "prompt_schema_sha256": sha256((CARD_RULES + INTERPRET + RESPOND + json.dumps(UPDATE_SCHEMA, sort_keys=True)).encode()).hexdigest(),
+              "prompt_schema_sha256": (sha256((PLAN_PROMPT + WRITE_PROMPT +
+                  json.dumps([PLAN_SCHEMA, REPLY_SCHEMA], sort_keys=True)).encode()).hexdigest() if args.live else None),
               "failed": sum(not row["passed"] for row in rows), "results": rows}
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)

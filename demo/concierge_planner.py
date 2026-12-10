@@ -7,7 +7,7 @@ from datetime import date, time, timedelta
 from demo.concierge_model import ConciergeUnavailable, money_values
 from demo.concierge_tools import TOOL_DESCRIPTIONS
 from meetings_agent.anthropic_messages import InvalidModelOutput, structured_message
-from meetings_agent.concierge import folded
+from meetings_agent.catalogue import folded
 from meetings_agent.config import DEFAULT_ANTHROPIC_MODEL
 from meetings_agent.grounding import allows_response
 
@@ -115,7 +115,11 @@ date/departure are ISO dates anchored to today; start/end/time are 24-hour HH:MM
 When moving a stay with a known checkout, explicitly include the same nights or same checkout if the guest
 indicates which to retain; if unclear, leave both unspecified to clear stale dates and ask about duration.
 Never turn alternatives into a continuous interval. Preserve property_id, event_format, reference or change where applicable.
-Use reference or change only when supplied, never generate a booking reference.
+An existing reservation is a different question from a new availability search. Use lookup_reservation to
+check its supplied reference, including before drafting an amendment or cancellation. A guest looking for
+their reservation without a reference needs one focused question. Never invent or autocomplete a reference.
+If no reference was supplied you can offer the lookup tool’s example as a clearly labelled demo example. Never treat it as the guest’s booking.
+If a supplied city conflicts with the booking record, clarify which detail applies before preparing a change.
 
 Distinguish preferences for this event from explicit durable preferences. Return preference_updates only for an
 explicit request to remember or forget a supported future preference. Use exact evidence; null means forget.
@@ -131,14 +135,18 @@ Answer the latest guest turn directly in the plan's language. On the first subst
 specific details and briefly offer concrete help. On later turns, continue from the preceding question. For a
 correction acknowledge what changed, preserve the rest and answer the corrected question. Use only current verified
 results for property, price, amenity, policy and availability claims. Hotel discovery can compare only documented
-features; identify important unknowns. Keep numbered or multi-option results in the supplied order so
+features; identify important unknowns. For many matches, give a concise representative comparison covering each requested city and say when more options are available. Address explicitly named venues first. Keep numbered or multi-option results in the supplied order so
 a later selection remains unambiguous. Identify options by both city and venue/room when names repeat. In option_ids list, in exact display order,
 the current options explicitly identified in the answer, using their exact id from current_tool_results. Use an empty
 list when none are presented. Only actual options can be selected. Dates suggested as alternatives are not current options.
 Identify any search assumption inherited from a preference if it materially narrows results. Do not introduce nightly prices into a general venue comparison. Respect
 the distinction between catalogue and date-specific indicative availability. Keep price units, basis and currency.
 Do not declare or imply any confirmed price, discount, reservation, change, cancellation, email or payment.
-Explain missing coverage or information narrowly. If a tool is unavailable say what could not be checked and keep
+For an existing booking, report a verified record only from lookup_reservation. An unverified reference
+means this demo cannot verify it: acknowledge the request and offer to check the reference or property.
+Do not declare that the reservation does not exist. For a scheduling conflict, identify the requested
+slot and offer a verified alternative from the tool, keeping its date, property and conditions distinct.
+Ask permission before changing a constraint. Explain missing coverage or information narrowly. If a tool is unavailable say what could not be checked and keep
 useful verified facts from other tools. Ask at most one focused question when it helps. Never repeat a request for
 a known value; if values conflict, identify the conflict and ask a targeted clarification. Include the names
 of missing brief fields in asked_fields (empty if no such question). Never choose a city for the organiser or force
@@ -233,6 +241,8 @@ def _validated_plan(doc, message, brief, today, saved_preferences=None):
             merged.pop(field, None)
         else:
             merged[field] = value
+    if action in {"modify", "cancel"} and merged.get("reference") and "lookup_reservation" not in tools:
+        raise ValueError("Check the existing reservation before preparing a change")
     if changes.get("date") and changes["date"] < str(today)[:10]:
         raise ValueError("New enquiry date is in the past")
     if changes.keys() & {"date", "departure", "nights"}:
@@ -370,7 +380,26 @@ def write_reply(message, *, history, plan, results, today=None, preferences=None
     evidence = venue_evidence(results, brief, plan["language"])
     if evidence:
         facts["grounding"] = evidence["text"]
-    missing = {field for result in results.values() for field in result.get("missing", [])}
+    missing = {field for result in results.values()
+               for field in (*result.get("missing", []), *result.get("field_conflicts", {}))}
+    lookup = results.get("lookup_reservation", {})
+    if lookup.get("status") == "unverified":
+        missing.add("reference")
+    if len(results) == 1 and lookup.get("reservation"):
+        record = lookup["reservation"]
+        fr = plan["language"] == "fr"
+        status = {"confirmed": "confirmée", "cancelled": "annulée", "on_hold": "en option"}[record["status"]] if fr else record["status"].replace("_", " ")
+        details = [record["reference"], status, record["hotel"], record["city"], record["name"],
+                   record["date"], record.get("departure"), record.get("start"), record.get("end"),
+                   f"{record['guests']} " + ("personnes" if fr else "guests")]
+        summary = ("Fiche de démonstration" if fr else "Demo booking record") + " · " + " · ".join(filter(None, details))
+        if conflict := lookup.get("field_conflicts", {}).get("cities"):
+            cities = ", ".join(conflict["requested"])
+            summary += (f"\nVous avez indiqué {cities}. Souhaitez-vous vérifier la ville ou la référence ?"
+                        if fr else f"\nYou mentioned {cities}. Could you check the city or the reference?")
+        facts["grounding"] = summary
+        if plan["intent"] in {"search", "answer"} or lookup.get("field_conflicts"):
+            evidence = {"text": summary, "option_ids": [], "asked_fields": []}
     options = {opt["id"]: opt for result in results.values() for opt in result.get("options", [])
                if isinstance(opt, dict) and isinstance(opt.get("id"), str)}
     amounts = _verified_prices(results)
@@ -411,7 +440,7 @@ def write_reply(message, *, history, plan, results, today=None, preferences=None
         # A factual table can recover an ungrounded comparison. Provider refusals,
         # missing coverage and failed independent checks retain their original failure.
         if (not evidence or not isinstance(error.__cause__, InvalidModelOutput)
-                or plan["intent"] not in {"compare", "discover", "search"}
+                or plan["intent"] not in {"compare", "discover", "search"} and not lookup.get("reservation")
                 or any(city.get("status") not in {"ok", "disponible"} for result in results.values()
                        for city in result.get("city_results", {}).values())):
             raise

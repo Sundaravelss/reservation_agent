@@ -170,20 +170,18 @@ def test_reviewer_rejects_an_invented_span(api):
 
 
 def test_explicit_memory_tool_call_uses_typed_arguments(api):
-    from demo import concierge_model
     response = api.return_value.getresponse.return_value
-    update = {key: None for key in concierge_model.UPDATE_FIELDS}
-    update.update(date_status="set", date="2026-12-25", departure="2026-12-27",
-                  date_evidence="decembr 25-27 2026")
+    schema = {"type":"object", "properties":{"date":{"type":"string"}},
+              "required":["date"], "additionalProperties":False}
     response.read.return_value = json.dumps({"stop_reason": "tool_use", "content": [
-        {"type": "tool_use", "id": "toolu_1", "name": "update_enquiry", "input": {
-            "query": "stay 2026-12-25 to 2026-12-27", "updates": update}}]}).encode()
-    result = concierge_model.interpret("decembr 25-27 2026", history=[], language="en",
-        facts={"context":{"service":"stay"}}, today="2026-12-09")
+        {"type": "tool_use", "id": "toolu_1", "name": "update_enquiry",
+         "input": {"date": "2026-12-25"}}]}).encode()
+    result = anthropic_messages.structured_message(model="test-model", prompt="Extract an ISO date.",
+        message="decembr 25 2026", schema=schema, tool_name="update_enquiry", max_tokens=50)
     payload = json.loads(api.return_value.request.call_args.kwargs["body"])
     assert payload["tool_choice"] == {"type": "auto"}
-    assert payload["tools"][0]["name"] == "update_enquiry"
-    assert result["updates"]["date"] == "2026-12-25" and result["updates"]["nights"] == 2
+    assert payload["tools"][0]["input_schema"] == schema
+    assert result == {"date": "2026-12-25"}
 
 
 def test_reuses_complete_connection_and_refreshes_expired_key(api, monkeypatch):

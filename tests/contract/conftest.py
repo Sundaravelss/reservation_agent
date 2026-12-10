@@ -1,13 +1,23 @@
 """Model responses for contract tests that exercise the real live graph."""
+from datetime import datetime
 import json
 
 import pytest
 
-from demo import concierge_planner
+from demo import chat_actions, concierge_planner
+from demo.local_flow import DEMO_CLOCK
 
 
 @pytest.fixture
 def model_turns(monkeypatch):
+    # Synthetic briefs specify dates relative to the fixture clock; production
+    # supplies the actual venue time. A calendar-specific test overrides this clock.
+    class FixtureClock(datetime):
+        @classmethod
+        def now(cls, tz):
+            return DEMO_CLOCK.astimezone(tz)
+
+    monkeypatch.setattr(chat_actions, "datetime", FixtureClock)
     def install(decide, write):
         def generate(*, schema, message, validate, **kwargs):
             payload = json.loads(message)

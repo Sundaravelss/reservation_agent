@@ -119,6 +119,8 @@ def invoke(payload: dict):
     message = payload.get("message")
     if not isinstance(message, str) or not message.strip() or len(message) > 8000:
         raise HTTPException(422, "Message invalide.")
+    if os.getenv("ENGINE") == "concierge":
+        raise HTTPException(422, "For this chat runtime, use the web_chat operation and include the case and action.")
     with operation("agent.request", {"accor.workload": "qualification"}) as span:
         result = handle(payload)
         span.set_attribute("accor.route", result["route"])

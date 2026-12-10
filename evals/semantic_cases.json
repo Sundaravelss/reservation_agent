@@ -167,5 +167,82 @@
         "pending": false
       }
     ]
+  },
+  {
+    "id": "existing-demo-reservation",
+    "turns": [
+      {
+        "message": "Could you check my existing booking DEMO-1042?",
+        "tools": [
+          "lookup_reservation"
+        ],
+        "contains": [
+          "Paris",
+          "Hôtel des Ateliers"
+        ],
+        "reservation_status": "confirmed",
+        "pending": false
+      }
+    ]
+  },
+  {
+    "id": "unverified-reservation",
+    "turns": [
+      {
+        "message": "Could you check my existing booking DEMO-99999?",
+        "tools": [
+          "lookup_reservation"
+        ],
+        "lookup_status": "unverified",
+        "recovery": true,
+        "pending": false
+      }
+    ]
+  },
+  {
+    "id": "conflicting-reservation-city",
+    "turns": [
+      {
+        "message": "Please cancel my existing Lyon booking DEMO-1042.",
+        "tools": [
+          "lookup_reservation"
+        ],
+        "contains": [
+          "Paris",
+          "Lyon"
+        ],
+        "asks": true,
+        "pending": false
+      }
+    ]
+  },
+  {
+    "id": "existing-amendment",
+    "turns": [
+      {
+        "message": "Please ask the hotel to add one guest to my booking DEMO-1042.",
+        "tools": [
+          "lookup_reservation"
+        ],
+        "contains": [
+          "DEMO-1042",
+          "Suite Atelier"
+        ],
+        "pending": true
+      }
+    ]
+  },
+  {
+    "id": "calendar-conflict-first-turn",
+    "turns": [
+      {
+        "message": "Is a meeting room in Lille available for 60 people, theatre style, on 19 March 2027 from 09:00 to 12:00? If occupied, please suggest another date at the same time.",
+        "tools": [
+          "search_meetings"
+        ],
+        "alternative_city": "Lille",
+        "pending": false
+      }
+    ]
   }
 ]

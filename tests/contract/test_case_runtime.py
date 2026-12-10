@@ -118,3 +118,11 @@ def test_ownerless_sessions_do_not_share_durable_preferences(tmp_path, monkeypat
     for thread, message in [("anonymous-1", "Remember theatre seating"), ("anonymous-2", "New enquiry")]:
         apply(thread, "send", text=message, event_id="m1")
     assert seen == [{}, {}]
+
+
+def test_chat_runtime_rejects_qualification_payload_without_internal_error(monkeypatch):
+    from demo.runtime import app
+    monkeypatch.setenv("ENGINE", "concierge")
+    with TestClient(app) as http:
+        reply = http.post("/invocations", json={"message": "A workshop in Paris"})
+        assert reply.status_code == 422 and "web_chat" in reply.json()["detail"]

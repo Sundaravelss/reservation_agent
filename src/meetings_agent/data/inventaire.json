@@ -13,7 +13,11 @@
     {"id":"BO1","nom":"Hôtel fictif des Quais","ville":"Bordeaux"},
     {"id":"MA1","nom":"Hôtel fictif des Calanques","ville":"Marseille"},
     {"id":"ST1","nom":"Maison fictive des Écluses","ville":"Strasbourg"},
-    {"id":"TO1","nom":"Hôtel fictif des Briques Roses","ville":"Toulouse"}
+    {"id":"TO1","nom":"Hôtel fictif des Briques Roses","ville":"Toulouse"},
+    {"id":"LY3","nom":"Hôtel du Parc Lumière","ville":"Lyon"},
+    {"id":"LY4","nom":"Hôtel de la Presqu’île","ville":"Lyon"},
+    {"id":"PA2","nom":"Hôtel du Canal Saint-Martin","ville":"Paris"},
+    {"id":"NI2","nom":"Maison du Port Lympia","ville":"Nice"}
   ],
   "salles": [
     {"id":"LY1-A","hotel":"LY1","nom":"Salon Jacquard","hourly_eur":180,"capacite":{"theatre":60,"classe":32,"u":24},"equipements":["projection","visio"]},
@@ -33,7 +37,11 @@
     {"id":"ST1-A","hotel":"ST1","nom":"Salon Orangerie","hourly_eur":175,"capacite":{"theatre":85,"classe":56,"u":42},"equipements":["projection","visio"]},
     {"id":"ST1-B","hotel":"ST1","nom":"Salon Kléber","hourly_eur":95,"capacite":{"theatre":25,"classe":16,"u":12},"equipements":["projection"]},
     {"id":"TO1-A","hotel":"TO1","nom":"Salon Capitole","hourly_eur":185,"capacite":{"theatre":90,"classe":60,"u":45},"equipements":["projection","visio"]},
-    {"id":"TO1-B","hotel":"TO1","nom":"Salon Pastel","hourly_eur":120,"capacite":{"theatre":36,"classe":24,"u":18},"equipements":["projection"]}
+    {"id":"TO1-B","hotel":"TO1","nom":"Salon Pastel","hourly_eur":120,"capacite":{"theatre":36,"classe":24,"u":18},"equipements":["projection"]},
+    {"id":"LY3-A","hotel":"LY3","nom":"Auditorium Lumière","hourly_eur":365,"capacite":{"theatre":220,"classe":110,"u":55},"equipements":["projection","visio"]},
+    {"id":"LY4-A","hotel":"LY4","nom":"Grand Salon Bellecour","hourly_eur":290,"capacite":{"theatre":140,"classe":80,"u":50},"equipements":["projection","visio"]},
+    {"id":"PA2-A","hotel":"PA2","nom":"Grand Salon du Canal","hourly_eur":320,"capacite":{"theatre":150,"classe":85,"u":50},"equipements":["projection","visio"]},
+    {"id":"NI2-A","hotel":"NI2","nom":"Salon Lympia","hourly_eur":150,"capacite":{"theatre":45,"classe":25,"u":18},"equipements":["projection"]}
   ],
   "indisponibilites": [
     {"salle":"LY1-A","date":"2027-03-18","debut":"09:00","fin":"12:00","motif":"reservee"},

@@ -141,7 +141,7 @@ def invoke_case(thread, action, fields):
         state = {key: value for key, value in state.items()
                  if key not in {"email_recipients", "email_delivery", "review_team", "trace_id"}}
         state.update(email_enabled=False, reviewer_enabled=False)
-        if state.get("pending"):
+        if state.get("pending") or state.get("status") == "refused":
             state.pop("draft", None)
     return state
 

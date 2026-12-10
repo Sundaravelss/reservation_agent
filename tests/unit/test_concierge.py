@@ -255,18 +255,17 @@ def test_conflict_suggests_actual_available_future_date_without_changing_request
     assert not result["context"].get("offered")
 
 
-def test_invalid_typed_correction_does_not_reuse_previous_count():
+def test_negative_guest_correction_does_not_reuse_previous_count():
     prior = answer("Group stay in Lyon Dec 25–27 2026 for 30 guests", "en", today=TODAY)
-    result = answer("Actually -3 guests", "en", prior["context"], today=TODAY,
-                    normalized={"invalid_fields": ["guests"]})
+    result = answer("Actually -3 guests", "en", prior["context"], today=TODAY)
     assert result["status"] == "awaiting_details"
     assert result["context"]["asked"] == "guests"
     assert "guests" not in result["context"]
 
 
-def test_residential_event_preserves_lodging_if_tool_selects_meeting():
+def test_residential_event_with_meeting_space_keeps_lodging():
     result = answer("Recherche d'un événement résidentiel pour 30 personnes à Lyon avec une salle de réunion",
-        "fr", today=TODAY, normalized={"service":"meeting", "city":"Lyon", "guests":30})
+        "fr", today=TODAY)
     assert result["context"]["service"] == "stay"
     assert result["context"]["guests"] == 30
     assert result["context"]["requirements"]["meeting"] is True

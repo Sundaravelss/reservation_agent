@@ -87,6 +87,10 @@ def booking_email(state):
     add("Event format", "Format de l’événement", ctx.get("event_format"))
     add("Other requirements", "Autres besoins", state.get("semantic_brief", {}).get("requirements"))
     add("Reference", "Référence", ctx.get("reference"))
+    record = state.get("existing_reservation", {})
+    if record:
+        add("Current booking", "Réservation actuelle", [record[k] for k in ("city", "hotel", "name", "date", "departure", "start", "end") if record.get(k)])
+        add("Guests currently booked", "Effectif réservé", record.get("guests"))
     add("Requested change", "Modification souhaitée", ctx.get("change"))
     add("Destination", "Destination", (selected_room or {}).get("city") or ctx.get("city")
         or offer.get("city") or facts.get("comparison_cities") or facts.get("ville"))

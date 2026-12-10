@@ -136,6 +136,8 @@ jobs:
           import json
           import os
           import uuid
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
           from http.client import HTTPSConnection
           from urllib.parse import urlencode, urlsplit
           import boto3
@@ -203,7 +205,11 @@ jobs:
           assert {"Paris", "Nice"} <= set(discovery["concierge_context"].get("cities", []))
           assert not discovery.get("offers"), "General venue discovery returned lodging offers"
           review_case = "/cases/" + str(uuid.uuid4())
-          comparison = guest("Compare meeting rooms in Lyon and Paris on 18 March 2027 from 09:00 to 12:00 for 45 attendees in theatre layout with a projector.")
+          lookup = guest("Could you check my existing booking DEMO-1042?")
+          assert not lookup["pending"] and all(term in lookup["draft"] for term in ("Paris", "Hôtel des Ateliers"))
+          review_case = "/cases/" + str(uuid.uuid4())
+          day = (datetime.now(ZoneInfo("Europe/Paris")).date() + timedelta(days=28)).isoformat()
+          comparison = guest(f"Compare Salon Confluence in Lyon and Salon Cuivre in Paris on {day} from 09:00 to 12:00 for 45 attendees in theatre layout with a projector.")
           assert not comparison["pending"] and all(name in comparison["draft"] for name in ("Salon Confluence", "Salon Cuivre"))
           totals = {room["name"]: room.get("total_eur") for room in comparison["availability"]["rooms"]}
           assert totals.get("Salon Confluence") == 450 and totals.get("Salon Cuivre") == 540

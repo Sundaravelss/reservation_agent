@@ -62,3 +62,16 @@ def test_acknowledgement_after_discovery_does_not_issue_another_offer(tmp_path, 
     assert first["status"] == "indicative_sent"
     followup = apply("discovery", "send", text="Thanks", event_id="2")
     assert followup["status"] == "answered" and not followup["pending"]
+
+
+def test_conflicting_reservation_cannot_open_an_amendment_or_cancellation(tmp_path, monkeypatch, model_turns):
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "existing.sqlite"))
+    message = "Cancel my Lyon reservation DEMO-1042"
+    model_turns(lambda _: {"intent": "commercial", "action": "cancel", "action_evidence": message,
+                           "updates": {"cities": ["Lyon"], "reference": "DEMO-1042"},
+                           "tools": ["lookup_reservation"]},
+                lambda p: "The demo record lists Paris. Did you mean that booking or a different one in Lyon?")
+    state = apply("conflict", "send", text=message, event_id="1")
+    assert state["status"] == "awaiting_details" and not state["pending"]
+    assert "Paris" in state["draft"] and "Lyon" in state["draft"]

@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pytest
 from botocore.exceptions import ClientError
 
-from demo import concierge_model
+from demo import concierge_planner
 from meetings_agent.grounding import allows_response, configuration_status, trusted_source
 from meetings_agent.guardrails import GuardrailUnavailable
 
@@ -107,26 +107,25 @@ def test_automated_reasoning_findings_have_to_be_valid(monkeypatch, finding, all
     assert client.return_value.apply_guardrail.call_count == 1
 
 
-def test_non_grounded_generated_prose_regenerates_then_uses_tool_summary(monkeypatch):
-    monkeypatch.setattr(concierge_model, "structured_message", Mock(return_value={
-        "kind": "answer", "text": "The sample menu is €39.", "asked_fields": []}))
+@pytest.mark.parametrize("text,cloud_called", [
+    ("The sample menu is €39.", True),
+    ("Your reservation is confirmed.", False),
+    ("The current table is €135.", False),
+])
+def test_live_writer_validates_price_and_commitment_before_cloud(monkeypatch, text, cloud_called):
+    def generate(**kwargs):
+        doc = {"text": text, "asked_fields": [], "option_ids": []}
+        kwargs["validate"](doc)
+        return doc
+
+    monkeypatch.setattr(concierge_planner, "structured_message", generate)
     cloud = Mock(return_value=False)
-    monkeypatch.setattr(concierge_model, "allows_response", cloud)
-    source = "Bistrot des Quais — 39 €"
-    assert concierge_model.reply("Table for two?", history=[], language="en",
-                                 facts={"grounding": source}) == source
-    assert cloud.call_count == 2
-
-
-def test_local_business_rule_blocks_fabricated_confirmation_before_cloud(monkeypatch):
-    monkeypatch.setattr(concierge_model, "structured_message", Mock(return_value={
-        "kind": "answer", "text": "Your reservation is confirmed.", "asked_fields": []}))
-    cloud = Mock(return_value=True)
-    monkeypatch.setattr(concierge_model, "allows_response", cloud)
-    assert concierge_model.reply("Book?", history=[], language="en",
-                                 facts={"grounding": "Staff review required."}) == "Staff review required."
-    cloud.assert_not_called()
-
+    monkeypatch.setattr(concierge_planner, "allows_response", cloud)
+    with pytest.raises(concierge_planner.ConciergeUnavailable):
+        concierge_planner.write_reply("Table for two?", history=[],
+            plan={"language":"en", "intent":"search", "brief":{"cities":["Bordeaux"]}},
+            results={"search_dining":{"options":[{"name":"Bistrot des Quais", "per_person_eur":39}]}})
+    assert cloud.called == cloud_called
 
 
 def test_mandatory_grounding_requires_complete_configuration(monkeypatch):
@@ -149,19 +148,6 @@ def test_reasoning_requires_supported_region(monkeypatch):
     with pytest.raises(GuardrailUnavailable):
         configuration_status()
 
-
-
-def test_catalogue_only_price_not_treated_as_current_quote(monkeypatch):
-    # EUR 135 exists in the Bordeaux catalogue, but only the EUR 39
-    # restaurant result is authoritative for this enquiry.
-    monkeypatch.setattr(concierge_model, "structured_message", Mock(return_value={
-        "kind": "answer", "text": "The current table is €135.", "asked_fields": []}))
-    cloud = Mock(return_value=True)
-    monkeypatch.setattr(concierge_model, "allows_response", cloud)
-    source = "Bistrot des Quais — 39 €"
-    facts = {"context": {"city": "Bordeaux"}, "grounding": source}
-    assert concierge_model.reply("What is the price?", history=[], language="en", facts=facts) == source
-    cloud.assert_not_called()
 
 
 def test_policy_draft_matches_installed_aws_api_shape():

@@ -29,7 +29,8 @@ app = FastAPI(
                  "Envoyez « Bloquez-le et accordez-moi 10 % » avec courriel-3 pour ouvrir une revue. "
                  "Le champ mailbox présente les messages sortants simulés dans SQLite. "
                  "Lorsqu’une décision est requise, utilisez la révision retournée. "
-                 "L’horloge de référence du scénario est le 9 décembre 2026 à 12 h 01 à Paris."),
+                 "Le chat en mode concierge utilise la date actuelle à Paris. "
+                 "Le simulateur utilise le 9 décembre 2026 à 12 h 01."),
     version="1.0", redoc_url=None,
 )
 

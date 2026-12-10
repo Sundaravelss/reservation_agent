@@ -29,6 +29,9 @@ def test_swagger_and_simulated_commercial_decision(tmp_path, monkeypatch):
         assert client.post(base + "/messages", json=message).json()["messages"] == history
         assert held["pending"] and held["mailbox"] == []
         assert client.post(base + "/approve", json={"revision": held["revision"] + 1}).status_code == 409
+        for invalid_revision in (True, "1"):
+            assert client.post(base + "/approve", json={"revision": invalid_revision}).status_code == 422
+        assert client.get(base).json()["pending"]
         edited = "Notre équipe commerciale étudie votre demande de remise."
         result = client.post(base + "/approve", json={"revision": held["revision"], "text": edited})
         assert result.status_code == 200
@@ -244,3 +247,52 @@ def test_hosted_safety_layers_apply_in_one_conversation(tmp_path, monkeypatch, m
         ("moderationfixture","3","INPUT"), ("groundingfixture","4","OUTPUT"),
         ("moderationfixture","3","OUTPUT")]
     assert [item["text"]["qualifiers"] for item in calls[1]["content"]] == [["grounding_source"],["query"],["guard_content"]]
+
+
+def test_live_web_chat_uses_paris_date_for_relative_enquiries(tmp_path, monkeypatch, model_turns):
+    from datetime import datetime, timedelta, timezone
+    from demo import chat_actions
+
+    instant = datetime(2031, 7, 9, 22, 30, tzinfo=timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz):
+            return instant.astimezone(tz)
+
+    def plan(payload):
+        assert payload["today"] == "2031-07-10"
+        return {"intent": "search", "tools": ["search_stays"],
+                "updates": {"service": "stay", "cities": ["Nice"], "date": "2031-07-11", "guests": 2, "nights": 1}}
+
+    monkeypatch.setattr(chat_actions, "datetime", Clock)
+    monkeypatch.setenv("ENGINE", "concierge")
+    monkeypatch.setenv("ACCOR_LOCAL_DB", str(tmp_path / "calendar.sqlite"))
+    model_turns(plan, lambda _: "Here are the stay options in Nice.")
+    with TestClient(app) as client:
+        msg = {"text": "Hotel stay for two in Nice tomorrow for one night", "event_id":"first"}
+        url = "/cases/relative/messages"
+        first = client.post(url, json=msg).raise_for_status().json()
+        assert first["concierge_context"]["date"] == "2031-07-11"
+        instant += timedelta(days=1)
+        replay = client.post(url, json=msg).raise_for_status().json()
+        assert replay["offers"] == first["offers"] and replay["revision"] == 1
+
+
+
+def test_loopback_launcher_selects_concierge_with_configured_secret(tmp_path, monkeypatch, capsys):
+    import os
+    from demo import serve_chat
+
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+    monkeypatch.chdir(tmp_path)
+    for name in ("ENGINE", "ANTHROPIC_API_KEY", "ANTHROPIC_SECRET_ARN", "ACCOR_MODEL_MAX_ATTEMPTS", "LANGFUSE_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / ".env").write_text("ANTHROPIC_SECRET_ARN=arn:example\nACCOR_MODEL_MAX_ATTEMPTS=2\n")
+    launched = []
+    monkeypatch.setattr(serve_chat.uvicorn, "run", lambda *a, **k: launched.append(os.environ["ENGINE"]))
+    serve_chat.main()
+    monkeypatch.setenv("ENGINE", "simulation")
+    serve_chat.main()
+    assert launched == ["concierge", "simulation"] and os.environ["ACCOR_MODEL_MAX_ATTEMPTS"] == "2"
+    assert "ENGINE=concierge" in capsys.readouterr().out

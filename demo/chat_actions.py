@@ -1,9 +1,11 @@
 """Shared request models and dossier operations for the browser and AgentCore."""
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 import os
 import time
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import HTTPException
@@ -43,7 +45,7 @@ class SuggestionRequest(Input):
 
 
 class Decision(Input):
-    revision: int = Field(ge=1, examples=[3], description="Révision affichée avec le brouillon en attente.")
+    revision: int = Field(ge=1, strict=True, examples=[3], description="Révision affichée avec le brouillon en attente.")
 
 
 class Approval(Decision):
@@ -71,6 +73,10 @@ def apply(thread, action, *, default_db="reports/demo.sqlite", owner=None, **pay
                        "accor.action": action}) as span:
             with case_db(thread, db, owner=owner, write=action != "status",
                          optimistic=action == "suggestions") as (path, persist):
+                # Hosted and loopback live chat use the venue calendar. The
+                # scripted simulator and explicit replay clocks stay reproducible.
+                if action == "send" and os.getenv("ENGINE") == "concierge" and "now" not in payload:
+                    payload["now"] = datetime.now(ZoneInfo("Europe/Paris"))
                 if owner and action == "send" and os.getenv("ENGINE") == "concierge":
                     payload["preferences"] = preferences.profile(owner, db)
                     payload["preference_stamp"] = time.time_ns()

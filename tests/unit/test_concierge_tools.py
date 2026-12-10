@@ -14,8 +14,9 @@ def lookup(name, **brief):
 
 def test_discovery_compares_facilities_without_pricing_or_dates():
     result = lookup("discover_hotels", cities=["Paris", "Nice", "Rome", "PARIS"])
-    assert result["city_results"] == {"Paris": {"status": "ok"}, "Nice": {"status": "ok"},
-                                      "Rome": {"status": "outside_catalogue"}}
+    assert {city: item["status"] for city, item in result["city_results"].items()} == {
+        "Paris": "ok", "Nice": "ok", "Rome": "outside_catalogue"}
+    assert "Nice" in result["city_results"]["Rome"]["covered_cities"]
     venues = {row["hotel"]: row for row in result["options"]}
     assert len(venues) == 4
     assert venues["Hôtel des Oliviers"]["group_facilities"]["meeting"] == {"name": "Salon Baie", "capacity": 75}
@@ -93,3 +94,103 @@ def test_tool_specific_guest_counts_share_one_brief_without_overwriting_event_at
     room, = lookup("search_meetings", **brief)["options"]
     assert room["name"] == "Salon Baie"
     assert brief["guests"] == 90
+
+
+def test_public_reservation_lookup_distinguishes_example_mismatch_and_unverified():
+    missing = lookup("lookup_reservation")
+    assert missing["example_demo_reference"] == "DEMO-1042"
+    assert missing["missing"] == ["reference"] and "reservation" not in missing
+    found = lookup("lookup_reservation", reference=" demo-1042 ", cities=["Lyon"])
+    assert found["reservation"]["date"] == "2027-03-19" and found["reservation"]["status"] == "confirmed"
+    assert found["field_conflicts"] == {"cities": {"requested": ["Lyon"], "recorded": "Paris"}}
+    assert found["options"] == []
+    unknown = lookup("lookup_reservation", reference="DEMO-unseeded")
+    assert unknown["status"] == "unverified" and "reservation" not in unknown and unknown["options"] == []
+    assert lookup("lookup_reservation", reference="DEMO-520")["reservation"]["status"] == "on_hold"
+    assert lookup("lookup_reservation", reference="DEMO-600")["reservation"]["status"] == "cancelled"
+
+
+def test_meeting_time_conflict_has_a_checked_alternative_and_capacity_conflict_does_not_invent_one():
+    brief = dict(cities=["Nice"], date="2027-04-10", start="10:00", end="12:00", guests=65, layout="theatre")
+    blocked = lookup("search_meetings", **brief)
+    assert blocked["status"] == "no_matches" and blocked["options"] == []
+    conflict = blocked["city_results"]["Nice"]
+    alt = conflict["alternative"]
+    assert conflict["reason"] == "calendar_conflict"
+    assert (alt["date"], alt["start"], alt["end"]) == ("2027-04-10", "13:00", "15:00")
+    assert alt["rooms"] == lookup("search_meetings", **{**brief, "start": alt["start"], "end": alt["end"]})["options"]
+    impossible = lookup("search_meetings", **{**brief, "guests": 1000})["city_results"]["Nice"]
+    assert impossible["reason"] == "capacity_or_equipment" and "alternative" not in impossible
+
+
+def test_lodging_rooming_is_a_choice_when_party_exceeds_largest_bedroom():
+    result = lookup("search_stays", cities=["Paris"], date="2027-03-18", nights=1, guests=6)
+    assert {o["occupancy"] for o in result["options"]} == {"single", "double"}
+    assert {o["rooms"] for o in result["options"]} == {3, 6}
+    assert len({o["id"] for o in result["options"]}) == len(result["options"])
+
+
+def test_every_discoverable_meeting_venue_can_be_checked_in_the_live_calendar():
+    from meetings_agent.catalogue import CITIES
+    from meetings_agent.config import CATALOGUE_PORTFOLIO
+
+    cities = list(CITIES)
+    discovery = run_tool("discover_hotels", {"cities": cities}, now=NOW, allowed_hotels=CATALOGUE_PORTFOLIO)
+    rooms = run_tool("search_meetings", {"cities": cities, "date": "2027-03-22", "guests": 1,
+                     "start": "09:00", "end": "10:00", "layout": "theatre"}, now=NOW, allowed_hotels=CATALOGUE_PORTFOLIO)
+    offered = {(p["city"], p["group_facilities"]["meeting"]["name"]) for p in discovery["options"]
+               if p["group_facilities"].get("meeting")}
+    checked = {(r["city"], r["name"]) for r in rooms["options"] if r.get("hourly_eur", 0) > 0}
+    assert offered <= checked
+    assert len(offered) == 13
+    narrow = lookup("search_meetings", cities=["Paris"], date="2027-03-22", guests=110,
+                    start="09:00", end="10:00", layout="theatre")
+    assert not narrow["options"]
+
+
+def test_seeded_booking_records_reference_documented_property_services():
+    from meetings_agent.catalogue import PROPERTIES, CATALOG
+    from meetings_agent.config import CATALOGUE_PORTFOLIO
+    from meetings_agent.inventory import FIXTURE
+    import json
+
+    inventory = json.loads(FIXTURE.read_text())
+    hotels = {row["id"]: row for row in inventory["hotels"] if row["id"] in CATALOGUE_PORTFOLIO}
+    rooms = {(hotels[r["hotel"]]["ville"], hotels[r["hotel"]]["nom"], r["nom"])
+             for r in inventory["salles"] if r["hotel"] in hotels}
+    for ref, r in CATALOG["demo_reservations"].items():
+        assert lookup("lookup_reservation", reference=ref)["reservation"]["name"] == r["name"]
+        if r["service"] == "meeting":
+            assert (r["city"], r["hotel"], r["name"]) in rooms
+        else:
+            prop = next(p for p in PROPERTIES if p["name"] == r["hotel"] and p["city"] == r["city"])
+            names = [name for name, _, _ in prop["rooms"]] if r["service"] == "stay" else [prop[r["service"]][0]]
+            assert r["name"] in names
+
+
+def test_cross_service_options_share_property_identity_and_accept_legacy_verified_names():
+    from demo.concierge_tools import option_property_id
+
+    city = ["Nice"]
+    facilities = lookup("discover_hotels", cities=city)["options"]
+    old_property = {"id": "Hôtel des Oliviers"}
+    old_room = {"id":"NI1-A", "hotel":"Hôtel fictif des Oliviers"}
+    for record in (old_property, old_room, *[o for o in facilities if o["hotel"] == "Hôtel des Oliviers"]):
+        assert option_property_id(record) == "NI1"
+    for tool, kwargs in (("search_meetings", {"start":"09:00", "end":"10:00", "layout":"u"}),
+                         ("search_stays", {"nights":1}), ("search_dining", {"time":"12:30"}),
+                         ("search_spa", {"time":"11:00"})):
+        records = lookup(tool, cities=city, date="2027-03-19", guests=2, **kwargs)["options"]
+        assert any(o["catalogue_property_id"] == "NI1" and o["hotel"] == "Hôtel des Oliviers" for o in records)
+    assert option_property_id({"hotel": "Unlisted"}) is None
+
+
+def test_unknown_service_or_large_dining_party_has_a_grounded_next_step():
+    spa = lookup("search_spa", cities=["Toulouse"], date="2027-03-19", guests=2, time="15:00")
+    assert spa["status"] == "unknown" and spa["options"] == []
+    coverage = spa["city_results"]["Toulouse"]
+    assert coverage["status"] == "service_not_listed" and "Nice" in coverage["covered_cities"]
+    group = lookup("search_dining", cities=["Paris"], date="2027-03-19", guests=100, time="19:00")
+    assert group["options"] == []
+    spaces = group["city_results"]["Paris"]["group_dining_enquiry_options"]
+    assert spaces and all(p["status"] == "needs_confirmation" and p["capacity"] >= 100 for p in spaces)

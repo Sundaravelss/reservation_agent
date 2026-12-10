@@ -227,6 +227,7 @@ function renderReview() {
   status.textContent = delivery ? (label[delivery.status] || "Email status unavailable for") + " " + delivery.recipient + "." : "";
 }
 function render() {
+  if (state.engine) byId("mode").textContent = (state.engine === "concierge" ? "Live concierge" : "Scripted chat") + " · Demo inventory";
   const history = byId("history");
   const turns = [
     ...(state.messages || []).map(m => ({...m, guest:true})),
@@ -234,6 +235,7 @@ function render() {
   ];
   turns.sort((a,b) => a.revision - b.revision || Number(b.guest) - Number(a.guest));
   const entries = turns.map(item => [item.guest ? "You" : item.kind === "approved" ? "Commercial team · Approved email" : "Hotel Concierge", item.text, item.guest]);
+  if (session.unsent) entries.push(["You · not sent", session.unsent, true]);
   if (session.outgoing && !state.messages?.some(m => m.event_id === session.outgoing.event_id)) {
     entries.push(["You · awaiting reply", session.outgoing.text, true]);
   }
@@ -317,6 +319,7 @@ async function load() {
 byId("form").addEventListener("submit", event => {
   event.preventDefault();
   if (busy || !loaded || session.outgoing || !input.value.trim()) return;
+  session.unsent = null;
   session.outgoing = {event_id:crypto.randomUUID(), text:input.value.trim(), language:language.value === "auto" ? null : language.value};
   if (session.selected) session.outgoing.suggestion = session.selected;
   session.selected = null;
@@ -339,7 +342,17 @@ async function sendOutgoing() {
     save();
     notify("");
   } catch (error) {
-    if (error.status === 409 && session.outgoing?.suggestion) {
+    if ([403, 413, 422].includes(error.status)) {
+      // The server rejected the input before accepting the event. An edited
+      // message gets a new identity; an uncertain delivery keeps its original ID.
+      if (input.value.trim()) session.unsent = session.outgoing.text;
+      else input.value = session.outgoing.text;
+      session.outgoing = null;
+      session.selected = null;
+      session.draft = input.value;
+      save();
+      notify(error.message);
+    } else if (error.status === 409 && session.outgoing?.suggestion) {
       if (!input.value.trim()) {
         input.value = session.outgoing.text;
         session.outgoing = null;
@@ -358,7 +371,7 @@ async function sendOutgoing() {
         notify("The options have changed. Reload to see the latest options. Your draft is saved.");
       }
     } else {
-      notify(error.message + " Retry the previous message when you are ready.");
+      notify(error.status === 401 ? "Your sign-in expired. Sign in again to continue." : error.message + " Retry the previous message when you are ready.");
     }
   } finally {
     busy = false;

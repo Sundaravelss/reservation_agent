@@ -17,6 +17,8 @@ POLICY = (
     "An offer from the demo inventory is not a confirmed reservation, payment, cancellation, "
     "modification, guaranteed rate or completed external action. Commercial commitments require "
     "staff review; the concierge cannot execute a reservation or payment. "
+    "A reservation lookup may report a previously recorded fictional booking status. It never creates or changes a booking. "
+    "An unverified reference means the demo could not verify the supplied reference. "
     "A public property listing does not establish availability. "
     "The concierge can help with hotels, meeting and event planning, dining, spa, and reservation enquiries."
 )

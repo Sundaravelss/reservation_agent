@@ -1,4 +1,5 @@
 """Exercise the actual concierge model and read-only inventory on synthetic enquiries."""
+from datetime import date
 import json
 import os
 import re
@@ -44,6 +45,21 @@ def main():
                           set(step.get("tools", [])) <= executed,
                           all(city in snap["semantic_brief"].get("cities", []) for city in step.get("cities", [])),
                           all(term in state["draft"] for term in step.get("contains", []))]
+                result = snap["tool_results"].get("lookup_reservation", {})
+                if "lookup_status" in step:
+                    checks.append(result.get("status") == step["lookup_status"])
+                if "reservation_status" in step:
+                    checks.append(result.get("reservation", {}).get("status") == step["reservation_status"])
+                if step.get("recovery"):
+                    blanket_denial = re.search(r"no (?:such |matching )?(?:reservation|booking) (?:was |is )?found|(?:booking|reservation) does(?:n.t| not) exist", state["draft"], re.I)
+                    checks.append(not blanket_denial and any(word in state["draft"].lower() for word in ("hotel", "reference", "property")))
+                if city := step.get("alternative_city"):
+                    alternative = state["availability"].get("city_results", {}).get(city, {}).get("alternative", {})
+                    checks.append(bool(alternative.get("rooms")))
+                    if alternative.get("date"):
+                        day = date.fromisoformat(alternative["date"])
+                        named_day = rf"(?:{day.day}(?:st|nd|rd|th)?\s+{day:%B}|{day:%B}\s+{day.day}(?:st|nd|rd|th)?)"
+                        checks.append(day.isoformat() in state["draft"] or bool(re.search(named_day, state["draft"], re.I)))
                 if "totals" in step:
                     prices = {r["name"]: r.get("total_eur") for r in state["availability"]["rooms"]}
                     checks.append(all(prices.get(k) == v for k, v in step["totals"].items()))
