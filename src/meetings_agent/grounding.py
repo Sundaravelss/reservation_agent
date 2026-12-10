@@ -164,9 +164,15 @@ def allows_response(text, *, message, facts, language):
         return True
     source = trusted_source(facts)
     if grounding:
+        # A follow-up such as "lyon" supplies a field of an ongoing enquiry.
+        # Give the relevance check the same structured enquiry as the planner.
+        enquiry = {key: value for key, value in (facts.get("context") or {}).items() if key in CONTEXT_FIELDS}
+        query = message
+        if enquiry:
+            query = json.dumps({"guest_message": message, "current_enquiry": enquiry}, ensure_ascii=False)
         result = _apply(grounding, [
             _block(source, "grounding_source"),
-            _block(message, "query"),
+            _block(query, "query"),
             _block(text, "guard_content"),
         ], "contextual_grounding")
         if not _grounded(result):
