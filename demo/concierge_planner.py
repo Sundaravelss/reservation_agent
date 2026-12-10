@@ -6,7 +6,7 @@ from datetime import date, time, timedelta
 
 from demo.concierge_model import ConciergeUnavailable, money_values
 from demo.concierge_tools import TOOL_DESCRIPTIONS
-from meetings_agent.anthropic_messages import structured_message
+from meetings_agent.anthropic_messages import InvalidModelOutput, structured_message
 from meetings_agent.concierge import folded
 from meetings_agent.config import DEFAULT_ANTHROPIC_MODEL
 from meetings_agent.grounding import allows_response
@@ -325,11 +325,51 @@ def _verified_prices(value):
     return prices
 
 
+def venue_evidence(results, brief, language):
+    """Render the dated room or property facts used in a venue comparison in the guest's language."""
+    if len(results) != 1:
+        return None
+    tool, result = next(iter(results.items()))
+    if tool not in {"discover_hotels", "search_meetings"} or not result.get("options"):
+        return None
+    fr = language == "fr"
+    lines = []
+    ids = []
+    for option in result["options"]:
+        if not option.get("hotel") or not option.get("city"):
+            return None
+        details = []
+        if tool == "discover_hotels":
+            for key, label in (("meeting", "Réunion" if fr else "Meeting"), ("dining", "Repas" if fr else "Dining")):
+                facility = option.get("group_facilities", {}).get(key)
+                if facility:
+                    unit = "personnes" if fr else "people"
+                    details.append(f"{label} · {facility['name']} ({facility['capacity']} {unit})")
+            if brief.get("include_rates"):
+                for room in option.get("bedrooms", []):
+                    if "nightly_eur" in room:
+                        basis = "nuit" if fr else "night"
+                        details.append(f"{room['name']} · {room['nightly_eur']} €/{basis}")
+        else:
+            details.append(option["name"])
+            if "total_eur" in option:
+                details.append(f"{option['total_eur']:g} €")
+        ids.append(option["id"])
+        lines.append(f"{option['city']} · {option['hotel']} — " + ", ".join(details))
+    if tool == "search_meetings":
+        slot = " · ".join(str(brief.get(key, "")) for key in ("date", "start", "end"))
+        lines.insert(0, ("Location indicative de salle" if fr else "Indicative meeting room hire") + " · " + slot)
+    return {"text": "\n".join(lines), "option_ids": ids, "asked_fields": []}
+
+
 def write_reply(message, *, history, plan, results, today=None, preferences=None, include_options=False):
     """Draft grounded prose; a rejected response cannot change state or send mail."""
     brief = plan["brief"]
     facts = {"context": brief, "availability": {"tool_results": results},
              "status": plan["intent"]}
+    evidence = venue_evidence(results, brief, plan["language"])
+    if evidence:
+        facts["grounding"] = evidence["text"]
     missing = {field for result in results.values() for field in result.get("missing", [])}
     options = {opt["id"]: opt for result in results.values() for opt in result.get("options", [])
                if isinstance(opt, dict) and isinstance(opt.get("id"), str)}
@@ -363,8 +403,22 @@ def write_reply(message, *, history, plan, results, today=None, preferences=None
             raise ValueError("Repeated question")
         if not allows_response(text, message=message, facts=facts, language=plan["language"]):
             raise ValueError("Reply failed grounding checks")
-    doc = _request(WRITE_PROMPT, {"message": message, "history": history[-20:], "plan": plan,
-                   "current_tool_results": results, "today": today, "preferences": preferences or {}},
-                   REPLY_SCHEMA, validate, 1300)
+    try:
+        doc = _request(WRITE_PROMPT, {"message": message, "history": history[-20:], "plan": plan,
+                       "current_tool_results": results, "today": today, "preferences": preferences or {}},
+                       REPLY_SCHEMA, validate, 1300)
+    except ConciergeUnavailable as error:
+        # A factual table can recover an ungrounded comparison. Provider refusals,
+        # missing coverage and failed independent checks retain their original failure.
+        if (not evidence or not isinstance(error.__cause__, InvalidModelOutput)
+                or plan["intent"] not in {"compare", "discover", "search"}
+                or any(city.get("status") not in {"ok", "disponible"} for result in results.values()
+                       for city in result.get("city_results", {}).values())):
+            raise
+        try:
+            validate(evidence)
+        except ValueError:
+            raise error from None
+        doc = evidence
     text = doc["text"].strip()
     return {"text": text, "option_ids": doc["option_ids"]} if include_options else text

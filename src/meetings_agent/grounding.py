@@ -25,7 +25,7 @@ REASONING_REGIONS = {"us-east-1", "us-west-2", "us-east-2", "eu-central-1",
 CONTEXT_FIELDS = {
     "service", "city", "ville", "date", "arrival", "departure", "nights", "guests",
     "effectif", "time", "start", "end", "debut", "fin", "layout", "disposition",
-    "occupancy", "group", "budget_eur", "asked",
+    "occupancy", "group", "budget_eur", "asked", "cities", "criteria", "event_format",
 }
 
 

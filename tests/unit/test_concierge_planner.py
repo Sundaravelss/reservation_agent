@@ -151,3 +151,25 @@ def test_nightly_rates_disclaimer_is_a_valid_factual_reply():
     results = {"discover_hotels": {"options": [{"hotel": "Hotel A", "id": "Hotel A", "nightly_eur": 165}]}}
     with patch.object(planner, "structured_message", side_effect=model):
         assert planner.write_reply("Compare starting rates", history=[], plan=plan, results=results) == reply["text"]
+
+
+def test_rejected_discovery_prose_can_return_checked_french_catalogue_facts(monkeypatch):
+    from datetime import datetime
+    from demo.concierge_tools import run_tool
+
+    brief = {"cities": ["Paris", "Nice"], "service": "discovery"}
+    results = {"discover_hotels": run_tool("discover_hotels", brief, now=datetime.now(), allowed_hotels=[])}
+    def invalid(**kwargs):
+        raise planner.InvalidModelOutput("Reply failed grounding checks")
+    monkeypatch.setattr(planner, "structured_message", invalid)
+    checked = []
+    def check(text, **kwargs):
+        checked.append(kwargs["facts"]["grounding"])
+        return checked[-1] == text
+    monkeypatch.setattr(planner, "allows_response", check)
+    args = dict(history=[], plan={"brief": brief, "language": "fr", "intent":"compare"}, results=results)
+    text = planner.write_reply("Comparez Paris et Nice", **args)
+    assert checked == [text] and all(x in text for x in ("Paris", "Nice", "personnes")) and "€" not in text
+    monkeypatch.setattr(planner, "allows_response", lambda *args, **kwargs: False)
+    with pytest.raises(planner.ConciergeUnavailable):
+        planner.write_reply("Comparez Paris et Nice", **args)

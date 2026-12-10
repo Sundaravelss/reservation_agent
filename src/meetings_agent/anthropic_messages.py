@@ -78,7 +78,7 @@ REPAIR_REASONS = frozenset({
 })
 
 
-class _InvalidOutput(ValueError):
+class InvalidModelOutput(ValueError):
     """The provider returned an unusable answer; a fresh generation may recover."""
 
 
@@ -118,16 +118,16 @@ def structured_message(*, model, prompt, message, schema, max_tokens, tool_name=
                     reason = str(invalid)
                     if reason not in REPAIR_REASONS:
                         reason = "Structured fields failed validation"
-                    raise _InvalidOutput(reason) from None
+                    raise InvalidModelOutput(reason) from None
             return document
         except _ModelUnavailable:
             if not alternate or selected == alternate or attempt + 1 == attempts or time.monotonic() >= deadline:
                 raise
             selected = alternate
-        except (_TransientProviderError, _InvalidOutput) as error:
+        except (_TransientProviderError, InvalidModelOutput) as error:
             if attempt + 1 == attempts:
                 raise
-            if isinstance(error, _InvalidOutput):
+            if isinstance(error, InvalidModelOutput):
                 reason = str(error) if str(error) in REPAIR_REASONS else "Structured fields failed validation"
                 instructions = f"{prompt}\n\nRetry feedback: {reason}. Re-evaluate the original evidence and return a corrected result."
             delay = max(getattr(error, "retry_after", 0), random.uniform(0.2, 0.5) * 2 ** attempt)
@@ -202,21 +202,21 @@ def _request(*, model, prompt, message, schema, max_tokens, tool_name, timeout):
         calls = [block for block in (content if isinstance(content, list) else []) if isinstance(block, dict)
                  and block.get("type") == "tool_use" and block.get("name") == tool_name]
         if result.get("stop_reason") != "tool_use" or len(calls) != 1:
-            raise _InvalidOutput("Appel de fonction Anthropic incomplet.")
+            raise InvalidModelOutput("Appel de fonction Anthropic incomplet.")
         document = calls[0].get("input")
         if not isinstance(document, dict) or set(document) != set(schema["required"]):
-            raise _InvalidOutput("Champs de l’appel Anthropic invalides.")
+            raise InvalidModelOutput("Champs de l’appel Anthropic invalides.")
         return document
     if result.get("stop_reason") != "end_turn" or not isinstance(content, list):
-        raise _InvalidOutput("Réponse structurée Anthropic incomplète.")
+        raise InvalidModelOutput("Réponse structurée Anthropic incomplète.")
     # Thinking blocks may precede the JSON. Do not retain or export them.
     texts = [block.get("text") for block in content if isinstance(block, dict) and block.get("type") == "text"]
     if len(texts) != 1 or not isinstance(texts[0], str):
-        raise _InvalidOutput("Réponse structurée Anthropic invalide.")
+        raise InvalidModelOutput("Réponse structurée Anthropic invalide.")
     try:
         document = json.loads(texts[0])
     except ValueError:
-        raise _InvalidOutput("JSON structuré Anthropic invalide.") from None
+        raise InvalidModelOutput("JSON structuré Anthropic invalide.") from None
     if not isinstance(document, dict) or set(document) != set(schema["required"]):
-        raise _InvalidOutput("Champs de la réponse structurée Anthropic invalides.")
+        raise InvalidModelOutput("Champs de la réponse structurée Anthropic invalides.")
     return document

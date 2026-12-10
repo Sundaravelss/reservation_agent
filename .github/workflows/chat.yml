@@ -190,8 +190,9 @@ jobs:
               http.request("POST", review_case + "/" + action, body=json.dumps(fields),
                            headers={"Cookie": cookie, "Content-Type": "application/json"})
               result = http.getresponse()
-              assert result.status == 200, f"Commercial flow {action} returned HTTP {result.status}"
-              return json.loads(result.read())
+              body = json.loads(result.read())
+              assert result.status == 200, f"Chat {action} returned HTTP {result.status}: {str(body.get('detail', ''))[:180]}"
+              return body
 
           def guest(text):
               return post("messages", {"event_id": str(uuid.uuid4()), "text": text, "language": "en"})
