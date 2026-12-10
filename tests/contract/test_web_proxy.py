@@ -223,3 +223,13 @@ def test_audit_correlates_login_and_submission_even_for_blocked_message(proxy, m
     assert login == {"event": "login_success", "session": proxy.session_label(proxy.authenticated({"cookies":[cookie]})), "source":"browser"}
     assert login_cookie(proxy) != cookie
     assert json.loads(capsys.readouterr().out)["session"] != login["session"]
+
+
+def test_verified_failure_can_be_edited_without_treating_other_503s_as_rejected(proxy, monkeypatch):
+    cookie = login_cookie(proxy)
+    for reason in ("unverified_reply", "unavailable"):
+        monkeypatch.setattr(proxy, "invoke_case", lambda *args: {"error": {"status": 503, "reason": reason}})
+        response = request(proxy, f"/cases/{uuid4()}/messages", "POST", {"content-type": "application/json"},
+                           '{"text":"fixture"}', cookies=[cookie])
+        assert response["statusCode"] == 503
+        assert ("X-Concierge-Error" in response["headers"]) == (reason == "unverified_reply")

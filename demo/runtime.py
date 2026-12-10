@@ -111,7 +111,10 @@ def invoke(payload: dict):
             return web_chat(payload)
         except HTTPException as error:
             # AgentCore wraps non-2xx runtime errors. Preserve the browser's conflict/validation status.
-            return {"error": {"status": error.status_code, "detail": error.detail}}
+            info = {"status": error.status_code, "detail": error.detail}
+            if (error.headers or {}).get("X-Concierge-Error") == "unverified_reply":
+                info["reason"] = "unverified_reply"
+            return {"error": info}
     if payload.get("operation") == "demo_case":
         return demo_case(payload)
     if "operation" in payload:

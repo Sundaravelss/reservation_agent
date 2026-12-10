@@ -164,8 +164,12 @@ def _apply(db, thread, action, persist, **payload):
         selected = os.getenv("ENGINE", "simulation")
         return {**state, "guardrails": guardrail_config, "grounding": grounding_config, "engine": selected, "mode": state["mode"] or ("model" if selected == "concierge" else "offline"),
                 "model": DEFAULT_ANTHROPIC_MODEL if selected in {"concierge", "anthropic"} else None}
-    except ConciergeUnavailable:
-        raise HTTPException(503, "The concierge could not verify a reply. Please retry this message.") from None
+    except ConciergeUnavailable as exc:
+        from meetings_agent.anthropic_messages import InvalidModelOutput
+        if action == "send" and isinstance(exc.__cause__, InvalidModelOutput):
+            raise HTTPException(503, "I couldn’t verify an answer to that message. You can edit it or send it again.",
+                                headers={"X-Concierge-Error": "unverified_reply"}) from None
+        raise HTTPException(503, "The concierge is temporarily unavailable.") from None
     except guardrails.GuardrailUnavailable:
         raise HTTPException(503, "Safety checks are temporarily unavailable. Please retry later.") from None
     except (ClientError, BotoCoreError):

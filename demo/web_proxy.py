@@ -229,7 +229,8 @@ def handler(event, context):
             error = state["error"]
             status = error.get("status")
             return reply(status if status in {400, 403, 404, 409, 422, 429, 502, 503, 504} else 502,
-                         {"detail": error.get("detail", "Agent request failed.")})
+                         {"detail": error.get("detail", "Agent request failed.")},
+                         headers={"X-Concierge-Error": "unverified_reply"} if error.get("reason") == "unverified_reply" else {})
         if principal.startswith("browser-"):
             state["browser_session"] = session_label(principal)
         return reply(200, state)

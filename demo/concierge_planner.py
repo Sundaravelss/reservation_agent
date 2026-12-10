@@ -482,7 +482,7 @@ def write_reply(message, *, history, plan, results, today=None, preferences=None
         try:
             validate(evidence)
         except ValueError:
-            raise error from None
+            raise error from error.__cause__
         doc = evidence
     text = doc["text"].strip()
     if include_options:

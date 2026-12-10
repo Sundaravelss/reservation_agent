@@ -291,6 +291,7 @@ async function request(path = "", body) {
     const error = await response.json().catch(() => ({}));
     const failure = new Error(typeof error.detail === "string" ? error.detail : "The local agent returned an error (" + response.status + ").");
     failure.status = response.status;
+    failure.unverified = response.headers.get("X-Concierge-Error") === "unverified_reply";
     throw failure;
   }
   return response.json();
@@ -349,7 +350,7 @@ async function sendOutgoing() {
     save();
     notify("");
   } catch (error) {
-    if ([403, 413, 422].includes(error.status)) {
+    if (error.unverified || [403, 413, 422].includes(error.status)) {
       // The server rejected the input before accepting the event. An edited
       // message gets a new identity; an uncertain delivery keeps its original ID.
       if (input.value.trim()) session.unsent = session.outgoing.text;
